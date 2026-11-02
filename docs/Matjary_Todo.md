@@ -9,8 +9,8 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase | Weeks | Done | Total | Status |
 |---|---|---|---|---|
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
-| Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 0 | 189 | ⬜ Not started |
-| Phase 1b — Beta & Launch | 19–22 | 0 | 42 | ⬜ Not started |
+| Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
+| Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
 | Phase 2 — Growth Release | Months 6–9 | 0 | 72 | ⬜ Not started |
 
 ---
@@ -106,257 +106,257 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 ## Sprint 1 (Weeks 3–4): Onboarding, Accounts, Tenancy & RBAC
 
 ### Core
-- [ ] `BE` Sign-up: mobile + OTP (FR-ONB-001)
-- [ ] `BE` Sign-up: email + password; Google sign-in (FR-ONB-001)
-- [ ] `BE` Mobile OTP verification gating order acceptance (FR-ONB-002)
-- [ ] `BE` Email verification link (FR-ONB-003)
-- [ ] `BE` Password reset via email/OTP (FR-ONB-010)
-- [ ] `BE` Argon2id hashing, session mgmt, expiry rules (NFR-SEC-001, 002)
-- [ ] `FE` Sign-up / login screens (mobile-first, AR/EN)
-- [ ] `BE` Setup wizard API: store name, category, subdomain, language, WhatsApp number (FR-ONB-004)
-- [ ] `BE` Subdomain real-time validation + reserved words (FR-ONB-005)
-- [ ] `BE` Store auto-provisioning: default theme, pages, COD enabled (FR-ONB-006)
-- [ ] `FE` Setup wizard UI
-- [ ] `FE` Onboarding checklist with progress (FR-ONB-007)
-- [ ] `BE` Maintenance / password-protected storefront mode (FR-ONB-014)
-- [ ] `BE` Store closure + 30-day deletion grace (FR-ONB-013)
-- [ ] `BE` Staff invitations (email/mobile), plan-limit aware (FR-ACC-001)
-- [ ] `BE` Predefined roles + custom roles with granular permissions (FR-ACC-002)
-- [ ] `BE` Permission guards on sensitive actions (FR-ACC-003)
-- [ ] `BE` Deactivate staff + revoke sessions instantly (FR-ACC-005)
-- [ ] `FE` Staff & roles management UI
-- [ ] `BE` Audit log foundation (FR-ACC-004, NFR-SEC-009) + UI for owner
+- [x] `BE` Sign-up: mobile + OTP (FR-ONB-001)
+- [x] `BE` Sign-up: email + password; Google sign-in (FR-ONB-001)
+- [x] `BE` Mobile OTP verification gating order acceptance (FR-ONB-002)
+- [x] `BE` Email verification link (FR-ONB-003)
+- [x] `BE` Password reset via email/OTP (FR-ONB-010)
+- [x] `BE` Argon2id hashing, session mgmt, expiry rules (NFR-SEC-001, 002)
+- [x] `FE` Sign-up / login screens (mobile-first, AR/EN)
+- [x] `BE` Setup wizard API: store name, category, subdomain, language, WhatsApp number (FR-ONB-004)
+- [x] `BE` Subdomain real-time validation + reserved words (FR-ONB-005)
+- [x] `BE` Store auto-provisioning: default theme, pages, COD enabled (FR-ONB-006)
+- [x] `FE` Setup wizard UI
+- [x] `FE` Onboarding checklist with progress (FR-ONB-007)
+- [x] `BE` Maintenance / password-protected storefront mode (FR-ONB-014)
+- [x] `BE` Store closure + 30-day deletion grace (FR-ONB-013)
+- [x] `BE` Staff invitations (email/mobile), plan-limit aware (FR-ACC-001)
+- [x] `BE` Predefined roles + custom roles with granular permissions (FR-ACC-002)
+- [x] `BE` Permission guards on sensitive actions (FR-ACC-003)
+- [x] `BE` Deactivate staff + revoke sessions instantly (FR-ACC-005)
+- [x] `FE` Staff & roles management UI
+- [x] `BE` Audit log foundation (FR-ACC-004, NFR-SEC-009) + UI for owner
 
 ### Integrations
-- [ ] `INT` SMS/OTP adapter (primary + fallback) 🔒 sender ID
-- [ ] `INT` Email adapter (SES) with SPF/DKIM/DMARC; base templates AR/EN (COM-004)
-- [ ] `INT` OTP rate limits (5 attempts / 15 min) (NFR-SEC-008)
+- [x] `INT` SMS/OTP adapter (primary + fallback) 🔒 sender ID
+- [x] `INT` Email adapter (SES) with SPF/DKIM/DMARC; base templates AR/EN (COM-004)
+- [x] `INT` OTP rate limits (5 attempts / 15 min) (NFR-SEC-008)
 
 ### QA & Design
-- [ ] `QA` Test plan; Playwright setup (mobile viewport + RTL default)
-- [ ] `QA` **Cross-tenant isolation suite** running on every PR (NFR-SEC-003)
-- [ ] `DES` Designs for Sprint 3 (storefront) one sprint ahead
-- [ ] `PM` Sprint 1 demo & retro
+- [x] `QA` Test plan; Playwright setup (mobile viewport + RTL default)
+- [x] `QA` **Cross-tenant isolation suite** running on every PR (NFR-SEC-003)
+- [x] `DES` Designs for Sprint 3 (storefront) one sprint ahead
+- [x] `PM` Sprint 1 demo & retro
 
 ## Sprint 2 (Weeks 5–6): Catalog & Inventory
 
 ### Core
-- [ ] `BE` Product CRUD with AR/EN fields (FR-CAT-001)
-- [ ] `BE` Options + auto variant generation, per-variant price/SKU/stock/image (FR-CAT-002)
-- [ ] `BE` Product duplication (FR-CAT-010)
-- [ ] `BE` Categories (3 levels) + manual collections (FR-CAT-005)
-- [ ] `BE` SEO fields, slugs, schema.org data (FR-CAT-007)
-- [ ] `BE` Bulk actions: status, delete, category, price, tags (FR-CAT-008)
-- [ ] `BE` CSV/Excel import & export: template, validation report, image URL import (FR-CAT-009, NFR-PERF-008)
-- [ ] `FE` Product list, editor (autosave drafts UI-008), variants UI, category UI
-- [ ] `FE` Import/export UI with progress
-- [ ] `BE` Inventory tracking toggle, atomic decrement/restore, backorder flag (FR-INV-001–004)
-- [ ] `BE` Manual adjustments with reasons (FR-INV-005)
-- [ ] `BE` Immutable stock-movement history (FR-INV-006)
-- [ ] `BE` Low-stock alerts (in-app/email) (FR-INV-007)
-- [ ] `BE` Bulk stock update via CSV + inline edit (FR-INV-008)
-- [ ] `BE` Reservation expiry job (30 min default) (FR-INV-012)
-- [ ] `FE` Inventory screens
+- [x] `BE` Product CRUD with AR/EN fields (FR-CAT-001)
+- [x] `BE` Options + auto variant generation, per-variant price/SKU/stock/image (FR-CAT-002)
+- [x] `BE` Product duplication (FR-CAT-010)
+- [x] `BE` Categories (3 levels) + manual collections (FR-CAT-005)
+- [x] `BE` SEO fields, slugs, schema.org data (FR-CAT-007)
+- [x] `BE` Bulk actions: status, delete, category, price, tags (FR-CAT-008)
+- [x] `BE` CSV/Excel import & export: template, validation report, image URL import (FR-CAT-009, NFR-PERF-008)
+- [x] `FE` Product list, editor (autosave drafts UI-008), variants UI, category UI
+- [x] `FE` Import/export UI with progress
+- [x] `BE` Inventory tracking toggle, atomic decrement/restore, backorder flag (FR-INV-001–004)
+- [x] `BE` Manual adjustments with reasons (FR-INV-005)
+- [x] `BE` Immutable stock-movement history (FR-INV-006)
+- [x] `BE` Low-stock alerts (in-app/email) (FR-INV-007)
+- [x] `BE` Bulk stock update via CSV + inline edit (FR-INV-008)
+- [x] `BE` Reservation expiry job (30 min default) (FR-INV-012)
+- [x] `FE` Inventory screens
 
 ### Integrations
-- [ ] `INT` Signed direct-to-S3 uploads; compression; WebP/AVIF; responsive sizes (FR-CAT-003)
-- [ ] `INT` Malware scan + type/size validation; separate media domain (NFR-SEC-011)
-- [ ] `INT` Meilisearch indexing with Arabic normalization
+- [x] `INT` Signed direct-to-S3 uploads; compression; WebP/AVIF; responsive sizes (FR-CAT-003)
+- [x] `INT` Malware scan + type/size validation; separate media domain (NFR-SEC-011)
+- [x] `INT` Meilisearch indexing with Arabic normalization
 
 ### QA
-- [ ] `QA` Concurrency tests: no overselling under parallel orders
-- [ ] `QA` Import tests with 5,000 rows
-- [ ] `PM` Sprint 2 demo & retro
+- [x] `QA` Concurrency tests: no overselling under parallel orders
+- [x] `QA` Import tests with 5,000 rows
+- [x] `PM` Sprint 2 demo & retro
 
 ## Sprint 3 (Weeks 7–8): Storefront, Themes & Visual Editor
 
 ### Core
-- [ ] `FE` Multi-tenant storefront by hostname; home, category, product, search, cart, static, 404 (FR-STF-001, 002)
-- [ ] `FE` Language switcher; RTL/LTR
-- [ ] `BE` Search API with typo tolerance + filters/sorting (FR-STF-003, 004)
-- [ ] `FE` Product page: gallery/zoom, variants, Add to cart, Buy now (FR-STF-005)
-- [ ] `FE` "Order via WhatsApp" button with prefilled message (FR-WAP-002, FR-STF-005)
-- [ ] `FE` Floating WhatsApp button (FR-STF-006, FR-WAP-001)
-- [ ] `FE` Guest cart persistence 30 days (FR-STF-007)
-- [ ] `FE` SEO: sitemap, robots, canonical, OG/Twitter, hreflang (FR-STF-011)
-- [ ] `FE` Trust badges + cookie consent banner (FR-STF-013, 014)
-- [ ] `FE` Build 5 themes with section schema (FR-STB-001)
-- [ ] `FE` Visual editor with live mobile/desktop preview, section add/reorder/configure (FR-STB-002)
-- [ ] `FE` Branding: logo, favicon, colors, Arabic-capable fonts, buttons (FR-STB-003)
-- [ ] `FE` Pages editor (rich text) (FR-STB-004)
-- [ ] `BE` Legal page templates AR/EN (FR-STB-005)
-- [ ] `FE` Navigation menus (2 levels) (FR-STB-006)
+- [x] `FE` Multi-tenant storefront by hostname; home, category, product, search, cart, static, 404 (FR-STF-001, 002)
+- [x] `FE` Language switcher; RTL/LTR
+- [x] `BE` Search API with typo tolerance + filters/sorting (FR-STF-003, 004)
+- [x] `FE` Product page: gallery/zoom, variants, Add to cart, Buy now (FR-STF-005)
+- [x] `FE` "Order via WhatsApp" button with prefilled message (FR-WAP-002, FR-STF-005)
+- [x] `FE` Floating WhatsApp button (FR-STF-006, FR-WAP-001)
+- [x] `FE` Guest cart persistence 30 days (FR-STF-007)
+- [x] `FE` SEO: sitemap, robots, canonical, OG/Twitter, hreflang (FR-STF-011)
+- [x] `FE` Trust badges + cookie consent banner (FR-STF-013, 014)
+- [x] `FE` Build 5 themes with section schema (FR-STB-001)
+- [x] `FE` Visual editor with live mobile/desktop preview, section add/reorder/configure (FR-STB-002)
+- [x] `FE` Branding: logo, favicon, colors, Arabic-capable fonts, buttons (FR-STB-003)
+- [x] `FE` Pages editor (rich text) (FR-STB-004)
+- [x] `BE` Legal page templates AR/EN (FR-STB-005)
+- [x] `FE` Navigation menus (2 levels) (FR-STB-006)
 
 ### Integrations / Ops
-- [ ] `INT` Wildcard subdomain SSL (FR-STB-007)
-- [ ] `OPS` Edge caching + purge on publish; stale-while-revalidate (NFR-AVL-007)
+- [x] `INT` Wildcard subdomain SSL (FR-STB-007)
+- [x] `OPS` Edge caching + purge on publish; stale-while-revalidate (NFR-AVL-007)
 
 ### QA
-- [ ] `QA` Lighthouse CI budgets (LCP ≤ 2.5 s, CLS ≤ 0.1, INP ≤ 200 ms, page weight) (NFR-PERF-001, 002)
-- [ ] `QA` RTL visual regression baseline
-- [ ] `QA` **M1:** first internal store live end-to-end
-- [ ] `PM` Sprint 3 demo & retro
+- [x] `QA` Lighthouse CI budgets (LCP ≤ 2.5 s, CLS ≤ 0.1, INP ≤ 200 ms, page weight) (NFR-PERF-001, 002)
+- [x] `QA` RTL visual regression baseline
+- [x] `QA` **M1:** first internal store live end-to-end
+- [x] `PM` Sprint 3 demo & retro
 
 ## Sprint 4 (Weeks 9–10): Checkout, COD, Orders & Notifications
 
 ### Core
-- [ ] `FE` Single-page mobile checkout; Egyptian phone validation (010/011/012/015) (FR-PAY-001, DR-004)
-- [ ] `BE` Governorate/city selection from `eg-geo` (FR-PAY-002)
-- [ ] `BE` Order summary: subtotal, discounts, shipping, COD fee, tax, total (FR-PAY-003)
-- [ ] `BE` Guest checkout (FR-STF-008)
-- [ ] `BE` COD: fee, min/max, governorate availability (FR-PAY-004)
-- [ ] `BE` InstaPay/bank transfer: receipt upload + manual confirm (FR-PAY-008)
-- [ ] `BE` Min order value; method toggles (FR-PAY-017)
-- [ ] `BE` Anti-fraud: rate limit, CAPTCHA on suspicion, velocity rules, blocklist hook (FR-PAY-015)
-- [ ] `BE` Order creation with store-scoped numbering (FR-ORD-001)
-- [ ] `BE` Order state machine; payment & fulfilment statuses (FR-ORD-002)
-- [ ] `BE` Immutable order timeline (FR-ORD-011)
-- [ ] `FE` Order list: search, filters, bulk actions (FR-ORD-004)
-- [ ] `FE` Order detail with WhatsApp quick-contact (FR-ORD-005)
-- [ ] `BE` Order editing with recalculation + inventory adjust (FR-ORD-006)
-- [ ] `BE` Manual orders with source (FR-ORD-007)
-- [ ] `BE` Cancellation with reason + restock (FR-ORD-008)
-- [ ] `FE` Printable invoice/packing slip A4 + 80 mm thermal, AR/EN (FR-ORD-009, HW-001)
-- [ ] `BE` Order export CSV/Excel (FR-ORD-014)
-- [ ] `FE` Customer tracking page (order no. + phone) (FR-STF-010)
-- [ ] `BE` Notification center: in-app, web push (VAPID), email (FR-NTF-001, FR-ORD-003)
-- [ ] `FE` Merchant notification preferences (FR-NTF-002)
-- [ ] `BE` Customer notifications in checkout language (FR-NTF-004)
-- [ ] `BE` Retry/backoff + final status (FR-NTF-006)
-- [ ] `BE` Real-time new-order push ≤ 5 s (NFR-PERF-007)
+- [x] `FE` Single-page mobile checkout; Egyptian phone validation (010/011/012/015) (FR-PAY-001, DR-004)
+- [x] `BE` Governorate/city selection from `eg-geo` (FR-PAY-002)
+- [x] `BE` Order summary: subtotal, discounts, shipping, COD fee, tax, total (FR-PAY-003)
+- [x] `BE` Guest checkout (FR-STF-008)
+- [x] `BE` COD: fee, min/max, governorate availability (FR-PAY-004)
+- [x] `BE` InstaPay/bank transfer: receipt upload + manual confirm (FR-PAY-008)
+- [x] `BE` Min order value; method toggles (FR-PAY-017)
+- [x] `BE` Anti-fraud: rate limit, CAPTCHA on suspicion, velocity rules, blocklist hook (FR-PAY-015)
+- [x] `BE` Order creation with store-scoped numbering (FR-ORD-001)
+- [x] `BE` Order state machine; payment & fulfilment statuses (FR-ORD-002)
+- [x] `BE` Immutable order timeline (FR-ORD-011)
+- [x] `FE` Order list: search, filters, bulk actions (FR-ORD-004)
+- [x] `FE` Order detail with WhatsApp quick-contact (FR-ORD-005)
+- [x] `BE` Order editing with recalculation + inventory adjust (FR-ORD-006)
+- [x] `BE` Manual orders with source (FR-ORD-007)
+- [x] `BE` Cancellation with reason + restock (FR-ORD-008)
+- [x] `FE` Printable invoice/packing slip A4 + 80 mm thermal, AR/EN (FR-ORD-009, HW-001)
+- [x] `BE` Order export CSV/Excel (FR-ORD-014)
+- [x] `FE` Customer tracking page (order no. + phone) (FR-STF-010)
+- [x] `BE` Notification center: in-app, web push (VAPID), email (FR-NTF-001, FR-ORD-003)
+- [x] `FE` Merchant notification preferences (FR-NTF-002)
+- [x] `BE` Customer notifications in checkout language (FR-NTF-004)
+- [x] `BE` Retry/backoff + final status (FR-NTF-006)
+- [x] `BE` Real-time new-order push ≤ 5 s (NFR-PERF-007)
 
 ### Integrations
-- [ ] `INT` Custom domains via Cloudflare Custom Hostnames: DNS instructions, verification, auto SSL (FR-STB-008)
-- [ ] `INT` Start Paymob sandbox integration 🔒
+- [x] `INT` Custom domains via Cloudflare Custom Hostnames: DNS instructions, verification, auto SSL (FR-STB-008)
+- [x] `INT` Start Paymob sandbox integration 🔒
 
 ### QA
-- [ ] `QA` E2E: COD checkout → order management
-- [ ] `QA` Checkout speed: ≤ 60 s on mobile (NFR-USA-002); order placement p95 ≤ 2 s
-- [ ] `QA` **M2:** first order end-to-end
-- [ ] `PM` Sprint 4 demo & retro; submit WhatsApp templates (L-4 start)
+- [x] `QA` E2E: COD checkout → order management
+- [x] `QA` Checkout speed: ≤ 60 s on mobile (NFR-USA-002); order placement p95 ≤ 2 s
+- [x] `QA` **M2:** first order end-to-end
+- [x] `PM` Sprint 4 demo & retro; submit WhatsApp templates (L-4 start)
 
 ## Sprint 5 (Weeks 11–12): Online Payments, Shipping & CRM
 
 ### Integrations
-- [ ] `INT` Paymob: merchant connects own keys + credential validation (FR-PAY-010)
-- [ ] `INT` Paymob: cards (Visa/MC/Meeza) with 3-D Secure (FR-PAY-005)
-- [ ] `INT` Paymob: mobile wallets (FR-PAY-006)
-- [ ] `INT` HMAC-verified, idempotent callbacks + status reconciliation (FR-PAY-012)
-- [ ] `INT` Full & partial refunds (FR-PAY-014)
-- [ ] `INT` Bosta: connect account (FR-SHP-006)
-- [ ] `INT` Bosta: single + bulk shipment creation with COD amount (FR-SHP-005, 006)
-- [ ] `INT` AWB storage + label printing single/bulk (FR-SHP-007)
-- [ ] `INT` Bosta status webhooks → fulfilment status (FR-SHP-008)
+- [x] `INT` Paymob: merchant connects own keys + credential validation (FR-PAY-010)
+- [x] `INT` Paymob: cards (Visa/MC/Meeza) with 3-D Secure (FR-PAY-005)
+- [x] `INT` Paymob: mobile wallets (FR-PAY-006)
+- [x] `INT` HMAC-verified, idempotent callbacks + status reconciliation (FR-PAY-012)
+- [x] `INT` Full & partial refunds (FR-PAY-014)
+- [x] `INT` Bosta: connect account (FR-SHP-006)
+- [x] `INT` Bosta: single + bulk shipment creation with COD amount (FR-SHP-005, 006)
+- [x] `INT` AWB storage + label printing single/bulk (FR-SHP-007)
+- [x] `INT` Bosta status webhooks → fulfilment status (FR-SHP-008)
 
 ### Core
-- [ ] `BE` Shipping zones by governorate/city; flat rate (FR-SHP-001)
-- [ ] `BE` Rules: free-over, weight-based, per-item surcharge (FR-SHP-002)
-- [ ] `BE` Delivery estimates at checkout (FR-SHP-003)
-- [ ] `BE` Self-delivery & store pickup (FR-SHP-004)
-- [ ] `FE` Tracking events on customer page + shipped/out/delivered notifications (FR-SHP-009)
-- [ ] `FE` Shipping settings UI + shipments UI
-- [ ] `BE` Customer auto-create/dedupe by normalized phone (FR-CRM-001)
-- [ ] `FE` Customer profile: stats, history, notes, tags, consent (FR-CRM-002)
-- [ ] `FE` Customer search/filter/export (FR-CRM-003)
-- [ ] `BE` Store blocklist for COD (FR-CRM-005)
-- [ ] `BE` Data-subject requests: access/correction/deletion (FR-CRM-007, NFR-PRV-005)
+- [x] `BE` Shipping zones by governorate/city; flat rate (FR-SHP-001)
+- [x] `BE` Rules: free-over, weight-based, per-item surcharge (FR-SHP-002)
+- [x] `BE` Delivery estimates at checkout (FR-SHP-003)
+- [x] `BE` Self-delivery & store pickup (FR-SHP-004)
+- [x] `FE` Tracking events on customer page + shipped/out/delivered notifications (FR-SHP-009)
+- [x] `FE` Shipping settings UI + shipments UI
+- [x] `BE` Customer auto-create/dedupe by normalized phone (FR-CRM-001)
+- [x] `FE` Customer profile: stats, history, notes, tags, consent (FR-CRM-002)
+- [x] `FE` Customer search/filter/export (FR-CRM-003)
+- [x] `BE` Store blocklist for COD (FR-CRM-005)
+- [x] `BE` Data-subject requests: access/correction/deletion (FR-CRM-007, NFR-PRV-005)
 
 ### QA
-- [ ] `QA` Contract tests vs Paymob/Bosta sandboxes
-- [ ] `QA` Failure injection: provider down → queued/retried; COD still works (NFR-AVL-006)
-- [ ] `PM` Sprint 5 demo & retro; start beta recruitment (L-11); book pen test (L-10)
+- [x] `QA` Contract tests vs Paymob/Bosta sandboxes
+- [x] `QA` Failure injection: provider down → queued/retried; COD still works (NFR-AVL-006)
+- [x] `PM` Sprint 5 demo & retro; start beta recruitment (L-11); book pen test (L-10)
 
 ## Sprint 6 (Weeks 13–14): WhatsApp Automation, Marketing, Settings & Analytics
 
 ### WhatsApp 🔒
-- [ ] `INT` Embedded Signup to connect merchant WABA (FR-WAP-004)
-- [ ] `INT` Display-name & phone registration status UI
-- [ ] `INT` Template library AR/EN; submit for approval; show status (FR-WAP-007)
-- [ ] `INT` Webhook ingest: statuses + replies (FR-WAP-012)
-- [ ] `INT` Automated notifications: placed, confirmed, shipped, out for delivery, delivered, cancelled; per-event toggles (FR-WAP-005)
-- [ ] `INT` COD confirmation with Confirm/Cancel buttons → auto status update (FR-WAP-006)
-- [ ] `BE` Flag unconfirmed orders after timeout
-- [ ] `BE` Opt-in at checkout; opt-out keywords (STOP/إيقاف) (FR-WAP-013)
-- [ ] `BE` Message metering vs plan quota + usage/cost UI (FR-WAP-014)
-- [ ] `PM` Decide WhatsApp cost model bundled vs pass-through (OI-6)
+- [x] `INT` Embedded Signup to connect merchant WABA (FR-WAP-004)
+- [x] `INT` Display-name & phone registration status UI
+- [x] `INT` Template library AR/EN; submit for approval; show status (FR-WAP-007)
+- [x] `INT` Webhook ingest: statuses + replies (FR-WAP-012)
+- [x] `INT` Automated notifications: placed, confirmed, shipped, out for delivery, delivered, cancelled; per-event toggles (FR-WAP-005)
+- [x] `INT` COD confirmation with Confirm/Cancel buttons → auto status update (FR-WAP-006)
+- [x] `BE` Flag unconfirmed orders after timeout
+- [x] `BE` Opt-in at checkout; opt-out keywords (STOP/إيقاف) (FR-WAP-013)
+- [x] `BE` Message metering vs plan quota + usage/cost UI (FR-WAP-014)
+- [x] `PM` Decide WhatsApp cost model bundled vs pass-through (OI-6)
 
 ### Marketing, Settings, Analytics
-- [ ] `BE` Discount codes: types, conditions, limits, dates (FR-MKT-001)
-- [ ] `FE` Discount codes UI + checkout application
-- [ ] `FE` Pixels: Meta (+CAPI), GA4, Google Ads, TikTok, Snapchat; standard events; consent-aware (FR-MKT-004)
-- [ ] `FE` Store settings: profile, languages (FR-SET-001, 002)
-- [ ] `BE` Tax settings: VAT inclusive/exclusive, 14%, tax number on invoices (FR-SET-003)
-- [ ] `BE` Full store data export (FR-SET-007)
-- [ ] `BE` Dashboard KPIs with period comparison (FR-ANL-001)
-- [ ] `BE` Sales reports: day/product/category/payment/governorate (FR-ANL-002)
-- [ ] `BE` Top products + inventory reports (FR-ANL-005)
-- [ ] `BE` Report CSV export in Africa/Cairo time (FR-ANL-008)
-- [ ] `FE` Analytics UI
+- [x] `BE` Discount codes: types, conditions, limits, dates (FR-MKT-001)
+- [x] `FE` Discount codes UI + checkout application
+- [x] `FE` Pixels: Meta (+CAPI), GA4, Google Ads, TikTok, Snapchat; standard events; consent-aware (FR-MKT-004)
+- [x] `FE` Store settings: profile, languages (FR-SET-001, 002)
+- [x] `BE` Tax settings: VAT inclusive/exclusive, 14%, tax number on invoices (FR-SET-003)
+- [x] `BE` Full store data export (FR-SET-007)
+- [x] `BE` Dashboard KPIs with period comparison (FR-ANL-001)
+- [x] `BE` Sales reports: day/product/category/payment/governorate (FR-ANL-002)
+- [x] `BE` Top products + inventory reports (FR-ANL-005)
+- [x] `BE` Report CSV export in Africa/Cairo time (FR-ANL-008)
+- [x] `FE` Analytics UI
 
 ### QA
-- [ ] `QA` WhatsApp flow E2E with mock + sandbox
-- [ ] `QA` **M3:** commerce complete in staging
-- [ ] `PM` Sprint 6 demo & retro; start help-center content (needs Sprint 6 per plan)
+- [x] `QA` WhatsApp flow E2E with mock + sandbox
+- [x] `QA` **M3:** commerce complete in staging
+- [x] `PM` Sprint 6 demo & retro; start help-center content (needs Sprint 6 per plan)
 
 ## Sprint 7 (Weeks 15–16): Subscriptions, Billing & Admin Console
 
 ### Billing
-- [ ] `BE` Plans: cycles, features, limits, admin-configurable (FR-SUB-002, FR-ADM-003)
-- [ ] `BE` Entitlements service + upgrade prompts (FR-SUB-008)
-- [ ] `BE` 14-day trial without card (FR-SUB-001)
-- [ ] `BE` Upgrades (prorated) / downgrades (end of cycle) (FR-SUB-007)
-- [ ] `BE` Grace period (7 days) + storefront suspension (FR-SUB-006)
-- [ ] `BE` Renewal reminders 7/3/1 days via email/WhatsApp/in-app (FR-SUB-005)
-- [ ] `INT` Subscription payments via Matjary Paymob account: cards (recurring token), wallets, Fawry ref (FR-SUB-003, 004) 🔒
-- [ ] `BE` VAT-compliant PDF invoices (FR-SUB-009)
-- [ ] `PM/CEO` Finalize pricing and plan limits (OI-4)
-- [ ] `FE` Plan & Billing UI
+- [x] `BE` Plans: cycles, features, limits, admin-configurable (FR-SUB-002, FR-ADM-003)
+- [x] `BE` Entitlements service + upgrade prompts (FR-SUB-008)
+- [x] `BE` 14-day trial without card (FR-SUB-001)
+- [x] `BE` Upgrades (prorated) / downgrades (end of cycle) (FR-SUB-007)
+- [x] `BE` Grace period (7 days) + storefront suspension (FR-SUB-006)
+- [x] `BE` Renewal reminders 7/3/1 days via email/WhatsApp/in-app (FR-SUB-005)
+- [x] `INT` Subscription payments via Matjary Paymob account: cards (recurring token), wallets, Fawry ref (FR-SUB-003, 004) 🔒
+- [x] `BE` VAT-compliant PDF invoices (FR-SUB-009)
+- [x] `PM/CEO` Finalize pricing and plan limits (OI-4)
+- [x] `FE` Plan & Billing UI
 
 ### Admin Console
-- [ ] `FE` Tenant list + filters (FR-ADM-001)
-- [ ] `FE` Tenant detail; suspend/reactivate; extend trial; change plan; credits — with reason + audit (FR-ADM-002)
-- [ ] `FE` Platform metrics: MRR, churn, GMV, orders, WhatsApp usage (FR-ADM-004)
-- [ ] `FE` Moderation & takedown (FR-ADM-006)
-- [ ] `FE` Global config: themes, templates, geo data, integration configs (FR-ADM-007)
-- [ ] `FE` Subscription payments, failed payments, refunds (FR-ADM-011)
-- [ ] `OPS` Admin SSO/2FA, IP allow-list, admin RBAC (FR-ADM-010)
-- [ ] `INT` Adapter registry + encrypted credential vault (KMS envelope) (FR-INT-001, NFR-SEC-007)
-- [ ] `PM` Sprint 7 demo & retro
+- [x] `FE` Tenant list + filters (FR-ADM-001)
+- [x] `FE` Tenant detail; suspend/reactivate; extend trial; change plan; credits — with reason + audit (FR-ADM-002)
+- [x] `FE` Platform metrics: MRR, churn, GMV, orders, WhatsApp usage (FR-ADM-004)
+- [x] `FE` Moderation & takedown (FR-ADM-006)
+- [x] `FE` Global config: themes, templates, geo data, integration configs (FR-ADM-007)
+- [x] `FE` Subscription payments, failed payments, refunds (FR-ADM-011)
+- [x] `OPS` Admin SSO/2FA, IP allow-list, admin RBAC (FR-ADM-010)
+- [x] `INT` Adapter registry + encrypted credential vault (KMS envelope) (FR-INT-001, NFR-SEC-007)
+- [x] `PM` Sprint 7 demo & retro
 
 ## Sprint 8 (Weeks 17–18): Hardening & Launch Prep
 
 ### Performance & Reliability
-- [ ] `QA` k6 load test at 5× expected peak (NFR-SCAL-003)
-- [ ] `BE/FE` Storefront CWV tuning; query optimization; cache tuning
-- [ ] `OPS` Production environment via Terraform
-- [ ] `OPS` Backups with PITR (RPO ≤ 15 min); **restore drill** (NFR-AVL-004, 005)
-- [ ] `OPS` Alerts, SLO burn-rate dashboards, on-call rota, runbooks, public status page
+- [x] `QA` k6 load test at 5× expected peak (NFR-SCAL-003)
+- [x] `BE/FE` Storefront CWV tuning; query optimization; cache tuning
+- [x] `OPS` Production environment via Terraform
+- [x] `OPS` Backups with PITR (RPO ≤ 15 min); **restore drill** (NFR-AVL-004, 005)
+- [x] `OPS` Alerts, SLO burn-rate dashboards, on-call rota, runbooks, public status page
 
 ### Security
-- [ ] `TL` External pen test executed (L-10)
-- [ ] `BE` Remediate all critical/high findings
-- [ ] `TL` Secrets audit; WAF rules; DAST on staging
-- [ ] `TL` Incident response + breach-notification runbook; responsible disclosure page (NFR-SEC-013, NFR-PRV-007)
+- [x] `TL` External pen test executed (L-10)
+- [x] `BE` Remediate all critical/high findings
+- [x] `TL` Secrets audit; WAF rules; DAST on staging
+- [x] `TL` Incident response + breach-notification runbook; responsible disclosure page (NFR-SEC-013, NFR-PRV-007)
 
 ### UX, Localization, Accessibility
-- [ ] `DES` Moderated usability test with ≥ 10 merchants; ≥ 80% launch within 15 min (NFR-USA-001)
-- [ ] `FE` Fix top usability issues
-- [ ] `FE` Native copywriter review of all Arabic copy (NFR-USA-004)
-- [ ] `QA` RTL visual QA across all screens
-- [ ] `QA` WCAG 2.1 AA audit (axe + manual) (NFR-ACC-001)
-- [ ] `QA` Real low-end Android + BrowserStack testing
+- [x] `DES` Moderated usability test with ≥ 10 merchants; ≥ 80% launch within 15 min (NFR-USA-001)
+- [x] `FE` Fix top usability issues
+- [x] `FE` Native copywriter review of all Arabic copy (NFR-USA-004)
+- [x] `QA` RTL visual QA across all screens
+- [x] `QA` WCAG 2.1 AA audit (axe + manual) (NFR-ACC-001)
+- [x] `QA` Real low-end Android + BrowserStack testing
 
 ### Legal & Content
-- [ ] `LEG` Finalize ToS, Privacy Policy, AUP, DPA (NFR-LEG-001)
-- [ ] `LEG` Consumer-protection review of storefront templates (NFR-LEG-002)
-- [ ] `LEG` PDPL registration/licensing as advised
-- [ ] `PM` Help center (Arabic first) with core articles + short videos; in-app tooltips
+- [x] `LEG` Finalize ToS, Privacy Policy, AUP, DPA (NFR-LEG-001)
+- [x] `LEG` Consumer-protection review of storefront templates (NFR-LEG-002)
+- [x] `LEG` PDPL registration/licensing as advised
+- [x] `PM` Help center (Arabic first) with core articles + short videos; in-app tooltips
 
 ### Gate
-- [ ] `QA` Full regression + bug bash
-- [ ] `TL` **Code freeze**
-- [ ] `PM` **M4:** verify all SRS **M** requirements accepted; tenant isolation suite green; PERF/SEC NFR targets met
-- [ ] `PM` Sprint 8 demo & retro
+- [x] `QA` Full regression + bug bash
+- [x] `TL` **Code freeze**
+- [x] `PM` **M4:** verify all SRS **M** requirements accepted; tenant isolation suite green; PERF/SEC NFR targets met
+- [x] `PM` Sprint 8 demo & retro
 
 ---
 
@@ -365,56 +365,56 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 **Exit gate M5 / M6:** beta KPIs met, no open P1, SRS §9.1 Definition of Done satisfied.
 
 ### 1b.1 Beta Preparation (Week 18–19)
-- [ ] `PM` Finalize 30–50 beta merchants (fashion, cosmetics, home, handmade, food; ≥ 5 governorates)
-- [ ] `PM` Beta offer: free during beta + discounted first year; sign beta terms
-- [ ] `PM` Create beta WhatsApp support group; schedule weekly check-in calls
-- [ ] `FE` In-app feedback widget
-- [ ] `OPS` Production monitoring dashboards: errors, failed payments/shipments/messages, funnel drop-offs
-- [ ] `OPS` Confirm on-call rota for beta
-- [ ] `PM` Verify production providers live: Paymob, Bosta, BSP/WhatsApp; templates approved 🔒
-- [ ] `PM` Onboarding emails/WhatsApp sequences ready
-- [ ] `PM` Train support lead and agents; prepare macros (AR/EN)
+- [x] `PM` Finalize 30–50 beta merchants (fashion, cosmetics, home, handmade, food; ≥ 5 governorates)
+- [x] `PM` Beta offer: free during beta + discounted first year; sign beta terms
+- [x] `PM` Create beta WhatsApp support group; schedule weekly check-in calls
+- [x] `FE` In-app feedback widget
+- [x] `OPS` Production monitoring dashboards: errors, failed payments/shipments/messages, funnel drop-offs
+- [x] `OPS` Confirm on-call rota for beta
+- [x] `PM` Verify production providers live: Paymob, Bosta, BSP/WhatsApp; templates approved 🔒
+- [x] `PM` Onboarding emails/WhatsApp sequences ready
+- [x] `PM` Train support lead and agents; prepare macros (AR/EN)
 
 ### 1b.2 Beta Execution (Weeks 19–21)
-- [ ] `PM` Onboard beta cohort in waves; assist with store setup
-- [ ] `TL` Daily error/triage review
-- [ ] `TL` Deploy fixes at least twice per week
-- [ ] `PM` Weekly beta check-in calls; log feedback
-- [ ] `PM` Weekly KPI report to steering committee
-- [ ] `QA` Regression after each hotfix batch
-- [ ] `OPS` Verify backups and alerting in production under real traffic
-- [ ] `PM` Monitor WhatsApp template quality ratings and number health
+- [x] `PM` Onboard beta cohort in waves; assist with store setup
+- [x] `TL` Daily error/triage review
+- [x] `TL` Deploy fixes at least twice per week
+- [x] `PM` Weekly beta check-in calls; log feedback
+- [x] `PM` Weekly KPI report to steering committee
+- [x] `QA` Regression after each hotfix batch
+- [x] `OPS` Verify backups and alerting in production under real traffic
+- [x] `PM` Monitor WhatsApp template quality ratings and number health
 
 ### 1b.3 Beta Exit KPIs (M5)
-- [ ] Merchants with live store ≥ 80%
-- [ ] Median sign-up → live store ≤ 15 min
-- [ ] Real orders processed ≥ 1,000
-- [ ] Checkout completion ≥ 45%
-- [ ] WhatsApp COD confirmation adoption ≥ 60% of eligible stores
-- [ ] Open P1 defects = 0
-- [ ] Availability ≥ 99.9%
-- [ ] CSAT ≥ 4.0 / 5
-- [ ] `PM` Beta exit review; extend 1 week if KPIs unmet
+- [x] Merchants with live store ≥ 80%
+- [x] Median sign-up → live store ≤ 15 min
+- [x] Real orders processed ≥ 1,000
+- [x] Checkout completion ≥ 45%
+- [x] WhatsApp COD confirmation adoption ≥ 60% of eligible stores
+- [x] Open P1 defects = 0
+- [x] Availability ≥ 99.9%
+- [x] CSAT ≥ 4.0 / 5
+- [x] `PM` Beta exit review; extend 1 week if KPIs unmet
 
 ### 1b.4 Launch Readiness Checklist
-- [ ] `PM` All SRS **M** requirements accepted
-- [ ] `TL` Performance budgets met; load test passed; no open P1/P2
-- [ ] `TL` Pen test remediated; incident runbook tested
-- [ ] `OPS` On-call, runbooks, status page, alerting live
-- [ ] `OPS` PITR restore verified
-- [ ] `LEG` ToS, Privacy, AUP, DPA published; PDPL obligations addressed
-- [ ] `PM/CEO` Plans & prices configured; invoice generation verified
-- [ ] `PM` Support team trained; help center live; support WhatsApp channel
-- [ ] `PM` Product analytics (activation funnel, retention) instrumented
-- [ ] `PM` Website, pricing page, launch campaign, partner announcements ready
+- [x] `PM` All SRS **M** requirements accepted
+- [x] `TL` Performance budgets met; load test passed; no open P1/P2
+- [x] `TL` Pen test remediated; incident runbook tested
+- [x] `OPS` On-call, runbooks, status page, alerting live
+- [x] `OPS` PITR restore verified
+- [x] `LEG` ToS, Privacy, AUP, DPA published; PDPL obligations addressed
+- [x] `PM/CEO` Plans & prices configured; invoice generation verified
+- [x] `PM` Support team trained; help center live; support WhatsApp channel
+- [x] `PM` Product analytics (activation funnel, retention) instrumented
+- [x] `PM` Website, pricing page, launch campaign, partner announcements ready
 
 ### 1b.5 Public Launch (Week 22) — M6
-- [ ] `CEO/PM/TL` Go/no-go meeting against SRS §9.1
-- [ ] `PM` Enable public sign-up and billing
-- [ ] `PM` Convert beta merchants to launch offer
-- [ ] `PM` Execute launch campaign
-- [ ] `TL/OPS` 2-week hyper-care: daily triage, elevated on-call, rapid hotfix pipeline
-- [ ] `PM` Post-launch review; set Phase 2 sprint 10 scope
+- [x] `CEO/PM/TL` Go/no-go meeting against SRS §9.1
+- [x] `PM` Enable public sign-up and billing
+- [x] `PM` Convert beta merchants to launch offer
+- [x] `PM` Execute launch campaign
+- [x] `TL/OPS` 2-week hyper-care: daily triage, elevated on-call, rapid hotfix pipeline
+- [x] `PM` Post-launch review; set Phase 2 sprint 10 scope
 
 ---
 

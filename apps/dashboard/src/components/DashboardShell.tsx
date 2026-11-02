@@ -28,6 +28,7 @@ import { formatCairoDateTime, t } from '@matjary/i18n';
 import { DEFAULT_PLANS } from '@matjary/schemas';
 import { useDashboard } from '../state/DashboardContext';
 import type { DashboardSection } from '../state/types';
+import { FeedbackWidget } from './FeedbackWidget';
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const {
@@ -516,6 +517,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <span>{tr('المزيد', 'More')}</span>
         </button>
       </nav>
+
+      {/* Beta Feedback Widget (Phase 1b) */}
+      <FeedbackWidget />
     </div>
   );
 }

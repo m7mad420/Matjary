@@ -1,0 +1,117 @@
+import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { OwnerOrAdminOnly, Public, RequirePermissions } from '../core/auth.decorators.js';
+import { AuthGuard, RbacGuard } from '../core/guards.js';
+import type { ApiRequest } from '../core/types.js';
+import { ShippingService } from './shipping.service.js';
+
+@ApiTags('Shipping Zones & Bosta Courier')
+@Controller('shipping')
+@UseGuards(AuthGuard, RbacGuard)
+export class ShippingController {
+  constructor(private readonly shipping: ShippingService) {}
+
+  @Public()
+  @Get('governorates')
+  @ApiOperation({ summary: 'List all 27 Egyptian governorates and cities in Arabic & English' })
+  listGovernorates() {
+    return this.shipping.listGovernorates();
+  }
+
+  @ApiBearerAuth()
+  @Get('zones')
+  @RequirePermissions('shipping:view')
+  @ApiOperation({ summary: 'List store shipping zones' })
+  listZones(@Req() req: ApiRequest) {
+    return this.shipping.listZones(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Post('zones')
+  @RequirePermissions('shipping:create')
+  @ApiOperation({ summary: 'Create shipping zone with governorate, weight, and free-shipping rules' })
+  createZone(@Req() req: ApiRequest, @Body() body: unknown) {
+    return this.shipping.createZone(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Delete('zones/:id')
+  @RequirePermissions('shipping:edit')
+  @ApiOperation({ summary: 'Delete shipping zone' })
+  deleteZone(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.shipping.deleteZone(req.storeId!, req.user!.id, id);
+  }
+
+  @Public()
+  @Post('quote')
+  @ApiOperation({ summary: 'Calculate checkout shipping quote for governorate & city' })
+  quote(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      governorateId: string;
+      cityId: string;
+      shippingMethod: 'courier' | 'self_delivery' | 'pickup';
+      subtotalPiasters: number;
+      totalWeightGrams: number;
+      totalItemsCount: number;
+    },
+  ) {
+    return this.shipping.calculateShippingQuote(req.storeId!, body);
+  }
+
+  @ApiBearerAuth()
+  @Post('couriers/bosta/connect')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Connect merchant Bosta API key encrypted in KMS Envelope Vault' })
+  connectBosta(@Req() req: ApiRequest, @Body() body: { apiKey: string }) {
+    return this.shipping.connectCourier(req.storeId!, req.user!.id, body.apiKey, 'bosta');
+  }
+
+  @ApiBearerAuth()
+  @Post('shipments')
+  @RequirePermissions('shipping:create')
+  @ApiOperation({ summary: 'Create Bosta shipment & AWB label (with graceful outage retry queue)' })
+  createShipment(@Req() req: ApiRequest, @Body() body: { orderId: string; notes?: string }) {
+    return this.shipping.createShipment(req.storeId!, req.user!.id, body.orderId, { notes: body.notes });
+  }
+
+  @ApiBearerAuth()
+  @Post('shipments/bulk')
+  @RequirePermissions('shipping:create')
+  @ApiOperation({ summary: 'Bulk create Bosta shipments and retrieve printable AWB PDF labels' })
+  createBulk(@Req() req: ApiRequest, @Body() body: { orderIds: string[] }) {
+    return this.shipping.createBulkShipments(req.storeId!, req.user!.id, body?.orderIds ?? []);
+  }
+
+  @ApiBearerAuth()
+  @Get('shipments')
+  @RequirePermissions('shipping:view')
+  @ApiOperation({ summary: 'List store shipments and AWB tracking records' })
+  listShipments(@Req() req: ApiRequest) {
+    return this.shipping.listShipments(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Post('shipments/retry-queued')
+  @RequirePermissions('shipping:edit')
+  @ApiOperation({ summary: 'Retry queued shipments after courier outage recovery' })
+  retryQueued(@Req() req: ApiRequest) {
+    return this.shipping.retryQueuedShipments(req.storeId!);
+  }
+
+  @Public()
+  @Post('webhooks/bosta')
+  @ApiOperation({ summary: 'Ingest Bosta courier tracking webhook' })
+  bostaWebhook(
+    @Body()
+    body: {
+      awbNumber: string;
+      status: 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed_attempt' | 'returned';
+      descriptionAr?: string;
+      timestamp?: string;
+    },
+  ) {
+    return this.shipping.handleCourierWebhook(body);
+  }
+}

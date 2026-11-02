@@ -1,0 +1,903 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  BulkProductActionSchema,
+  CreateCategorySchema,
+  CreateProductSchema,
+  ProductOptionDefinitionSchema,
+} from '@matjary/schemas';
+import { egpToPiasters, piastersToEgp } from '@matjary/money';
+import type { DbCategory, DbCollection, DbProduct, DbProductVariant } from '@matjary/database';
+import { DatabaseService } from '../core/database.service.js';
+import { EntitlementsService } from '../core/entitlements.service.js';
+import { validateWithZod } from '../core/types.js';
+
+export interface CsvImportReport {
+  totalRows: number;
+  importedProducts: number;
+  importedVariants: number;
+  failedRows: Array<{ rowNumber: number; sku?: string; error: string }>;
+  durationMs: number;
+}
+
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
+
+  /**
+   * Generates Cartesian product of up to 3 option definitions (FR-CAT-002).
+   */
+  generateCartesianVariants(
+    optionDefinitions: Array<{ name: string; values: string[] }>,
+    defaults: {
+      baseSkuPrefix: string;
+      pricePiasters: number;
+      compareAtPricePiasters?: number;
+      costPricePiasters?: number;
+      stockQty?: number;
+      weightGrams?: number;
+      lowStockThreshold?: number;
+    },
+  ) {
+    if (optionDefinitions.length > 3) {
+      throw new BadRequestException('A product can have at most 3 option types (FR-CAT-002)');
+    }
+    for (const def of optionDefinitions) {
+      validateWithZod(ProductOptionDefinitionSchema, def);
+    }
+
+    if (optionDefinitions.length === 0) {
+      return [
+        {
+          sku: `${defaults.baseSkuPrefix}-DEFAULT`,
+          pricePiasters: defaults.pricePiasters,
+          compareAtPricePiasters: defaults.compareAtPricePiasters,
+          costPricePiasters: defaults.costPricePiasters,
+          weightGrams: defaults.weightGrams ?? 500,
+          stockQty: defaults.stockQty ?? 0,
+          lowStockThreshold: defaults.lowStockThreshold ?? 5,
+          trackInventory: true,
+          allowBackorder: false,
+          options: {} as Record<string, string>,
+        },
+      ];
+    }
+
+    let combinations: Array<Record<string, string>> = [{}];
+    for (const opt of optionDefinitions) {
+      const next: Array<Record<string, string>> = [];
+      for (const combo of combinations) {
+        for (const val of opt.values) {
+          next.push({ ...combo, [opt.name]: val });
+        }
+      }
+      combinations = next;
+    }
+
+    return combinations.map((options, idx) => {
+      const suffix = Object.values(options)
+        .map((v) => v.replace(/\s+/g, '').slice(0, 6).toUpperCase())
+        .join('-');
+      return {
+        sku: `${defaults.baseSkuPrefix}-${idx + 1}-${suffix}`,
+        pricePiasters: defaults.pricePiasters,
+        compareAtPricePiasters: defaults.compareAtPricePiasters,
+        costPricePiasters: defaults.costPricePiasters,
+        weightGrams: defaults.weightGrams ?? 500,
+        stockQty: defaults.stockQty ?? 0,
+        lowStockThreshold: defaults.lowStockThreshold ?? 5,
+        trackInventory: true,
+        allowBackorder: false,
+        options,
+      };
+    });
+  }
+
+  createProduct(storeId: string, actorId: string, rawInput: unknown): DbProduct {
+    const store = this.database.getStoreOrThrow(storeId);
+    this.entitlements.assertMaxProducts(storeId, 1);
+
+    const payload = rawInput as Record<string, unknown>;
+    let normalizedPayload = payload;
+    if (
+      payload &&
+      Array.isArray(payload.optionDefinitions) &&
+      payload.optionDefinitions.length > 0 &&
+      (!Array.isArray(payload.variants) || payload.variants.length === 0)
+    ) {
+      const basePrice = typeof payload.defaultPricePiasters === 'number' ? payload.defaultPricePiasters : 10000;
+      const baseStock = typeof payload.defaultStockQty === 'number' ? payload.defaultStockQty : 10;
+      const baseSku =
+        typeof payload.slug === 'string'
+          ? payload.slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'PRD'
+          : 'PRD';
+      normalizedPayload = {
+        ...payload,
+        variants: this.generateCartesianVariants(
+          payload.optionDefinitions as Array<{ name: string; values: string[] }>,
+          {
+            baseSkuPrefix: baseSku,
+            pricePiasters: basePrice,
+            stockQty: baseStock,
+          },
+        ),
+      };
+    }
+
+    const input = validateWithZod(CreateProductSchema, normalizedPayload);
+    const existingSlug = this.database.db
+      .filterByTenant(storeId, this.database.db.products.values())
+      .find((p) => p.slug === input.slug);
+    if (existingSlug) {
+      throw new ConflictException(`Product slug '${input.slug}' already exists in this store`);
+    }
+
+    if (input.categoryId) {
+      this.database.db.assertTenant(storeId, this.database.db.categories.get(input.categoryId));
+    }
+
+    const now = new Date().toISOString();
+    const productId = randomUUID();
+    const variants: DbProductVariant[] = input.variants.map((v) => {
+      const variant: DbProductVariant = {
+        id: randomUUID(),
+        storeId,
+        productId,
+        sku: v.sku,
+        barcode: v.barcode,
+        pricePiasters: v.pricePiasters,
+        compareAtPricePiasters: v.compareAtPricePiasters,
+        costPricePiasters: v.costPricePiasters,
+        weightGrams: v.weightGrams,
+        stockQty: v.stockQty,
+        lowStockThreshold: v.lowStockThreshold,
+        trackInventory: v.trackInventory,
+        allowBackorder: v.allowBackorder,
+        imageUrl: v.imageUrl,
+        options: v.options,
+      };
+      this.database.db.variants.set(variant.id, variant);
+      if (variant.trackInventory && variant.stockQty > 0) {
+        this.database.db.stockMovements.push({
+          id: randomUUID(),
+          storeId,
+          variantId: variant.id,
+          delta: variant.stockQty,
+          balanceAfter: variant.stockQty,
+          reason: 'initial_stock',
+          referenceId: productId,
+          actorId,
+          createdAt: now,
+        });
+      }
+      return variant;
+    });
+
+    const product: DbProduct = {
+      id: productId,
+      storeId,
+      titleAr: input.titleAr,
+      titleEn: input.titleEn,
+      descriptionAr: input.descriptionAr,
+      descriptionEn: input.descriptionEn,
+      slug: input.slug,
+      status: input.status,
+      tags: input.tags,
+      categoryId: input.categoryId,
+      optionDefinitions: input.optionDefinitions,
+      images: input.images.map((img) => ({
+        url: img.url,
+        altText: img.altText,
+        webpUrl: img.url.includes('format=webp') ? img.url : `${img.url}?format=webp`,
+      })),
+      seoTitle: input.seoTitle ?? input.titleAr,
+      seoDescription: input.seoDescription ?? input.descriptionAr?.slice(0, 160),
+      variants,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.database.db.products.set(productId, product);
+    store.checklist.firstProductAdded = true;
+    this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'catalog.product.created',
+      entity: 'product',
+      entityId: product.id,
+      after: { slug: product.slug, variantsCount: variants.length },
+    });
+
+    return product;
+  }
+
+  getProduct(storeId: string, productId: string): DbProduct {
+    const product = this.database.db.products.get(productId);
+    if (!product && this.database.db.products.size > 0) {
+      throw new NotFoundException(`Product ${productId} not found`);
+    }
+    return this.database.db.assertTenant(storeId, product);
+  }
+
+  listProducts(
+    storeId: string,
+    filters?: { status?: string; categoryId?: string; tag?: string; search?: string },
+  ): DbProduct[] {
+    let items = this.database.db.filterByTenant(storeId, this.database.db.products.values());
+    if (filters?.status) {
+      items = items.filter((p) => p.status === filters.status);
+    }
+    if (filters?.categoryId) {
+      items = items.filter((p) => p.categoryId === filters.categoryId);
+    }
+    if (filters?.tag) {
+      items = items.filter((p) => p.tags.includes(filters.tag!));
+    }
+    if (filters?.search) {
+      const q = filters.search.trim().toLowerCase();
+      items = items.filter(
+        (p) =>
+          p.titleAr.toLowerCase().includes(q) ||
+          (p.titleEn?.toLowerCase().includes(q) ?? false) ||
+          p.variants.some((v) => v.sku.toLowerCase().includes(q)),
+      );
+    }
+    return items;
+  }
+
+  updateProduct(storeId: string, actorId: string, productId: string, patch: Partial<DbProduct>): DbProduct {
+    const store = this.database.getStoreOrThrow(storeId);
+    const product = this.getProduct(storeId, productId);
+    const before = { titleAr: product.titleAr, status: product.status, slug: product.slug };
+
+    if (patch.titleAr !== undefined) product.titleAr = patch.titleAr;
+    if (patch.titleEn !== undefined) product.titleEn = patch.titleEn;
+    if (patch.descriptionAr !== undefined) product.descriptionAr = patch.descriptionAr;
+    if (patch.descriptionEn !== undefined) product.descriptionEn = patch.descriptionEn;
+    if (patch.slug !== undefined) product.slug = patch.slug;
+    if (patch.status !== undefined) product.status = patch.status;
+    if (patch.tags !== undefined) product.tags = patch.tags;
+    if (patch.categoryId !== undefined) {
+      if (patch.categoryId) {
+        this.database.db.assertTenant(storeId, this.database.db.categories.get(patch.categoryId));
+      }
+      product.categoryId = patch.categoryId;
+    }
+    if (patch.images !== undefined) product.images = patch.images;
+    if (patch.seoTitle !== undefined) product.seoTitle = patch.seoTitle;
+    if (patch.seoDescription !== undefined) product.seoDescription = patch.seoDescription;
+    product.updatedAt = new Date().toISOString();
+
+    this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'catalog.product.updated',
+      entity: 'product',
+      entityId: product.id,
+      before,
+      after: { titleAr: product.titleAr, status: product.status, slug: product.slug },
+    });
+
+    return product;
+  }
+
+  deleteProduct(storeId: string, actorId: string, productId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const product = this.getProduct(storeId, productId);
+    // DR-005: Soft delete (archive) to preserve referential integrity with historical orders
+    product.status = 'archived';
+    product.updatedAt = new Date().toISOString();
+    this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'catalog.product.deleted',
+      entity: 'product',
+      entityId: productId,
+    });
+
+    return { deleted: true, productId, status: product.status };
+  }
+
+  /**
+   * Duplicates an existing product and all its variants (FR-CAT-010).
+   */
+  duplicateProduct(storeId: string, actorId: string, productId: string): DbProduct {
+    const original = this.getProduct(storeId, productId);
+    const suffix = randomUUID().slice(0, 5);
+    return this.createProduct(storeId, actorId, {
+      titleAr: `${original.titleAr} (نسخة)`,
+      titleEn: original.titleEn ? `${original.titleEn} (Copy)` : undefined,
+      descriptionAr: original.descriptionAr,
+      descriptionEn: original.descriptionEn,
+      slug: `${original.slug}-copy-${suffix}`,
+      categoryId: original.categoryId,
+      tags: [...original.tags],
+      status: 'draft',
+      optionDefinitions: structuredClone(original.optionDefinitions),
+      images: original.images.map((i) => ({ url: i.url, altText: i.altText })),
+      seoTitle: original.seoTitle,
+      seoDescription: original.seoDescription,
+      variants: original.variants.map((v) => ({
+        sku: `${v.sku}-COPY-${suffix.toUpperCase()}`,
+        barcode: v.barcode,
+        pricePiasters: v.pricePiasters,
+        compareAtPricePiasters: v.compareAtPricePiasters,
+        costPricePiasters: v.costPricePiasters,
+        weightGrams: v.weightGrams,
+        stockQty: v.stockQty,
+        lowStockThreshold: v.lowStockThreshold,
+        trackInventory: v.trackInventory,
+        allowBackorder: v.allowBackorder,
+        imageUrl: v.imageUrl,
+        options: structuredClone(v.options),
+      })),
+    });
+  }
+
+  /**
+   * Hierarchical Categories up to 3 levels (FR-CAT-005).
+   */
+  createCategory(storeId: string, actorId: string, rawInput: unknown): DbCategory {
+    this.database.getStoreOrThrow(storeId);
+    const input = validateWithZod(CreateCategorySchema, rawInput);
+
+    let level = 1;
+    if (input.parentId) {
+      const parent = this.database.db.assertTenant(
+        storeId,
+        this.database.db.categories.get(input.parentId),
+      );
+      level = parent.level + 1;
+      if (level > 3) {
+        throw new BadRequestException('Categories support at most 3 hierarchy levels (FR-CAT-005)');
+      }
+    }
+
+    const dup = this.database.db
+      .filterByTenant(storeId, this.database.db.categories.values())
+      .find((c) => c.slug === input.slug);
+    if (dup) {
+      throw new ConflictException(`Category slug '${input.slug}' already exists`);
+    }
+
+    const category: DbCategory = {
+      id: randomUUID(),
+      storeId,
+      nameAr: input.nameAr,
+      nameEn: input.nameEn,
+      slug: input.slug,
+      level,
+      parentId: input.parentId,
+      seoTitle: input.seoTitle ?? input.nameAr,
+      seoDescription: input.seoDescription,
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.categories.set(category.id, category);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'catalog.category.created',
+      entity: 'category',
+      entityId: category.id,
+    });
+
+    return category;
+  }
+
+  listCategories(storeId: string): DbCategory[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.categories.values());
+  }
+
+  createCollection(
+    storeId: string,
+    actorId: string,
+    input: { titleAr: string; titleEn?: string; slug: string; productIds?: string[] },
+  ): DbCollection {
+    this.database.getStoreOrThrow(storeId);
+    if (!input.titleAr || !input.slug) {
+      throw new BadRequestException('Collection titleAr and slug are required');
+    }
+
+    const productIds = input.productIds ?? [];
+    for (const pid of productIds) {
+      this.getProduct(storeId, pid);
+    }
+
+    const collection: DbCollection = {
+      id: randomUUID(),
+      storeId,
+      titleAr: input.titleAr,
+      titleEn: input.titleEn,
+      slug: input.slug,
+      productIds: Array.from(new Set(productIds)),
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.collections.set(collection.id, collection);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'catalog.collection.created',
+      entity: 'collection',
+      entityId: collection.id,
+    });
+
+    return collection;
+  }
+
+  listCollections(storeId: string): DbCollection[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.collections.values());
+  }
+
+  /**
+   * Generates schema.org/Product structured JSON-LD (FR-CAT-007).
+   */
+  generateProductJsonLd(storeId: string, productId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const product = this.getProduct(storeId, productId);
+    const primaryVariant = product.variants[0];
+    const inStock = product.variants.some(
+      (v) => !v.trackInventory || v.allowBackorder || v.stockQty > 0,
+    );
+
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.titleAr,
+      alternateName: product.titleEn,
+      description: product.seoDescription || product.descriptionAr || product.titleAr,
+      sku: primaryVariant?.sku,
+      image: product.images.map((i) => i.webpUrl || i.url),
+      brand: {
+        '@type': 'Brand',
+        name: store.name,
+      },
+      offers: {
+        '@type': 'Offer',
+        url: `https://${store.subdomain}.matjary.com/products/${product.slug}`,
+        priceCurrency: 'EGP',
+        price: primaryVariant ? piastersToEgp(primaryVariant.pricePiasters).toFixed(2) : '0.00',
+        availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      },
+    };
+  }
+
+  /**
+   * Bulk product actions: activate, deactivate, delete, change_category, adjust_price_percent, adjust_price_fixed, add_tags (FR-CAT-008).
+   */
+  bulkProductAction(storeId: string, actorId: string, rawInput: unknown) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const input = validateWithZod(BulkProductActionSchema, rawInput);
+    const products = input.productIds.map((id) => this.getProduct(storeId, id));
+
+    if (input.action === 'change_category' && input.categoryId) {
+      this.database.db.assertTenant(storeId, this.database.db.categories.get(input.categoryId));
+    }
+
+    for (const product of products) {
+      switch (input.action) {
+        case 'activate':
+          product.status = 'active';
+          break;
+        case 'deactivate':
+          product.status = 'draft';
+          break;
+        case 'delete':
+          product.status = 'archived';
+          break;
+        case 'change_category':
+          product.categoryId = input.categoryId;
+          break;
+        case 'adjust_price_percent': {
+          const pct = input.priceAdjustmentValue ?? 0;
+          for (const v of product.variants) {
+            v.pricePiasters = Math.max(0, Math.round(v.pricePiasters * (1 + pct / 100)));
+          }
+          break;
+        }
+        case 'adjust_price_fixed': {
+          const delta = Math.round(input.priceAdjustmentValue ?? 0);
+          for (const v of product.variants) {
+            v.pricePiasters = Math.max(0, v.pricePiasters + delta);
+          }
+          break;
+        }
+        case 'add_tags':
+          if (input.tags) {
+            product.tags = Array.from(new Set([...product.tags, ...input.tags]));
+          }
+          break;
+      }
+      product.updatedAt = new Date().toISOString();
+    }
+
+    this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: `catalog.bulk.${input.action}`,
+      entity: 'product',
+      after: { affectedCount: products.length },
+    });
+
+    return {
+      action: input.action,
+      affectedCount: products.length,
+    };
+  }
+
+  getCsvTemplate(): string {
+    return '\uFEFFtitle_ar,title_en,slug,sku,price_egp,compare_at_egp,cost_egp,stock_qty,weight_grams,tags,image_url,status,option1_name,option1_value,option2_name,option2_value\n';
+  }
+
+  /**
+   * High-throughput CSV batch parser & importer handling 5,000+ product rows with row-level validation report (FR-CAT-009, NFR-PERF-008).
+   */
+  importProductsCsv(storeId: string, actorId: string, csvText: string): CsvImportReport {
+    const startMs = Date.now();
+    const store = this.database.getStoreOrThrow(storeId);
+    const cleaned = csvText.replace(/^\uFEFF/, '').trim();
+    const lines = cleaned.split(/\r?\n/);
+
+    if (lines.length < 2) {
+      return {
+        totalRows: 0,
+        importedProducts: 0,
+        importedVariants: 0,
+        failedRows: [],
+        durationMs: Date.now() - startMs,
+      };
+    }
+
+    const headers = this.parseCsvRow(lines[0]).map((h) => h.trim().toLowerCase());
+    const idx = (col: string) => headers.indexOf(col);
+
+    const iTitleAr = idx('title_ar');
+    const iTitleEn = idx('title_en');
+    const iSlug = idx('slug');
+    const iSku = idx('sku');
+    const iPrice = idx('price_egp');
+    const iCompare = idx('compare_at_egp');
+    const iCost = idx('cost_egp');
+    const iStock = idx('stock_qty');
+    const iWeight = idx('weight_grams');
+    const iTags = idx('tags');
+    const iImage = idx('image_url');
+    const iStatus = idx('status');
+    const iOpt1N = idx('option1_name');
+    const iOpt1V = idx('option1_value');
+    const iOpt2N = idx('option2_name');
+    const iOpt2V = idx('option2_value');
+
+    if (iTitleAr < 0 || iSlug < 0 || iSku < 0 || iPrice < 0) {
+      throw new BadRequestException('CSV header must include title_ar, slug, sku, and price_egp');
+    }
+
+    const existingSlugs = new Map<string, DbProduct>();
+    for (const p of this.database.db.products.values()) {
+      if (p.storeId === storeId) {
+        existingSlugs.set(p.slug, p);
+      }
+    }
+
+    const failedRows: Array<{ rowNumber: number; sku?: string; error: string }> = [];
+    const groupedBySlug = new Map<
+      string,
+      {
+        titleAr: string;
+        titleEn?: string;
+        slug: string;
+        status: 'active' | 'draft' | 'archived';
+        tags: string[];
+        images: Array<{ url: string; webpUrl?: string }>;
+        optionsMap: Map<string, Set<string>>;
+        variants: Array<{
+          sku: string;
+          pricePiasters: number;
+          compareAtPricePiasters?: number;
+          costPricePiasters?: number;
+          stockQty: number;
+          weightGrams: number;
+          imageUrl?: string;
+          options: Record<string, string>;
+        }>;
+      }
+    >();
+
+    const totalRows = lines.length - 1;
+    for (let r = 1; r < lines.length; r++) {
+      const rawLine = lines[r].trim();
+      if (!rawLine) continue;
+      const cols = this.parseCsvRow(rawLine);
+      const rowNum = r + 1;
+
+      const titleAr = cols[iTitleAr]?.trim() ?? '';
+      const slug = cols[iSlug]?.trim().toLowerCase() ?? '';
+      const sku = cols[iSku]?.trim() ?? '';
+      const priceRaw = cols[iPrice]?.trim() ?? '';
+      const priceNum = Number(priceRaw);
+
+      if (!titleAr || titleAr.length < 2) {
+        failedRows.push({ rowNumber: rowNum, sku, error: 'Missing or invalid title_ar' });
+        continue;
+      }
+      if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+        failedRows.push({ rowNumber: rowNum, sku, error: 'Invalid slug format (use lowercase a-z, 0-9, -)' });
+        continue;
+      }
+      if (!sku) {
+        failedRows.push({ rowNumber: rowNum, error: 'Missing SKU' });
+        continue;
+      }
+      if (priceRaw === '' || Number.isNaN(priceNum) || priceNum < 0) {
+        failedRows.push({ rowNumber: rowNum, sku, error: 'Invalid negative or non-numeric price_egp' });
+        continue;
+      }
+      if (existingSlugs.has(slug)) {
+        failedRows.push({ rowNumber: rowNum, sku, error: `Slug '${slug}' already exists in store` });
+        continue;
+      }
+
+      const imageUrl = iImage >= 0 ? cols[iImage]?.trim() : undefined;
+      if (imageUrl && !/^https?:\/\/\S+$/i.test(imageUrl)) {
+        failedRows.push({ rowNumber: rowNum, sku, error: 'Invalid image_url (must start with http:// or https://)' });
+        continue;
+      }
+
+      const stockNum = iStock >= 0 && cols[iStock] !== '' ? Number(cols[iStock]) : 0;
+      if (Number.isNaN(stockNum) || stockNum < 0 || !Number.isInteger(stockNum)) {
+        failedRows.push({ rowNumber: rowNum, sku, error: 'Invalid stock_qty (must be non-negative integer)' });
+        continue;
+      }
+
+      let group = groupedBySlug.get(slug);
+      if (!group) {
+        const statusVal = iStatus >= 0 ? cols[iStatus]?.trim() : 'active';
+        const status: 'active' | 'draft' | 'archived' =
+          statusVal === 'draft' || statusVal === 'archived' ? statusVal : 'active';
+        const tags =
+          iTags >= 0 && cols[iTags]?.trim()
+            ? cols[iTags]
+                .split('|')
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [];
+        group = {
+          titleAr,
+          titleEn: iTitleEn >= 0 && cols[iTitleEn]?.trim() ? cols[iTitleEn].trim() : undefined,
+          slug,
+          status,
+          tags,
+          images: [],
+          optionsMap: new Map(),
+          variants: [],
+        };
+        groupedBySlug.set(slug, group);
+      }
+
+      if (imageUrl && !group.images.some((img) => img.url === imageUrl)) {
+        group.images.push({ url: imageUrl, webpUrl: `${imageUrl}?format=webp` });
+      }
+
+      const options: Record<string, string> = {};
+      if (iOpt1N >= 0 && iOpt1V >= 0 && cols[iOpt1N]?.trim() && cols[iOpt1V]?.trim()) {
+        const n = cols[iOpt1N].trim();
+        const v = cols[iOpt1V].trim();
+        options[n] = v;
+        if (!group.optionsMap.has(n)) group.optionsMap.set(n, new Set());
+        group.optionsMap.get(n)!.add(v);
+      }
+      if (iOpt2N >= 0 && iOpt2V >= 0 && cols[iOpt2N]?.trim() && cols[iOpt2V]?.trim()) {
+        const n = cols[iOpt2N].trim();
+        const v = cols[iOpt2V].trim();
+        options[n] = v;
+        if (!group.optionsMap.has(n)) group.optionsMap.set(n, new Set());
+        group.optionsMap.get(n)!.add(v);
+      }
+
+      const compareNum = iCompare >= 0 && cols[iCompare]?.trim() ? Number(cols[iCompare]) : undefined;
+      const costNum = iCost >= 0 && cols[iCost]?.trim() ? Number(cols[iCost]) : undefined;
+      const weightNum = iWeight >= 0 && cols[iWeight]?.trim() ? Number(cols[iWeight]) : 500;
+
+      group.variants.push({
+        sku,
+        pricePiasters: egpToPiasters(priceNum),
+        compareAtPricePiasters: compareNum !== undefined && !Number.isNaN(compareNum) ? egpToPiasters(compareNum) : undefined,
+        costPricePiasters: costNum !== undefined && !Number.isNaN(costNum) ? egpToPiasters(costNum) : undefined,
+        stockQty: stockNum,
+        weightGrams: !Number.isNaN(weightNum) && weightNum >= 0 ? Math.round(weightNum) : 500,
+        imageUrl: imageUrl || undefined,
+        options,
+      });
+    }
+
+    // Enforce plan product limit for net new products
+    this.entitlements.assertMaxProducts(storeId, groupedBySlug.size);
+
+    const now = new Date().toISOString();
+    let importedProducts = 0;
+    let importedVariants = 0;
+
+    for (const grp of groupedBySlug.values()) {
+      const productId = randomUUID();
+      const dbVariants: DbProductVariant[] = grp.variants.map((v) => {
+        const variant: DbProductVariant = {
+          id: randomUUID(),
+          storeId,
+          productId,
+          sku: v.sku,
+          pricePiasters: v.pricePiasters,
+          compareAtPricePiasters: v.compareAtPricePiasters,
+          costPricePiasters: v.costPricePiasters,
+          weightGrams: v.weightGrams,
+          stockQty: v.stockQty,
+          lowStockThreshold: 5,
+          trackInventory: true,
+          allowBackorder: false,
+          imageUrl: v.imageUrl,
+          options: v.options,
+        };
+        this.database.db.variants.set(variant.id, variant);
+        importedVariants += 1;
+        return variant;
+      });
+
+      const optionDefinitions = Array.from(grp.optionsMap.entries()).map(([name, set]) => ({
+        name,
+        values: Array.from(set),
+      }));
+
+      const product: DbProduct = {
+        id: productId,
+        storeId,
+        titleAr: grp.titleAr,
+        titleEn: grp.titleEn,
+        slug: grp.slug,
+        status: grp.status,
+        tags: grp.tags,
+        optionDefinitions,
+        images: grp.images,
+        seoTitle: grp.titleAr,
+        variants: dbVariants,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.database.db.products.set(productId, product);
+      importedProducts += 1;
+    }
+
+    if (importedProducts > 0) {
+      store.checklist.firstProductAdded = true;
+      this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+      this.database.recordAudit({
+        storeId,
+        actorType: 'merchant',
+        actorId,
+        action: 'catalog.csv_imported',
+        entity: 'product',
+        after: { importedProducts, importedVariants, failedCount: failedRows.length },
+      });
+    }
+
+    return {
+      totalRows,
+      importedProducts,
+      importedVariants,
+      failedRows,
+      durationMs: Date.now() - startMs,
+    };
+  }
+
+  exportProductsCsv(storeId: string): string {
+    const products = this.listProducts(storeId);
+    const lines = [this.getCsvTemplate().trim()];
+
+    for (const p of products) {
+      for (const v of p.variants) {
+        const optEntries = Object.entries(v.options);
+        const row = [
+          this.escapeCsv(p.titleAr),
+          this.escapeCsv(p.titleEn ?? ''),
+          p.slug,
+          v.sku,
+          piastersToEgp(v.pricePiasters).toFixed(2),
+          v.compareAtPricePiasters !== undefined ? piastersToEgp(v.compareAtPricePiasters).toFixed(2) : '',
+          v.costPricePiasters !== undefined ? piastersToEgp(v.costPricePiasters).toFixed(2) : '',
+          String(v.stockQty),
+          String(v.weightGrams),
+          this.escapeCsv(p.tags.join('|')),
+          p.images[0]?.url ?? '',
+          p.status,
+          optEntries[0]?.[0] ?? '',
+          optEntries[0]?.[1] ?? '',
+          optEntries[1]?.[0] ?? '',
+          optEntries[1]?.[1] ?? '',
+        ];
+        lines.push(row.join(','));
+      }
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * Direct-to-S3 signed media upload with MIME validation, 10MB limit, EICAR malware scan,
+   * WebP/AVIF & responsive sizes on isolated media-cdn.matjary.com domain (FR-CAT-003, NFR-SEC-011).
+   */
+  createSignedMediaUpload(
+    storeId: string,
+    params: { filename: string; mimeType: string; sizeBytes: number; sampleContent?: string },
+  ) {
+    this.database.getStoreOrThrow(storeId);
+    try {
+      return this.database.adapters.media.createPresignedUpload({
+        storeId,
+        ...params,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Media upload validation failed';
+      if (msg.startsWith('UNSUPPORTED_MEDIA_TYPE')) {
+        throw new HttpException({ code: 'UNSUPPORTED_MEDIA_TYPE', message: msg }, HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+      }
+      if (msg.startsWith('FILE_SIZE_LIMIT_EXCEEDED')) {
+        throw new HttpException({ code: 'FILE_SIZE_LIMIT_EXCEEDED', message: msg }, HttpStatus.PAYLOAD_TOO_LARGE);
+      }
+      if (msg.startsWith('MALWARE_DETECTED')) {
+        throw new HttpException({ code: 'MALWARE_DETECTED_IN_UPLOAD', message: msg }, HttpStatus.UNPROCESSABLE_ENTITY);
+      }
+      throw new BadRequestException(msg);
+    }
+  }
+
+  private parseCsvRow(line: string): string[] {
+    const out: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        out.push(current);
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    out.push(current);
+    return out;
+  }
+
+  private escapeCsv(val: string): string {
+    if (val.includes(',') || val.includes('"') || val.includes('\n')) {
+      return `"${val.replace(/"/g, '""')}"`;
+    }
+    return val;
+  }
+}

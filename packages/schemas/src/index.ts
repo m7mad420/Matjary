@@ -568,3 +568,38 @@ export type SignUpInput = z.infer<typeof SignUpSchema>;
 export type CreateStoreWizardInput = z.infer<typeof CreateStoreWizardSchema>;
 export type CreateProductInput = z.infer<typeof CreateProductSchema>;
 export type CreateOrderCheckoutInput = z.infer<typeof CreateOrderCheckoutSchema>;
+
+// ==========================================
+// 12. Beta Program & In-App Feedback (Phase 1b)
+// ==========================================
+export const BetaFeedbackSchema = z.object({
+  category: z.enum(['bug', 'feature_request', 'ux_issue', 'payment_shipping', 'general']),
+  rating: z.number().int().min(1).max(5),
+  message: z.string().trim().min(3, 'Feedback message must be at least 3 characters').max(2000),
+  screen: z.string().max(100).optional(),
+  viewport: z.string().max(50).optional(),
+  userAgent: z.string().max(300).optional(),
+});
+
+export const BetaParticipantSchema = z.object({
+  storeName: z.string().min(2).max(100),
+  subdomain: z.string().min(3).max(63),
+  ownerName: z.string().min(2).max(100),
+  ownerPhone: PhoneSchema,
+  governorate: z.string().min(2),
+  category: z.string().min(2),
+  wave: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1),
+  signedBetaTerms: z.boolean().default(true),
+});
+
+export const TelemetryEventSchema = z.object({
+  event: z.string().min(2).max(100),
+  category: z.enum(['funnel', 'activation', 'retention', 'system']),
+  properties: z.record(z.unknown()).default({}),
+  timestamp: z.string().optional(),
+});
+
+export type BetaFeedbackInput = z.infer<typeof BetaFeedbackSchema>;
+export type BetaParticipantInput = z.infer<typeof BetaParticipantSchema>;
+export type TelemetryEventInput = z.infer<typeof TelemetryEventSchema>;
+

@@ -1,0 +1,381 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import { calculateDiscountPiasters } from '@matjary/money';
+import {
+  DiscountCodeSchema,
+  StoreTaxSettingsSchema,
+  TrackingPixelsConfigSchema,
+} from '@matjary/schemas';
+import { normalizeEgyptianPhone } from '@matjary/eg-geo';
+import type { DbDiscountCode, DbStore } from '@matjary/database';
+import { DatabaseService } from '../core/database.service.js';
+import { validateWithZod } from '../core/types.js';
+
+@Injectable()
+export class MarketingService {
+  constructor(private readonly database: DatabaseService) {}
+
+  // ========================================================
+  // 1. Discount Codes Engine (FR-MKT-001)
+  // ========================================================
+
+  createDiscountCode(storeId: string, actorId: string, rawInput: unknown): DbDiscountCode {
+    this.database.getStoreOrThrow(storeId);
+    const input = validateWithZod(DiscountCodeSchema, rawInput);
+
+    if (input.type === 'percentage' && (input.value <= 0 || input.value > 100)) {
+      throw new BadRequestException('Percentage discount value must be between 1 and 100');
+    }
+
+    const dup = this.database.db
+      .filterByTenant(storeId, this.database.db.discountCodes.values())
+      .find((d) => d.code === input.code);
+    if (dup) {
+      throw new ConflictException(`Discount code '${input.code}' already exists`);
+    }
+
+    const discount: DbDiscountCode = {
+      id: randomUUID(),
+      storeId,
+      code: input.code,
+      type: input.type,
+      value: input.value,
+      minOrderPiasters: input.minOrderPiasters,
+      applicableProductIds: input.applicableProductIds,
+      applicableCategoryIds: input.applicableCategoryIds,
+      maxTotalUses: input.maxTotalUses,
+      maxUsesPerCustomer: input.maxUsesPerCustomer,
+      usedCount: 0,
+      usedByCustomerPhones: {},
+      startsAt: input.startsAt,
+      expiresAt: input.expiresAt,
+      active: input.active,
+    };
+    this.database.db.discountCodes.set(discount.id, discount);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'marketing.discount_created',
+      entity: 'discount_code',
+      entityId: discount.id,
+      after: { code: discount.code, type: discount.type, value: discount.value },
+    });
+
+    return discount;
+  }
+
+  listDiscountCodes(storeId: string): DbDiscountCode[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.discountCodes.values());
+  }
+
+  toggleDiscountCode(storeId: string, actorId: string, discountId: string, active: boolean): DbDiscountCode {
+    const discount = this.database.db.assertTenant(
+      storeId,
+      this.database.db.discountCodes.get(discountId),
+    );
+    discount.active = active;
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'marketing.discount_toggled',
+      entity: 'discount_code',
+      entityId: discount.id,
+      after: { active },
+    });
+    return discount;
+  }
+
+  validateAndCalculateDiscount(params: {
+    storeId: string;
+    code: string;
+    customerPhone: string;
+    subtotalPiasters: number;
+    shippingPiasters: number;
+    items: Array<{ productId: string; categoryId?: string; lineTotalPiasters: number }>;
+    nowMs?: number;
+  }): {
+    discount: DbDiscountCode;
+    itemDiscountPiasters: number;
+    shippingDiscountPiasters: number;
+  } {
+    const cleanCode = params.code.trim().toUpperCase();
+    const discount = this.database.db
+      .filterByTenant(params.storeId, this.database.db.discountCodes.values())
+      .find((d) => d.code === cleanCode);
+
+    if (!discount || !discount.active) {
+      throw new BadRequestException(`Discount code '${cleanCode}' is invalid or inactive`);
+    }
+
+    const nowMs = params.nowMs ?? Date.now();
+    if (discount.startsAt && Date.parse(discount.startsAt) > nowMs) {
+      throw new BadRequestException(`Discount code '${cleanCode}' is not active yet`);
+    }
+    if (discount.expiresAt && Date.parse(discount.expiresAt) < nowMs) {
+      throw new BadRequestException(`Discount code '${cleanCode}' has expired`);
+    }
+    if (params.subtotalPiasters < discount.minOrderPiasters) {
+      throw new BadRequestException(
+        `Order subtotal does not meet minimum requirement for discount '${cleanCode}'`,
+      );
+    }
+    if (discount.maxTotalUses !== undefined && discount.usedCount >= discount.maxTotalUses) {
+      throw new BadRequestException(`Discount code '${cleanCode}' usage limit reached`);
+    }
+
+    const normPhone = normalizeEgyptianPhone(params.customerPhone) ?? params.customerPhone;
+    const customerUses = discount.usedByCustomerPhones[normPhone] ?? 0;
+    if (customerUses >= discount.maxUsesPerCustomer) {
+      throw new BadRequestException(
+        `You have already used discount code '${cleanCode}' the maximum allowed times`,
+      );
+    }
+
+    let eligibleSubtotal = params.subtotalPiasters;
+    const hasScoping =
+      discount.applicableProductIds.length > 0 || discount.applicableCategoryIds.length > 0;
+    if (hasScoping) {
+      const prodSet = new Set(discount.applicableProductIds);
+      const catSet = new Set(discount.applicableCategoryIds);
+      eligibleSubtotal = params.items
+        .filter((i) => prodSet.has(i.productId) || (i.categoryId && catSet.has(i.categoryId)))
+        .reduce((acc, i) => acc + i.lineTotalPiasters, 0);
+      if (eligibleSubtotal <= 0) {
+        throw new BadRequestException(`Discount code '${cleanCode}' is not applicable to cart items`);
+      }
+    }
+
+    const calc = calculateDiscountPiasters(
+      eligibleSubtotal,
+      params.shippingPiasters,
+      discount.type,
+      discount.value,
+    );
+
+    return {
+      discount,
+      itemDiscountPiasters: calc.itemDiscountPiasters,
+      shippingDiscountPiasters: calc.shippingDiscountPiasters,
+    };
+  }
+
+  recordDiscountRedemption(discount: DbDiscountCode, customerPhone: string): void {
+    const normPhone = normalizeEgyptianPhone(customerPhone) ?? customerPhone;
+    discount.usedCount += 1;
+    discount.usedByCustomerPhones[normPhone] = (discount.usedByCustomerPhones[normPhone] ?? 0) + 1;
+  }
+
+  // ========================================================
+  // 2. Tracking Pixels & Meta CAPI Queue (FR-MKT-004)
+  // ========================================================
+
+  updatePixelsConfig(storeId: string, actorId: string, rawInput: unknown) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const input = validateWithZod(TrackingPixelsConfigSchema, rawInput);
+    store.pixelsConfig = { ...store.pixelsConfig, ...input };
+    store.updatedAt = new Date().toISOString();
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'marketing.pixels_updated',
+      entity: 'store',
+      entityId: storeId,
+    });
+
+    return {
+      metaPixelId: store.pixelsConfig.metaPixelId,
+      metaCapiConfigured: Boolean(store.pixelsConfig.metaCapiAccessToken),
+      ga4MeasurementId: store.pixelsConfig.ga4MeasurementId,
+      googleAdsId: store.pixelsConfig.googleAdsId,
+      tiktokPixelId: store.pixelsConfig.tiktokPixelId,
+      snapchatPixelId: store.pixelsConfig.snapchatPixelId,
+    };
+  }
+
+  enqueueMetaCapiEvent(
+    storeId: string,
+    eventName: 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase',
+    data: {
+      eventId?: string;
+      customerPhone?: string;
+      customerEmail?: string;
+      valuePiasters?: number;
+      contentIds?: string[];
+    },
+  ) {
+    const store = this.database.getStoreOrThrow(storeId);
+    if (!store.pixelsConfig.metaPixelId || !store.pixelsConfig.metaCapiAccessToken) {
+      return { queued: false, reason: 'meta_capi_not_configured' };
+    }
+
+    const sha256 = (v: string) => createHash('sha256').update(v.trim().toLowerCase()).digest('hex');
+
+    const evt = this.database.enqueueOutbox(storeId, 'marketing.meta_capi.event', {
+      pixelId: store.pixelsConfig.metaPixelId,
+      eventName,
+      eventId: data.eventId ?? randomUUID(),
+      eventTime: Math.floor(Date.now() / 1000),
+      userData: {
+        ph: data.customerPhone ? sha256(data.customerPhone.replace(/\D/g, '')) : undefined,
+        em: data.customerEmail ? sha256(data.customerEmail) : undefined,
+      },
+      customData: {
+        currency: 'EGP',
+        value: data.valuePiasters !== undefined ? data.valuePiasters / 100 : undefined,
+        content_ids: data.contentIds,
+      },
+    });
+
+    return { queued: true, outboxEventId: evt.id };
+  }
+
+  // ========================================================
+  // 3. Store Settings, 14% VAT & Full Data Export (FR-SET-*)
+  // ========================================================
+
+  getStoreSettings(storeId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    return {
+      id: store.id,
+      name: store.name,
+      subdomain: store.subdomain,
+      defaultLanguage: store.defaultLanguage,
+      enabledLanguages: store.enabledLanguages,
+      currency: store.currency,
+      timezone: store.timezone,
+      whatsappNumber: store.whatsappNumber,
+      contactEmail: store.contactEmail,
+      contactPhone: store.contactPhone,
+      address: store.address,
+      settings: structuredClone(store.settings),
+      taxSettings: structuredClone(store.taxSettings),
+    };
+  }
+
+  updateStoreSettings(
+    storeId: string,
+    actorId: string,
+    patch: {
+      name?: string;
+      defaultLanguage?: 'ar' | 'en';
+      enabledLanguages?: Array<'ar' | 'en'>;
+      whatsappNumber?: string;
+      contactEmail?: string;
+      contactPhone?: string;
+      address?: string;
+      settings?: Partial<DbStore['settings']>;
+    },
+  ) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const before = { settings: structuredClone(store.settings) };
+
+    if (patch.name) store.name = patch.name.trim();
+    if (patch.defaultLanguage) store.defaultLanguage = patch.defaultLanguage;
+    if (patch.enabledLanguages && patch.enabledLanguages.length > 0) {
+      store.enabledLanguages = patch.enabledLanguages;
+    }
+    if (patch.whatsappNumber) {
+      const norm = normalizeEgyptianPhone(patch.whatsappNumber);
+      if (!norm) throw new BadRequestException('Invalid WhatsApp number');
+      store.whatsappNumber = norm;
+    }
+    if (patch.contactEmail !== undefined) store.contactEmail = patch.contactEmail;
+    if (patch.contactPhone !== undefined) store.contactPhone = patch.contactPhone;
+    if (patch.address !== undefined) store.address = patch.address;
+    if (patch.settings) {
+      store.settings = { ...store.settings, ...patch.settings };
+    }
+    store.updatedAt = new Date().toISOString();
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'settings.store_updated',
+      entity: 'store',
+      entityId: storeId,
+      before,
+      after: { settings: store.settings },
+    });
+
+    return this.getStoreSettings(storeId);
+  }
+
+  updateTaxSettings(storeId: string, actorId: string, rawInput: unknown) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const input = validateWithZod(StoreTaxSettingsSchema, rawInput);
+    const before = structuredClone(store.taxSettings);
+    store.taxSettings = input;
+    store.updatedAt = new Date().toISOString();
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'settings.tax_updated',
+      entity: 'store',
+      entityId: storeId,
+      before,
+      after: store.taxSettings,
+    });
+
+    return store.taxSettings;
+  }
+
+  /**
+   * Full store data portability export in open JSON/CSV format (FR-SET-007, NFR-POR-002).
+   */
+  exportFullStoreData(storeId: string, actorId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const products = this.database.db.filterByTenant(storeId, this.database.db.products.values());
+    const categories = this.database.db.filterByTenant(storeId, this.database.db.categories.values());
+    const customers = this.database.db.filterByTenant(storeId, this.database.db.customers.values());
+    const orders = this.database.db.filterByTenant(storeId, this.database.db.orders.values());
+    const shippingZones = this.database.db.filterByTenant(
+      storeId,
+      this.database.db.shippingZones.values(),
+    );
+    const discountCodes = this.database.db.filterByTenant(
+      storeId,
+      this.database.db.discountCodes.values(),
+    );
+    const pages = this.database.db.filterByTenant(storeId, this.database.db.pages.values());
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'settings.full_data_exported',
+      entity: 'store',
+      entityId: storeId,
+      after: {
+        productsCount: products.length,
+        ordersCount: orders.length,
+        customersCount: customers.length,
+      },
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      store: this.getStoreSettings(store.id),
+      categories,
+      products,
+      customers,
+      orders,
+      shippingZones,
+      discountCodes,
+      pages,
+    };
+  }
+
+  getDiscount(storeId: string, discountId: string): DbDiscountCode {
+    const d = this.database.db.discountCodes.get(discountId);
+    if (!d) throw new NotFoundException('Discount not found');
+    return this.database.db.assertTenant(storeId, d);
+  }
+}
