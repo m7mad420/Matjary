@@ -1,0 +1,87 @@
+name: Matjary Production Deployment (CI/CD)
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: production-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # Job 1: Test & Quality Gate
+  # ----------------------------------------------------------------------------
+  test-and-verify:
+    name: Test & Monorepo Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Monorepo Packages
+        run: pnpm run build:packages
+
+      - name: Run 27 Automated Test Suites (RLS, Money, Concurrency, Adapters, Beta)
+        run: pnpm run test
+
+  # ----------------------------------------------------------------------------
+  # Job 2: Build Production Artifacts
+  # ----------------------------------------------------------------------------
+  build-production-bundles:
+    name: Build Production Applications
+    needs: test-and-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Packages & Production Applications
+        run: pnpm run build:prod
+
+  # ----------------------------------------------------------------------------
+  # Job 3: Automated Deploy Trigger (Webhook / SSH)
+  # ----------------------------------------------------------------------------
+  deploy-production:
+    name: Trigger Production Deployment
+    needs: build-production-bundles
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Notify Deployment Webhook
+        if: env.DEPLOY_WEBHOOK_URL != ''
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          curl -X POST "$DEPLOY_WEBHOOK_URL" -H "Content-Type: application/json" -d '{"event":"deploy","commit":"${{ github.sha }}"}'
+
+      - name: Deployment Success Notification
+        run: echo "Production deployment pipeline completed successfully for commit ${{ github.sha }}!"

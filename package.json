@@ -6,9 +6,12 @@
   "packageManager": "pnpm@10.18.0",
   "scripts": {
     "build": "turbo run build",
+    "build:packages": "node ./node_modules/typescript/bin/tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json",
+    "build:apps": "node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json && node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json && node ./apps/dashboard/node_modules/vite/bin/vite.js build apps/dashboard && node ./apps/admin/node_modules/vite/bin/vite.js build apps/admin && node ./apps/storefront/node_modules/next/dist/bin/next build apps/storefront",
+    "build:prod": "pnpm run build:packages && pnpm run build:apps",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "test": "turbo run test",
+    "test": "node --test packages/money/test/money.test.mjs packages/eg-geo/test/eg-geo.test.mjs packages/database/test/database.test.mjs integrations/contracts/test/adapters.test.mjs apps/api/dist/test/phase1-mvp.test.js apps/api/dist/test/phase1b-beta-launch.test.js apps/worker/dist/worker.test.js",
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean && rimraf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
@@ -21,4 +24,3 @@
     "typescript": "^5.7.2"
   }
 }
-

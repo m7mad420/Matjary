@@ -1,0 +1,166 @@
+version: '3.8'
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. PostgreSQL 16 (Relational Database with Row-Level Security)
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: matjary-prod-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-matjary_prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-matjary_prod_secure_pass!}
+      POSTGRES_DB: ${POSTGRES_DB:-matjary_production}
+    volumes:
+      - matjary_pg_data:/var/lib/postgresql/data
+      - ./packages/database/prisma/init-rls.sql:/docker-entrypoint-initdb.d/01-init-rls.sql:ro
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-matjary_prod} -d ${POSTGRES_DB:-matjary_production}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 2. Redis 7 (BullMQ Message Broker & Cache)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: matjary-prod-redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-matjary_redis_secret!}
+    volumes:
+      - matjary_redis_data:/data
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-matjary_redis_secret!}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 3. Matjary Core REST API (NestJS Modular Monolith)
+  # ----------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: matjary-prod-api
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-matjary_prod}:${POSTGRES_PASSWORD:-matjary_prod_secure_pass!}@postgres:5432/${POSTGRES_DB:-matjary_production}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:-matjary_redis_secret!}@redis:6379
+      KMS_MASTER_KEY: ${KMS_MASTER_KEY:-matjary-kms-production-master-key-32b!}
+      JWT_SECRET: ${JWT_SECRET:-matjary_jwt_production_secret_key_change_me!}
+      PAYMOB_API_KEY: ${PAYMOB_API_KEY:-mock_paymob_api_key}
+      PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-mock_hmac}
+      BOSTA_API_KEY: ${BOSTA_API_KEY:-mock_bosta_api_key}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-mock_wa_token}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-mock_wa_phone_id}
+      SMS_GATEWAY_KEY: ${SMS_GATEWAY_KEY:-mock_sms_key}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 4. Matjary Background Worker (BullMQ Queues)
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    container_name: matjary-prod-worker
+    restart: always
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-matjary_prod}:${POSTGRES_PASSWORD:-matjary_prod_secure_pass!}@postgres:5432/${POSTGRES_DB:-matjary_production}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:-matjary_redis_secret!}@redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 5. Matjary Multi-Tenant Storefront (Next.js 15 Standalone)
+  # ----------------------------------------------------------------------------
+  storefront:
+    build:
+      context: .
+      dockerfile: apps/storefront/Dockerfile
+    container_name: matjary-prod-storefront
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://api.matjary.com}
+    depends_on:
+      - api
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 6. Merchant Dashboard PWA (Vite Nginx)
+  # ----------------------------------------------------------------------------
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    container_name: matjary-prod-dashboard
+    restart: always
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 7. Platform Admin Console (Vite Nginx)
+  # ----------------------------------------------------------------------------
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    container_name: matjary-prod-admin
+    restart: always
+    networks:
+      - matjary-internal
+
+  # ----------------------------------------------------------------------------
+  # 8. Edge Nginx Gateway (Subdomain & Custom Domain Routing)
+  # ----------------------------------------------------------------------------
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: matjary-prod-gateway
+    restart: always
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - '80:80'
+    depends_on:
+      - api
+      - storefront
+      - dashboard
+      - admin
+    networks:
+      - matjary-internal
+
+networks:
+  matjary-internal:
+    driver: bridge
+
+volumes:
+  matjary_pg_data:
+  matjary_redis_data:
