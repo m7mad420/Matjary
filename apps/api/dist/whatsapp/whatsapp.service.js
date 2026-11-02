@@ -1,0 +1,627 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.WhatsappService = void 0;
+const common_1 = require("@nestjs/common");
+const node_crypto_1 = require("node:crypto");
+const eg_geo_1 = require("@matjary/eg-geo");
+const money_1 = require("@matjary/money");
+const schemas_1 = require("@matjary/schemas");
+const database_service_js_1 = require("../core/database.service.js");
+const entitlements_service_js_1 = require("../core/entitlements.service.js");
+const customers_service_js_1 = require("../customers/customers.service.js");
+const inventory_service_js_1 = require("../inventory/inventory.service.js");
+const notifications_service_js_1 = require("../notifications/notifications.service.js");
+const DEFAULT_EVENT_TOGGLES = {
+    order_placed: true,
+    cod_confirmation: true,
+    order_shipped: true,
+    out_for_delivery: true,
+    order_delivered: true,
+    order_cancelled: true,
+};
+const UTILITY_OVERAGE_COST_PIASTERS = 75; // 0.75 EGP pass-through overage per utility message
+const MARKETING_OVERAGE_COST_PIASTERS = 150; // 1.50 EGP pass-through overage per marketing message
+const DEFAULT_TEMPLATE_LIBRARY = [
+    {
+        name: 'order_placed',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'مرحباً {{customer_name}}، تم استلام طلبك رقم #{{order_number}} بقيمة {{total}} من {{store_name}}.',
+        buttons: [],
+    },
+    {
+        name: 'order_placed',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Hi {{customer_name}}, your order #{{order_number}} ({{total}}) at {{store_name}} has been received.',
+        buttons: [],
+    },
+    {
+        name: 'cod_confirmation',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'مرحباً {{customer_name}}، لتأكيد شحن طلبك رقم #{{order_number}} (الدفع عند الاستلام: {{total}})، يرجى الضغط على تأكيد:',
+        buttons: ['تأكيد', 'إلغاء'],
+    },
+    {
+        name: 'cod_confirmation',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Hi {{customer_name}}, please confirm your Cash-on-Delivery order #{{order_number}} ({{total}}):',
+        buttons: ['Confirm', 'Cancel'],
+    },
+    {
+        name: 'order_shipped',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'تم شحن طلبك رقم #{{order_number}}! يمكنك تتبع الشحنة عبر الرابط: {{tracking_url}}',
+        buttons: [],
+    },
+    {
+        name: 'order_shipped',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Your order #{{order_number}} has shipped! Track it here: {{tracking_url}}',
+        buttons: [],
+    },
+    {
+        name: 'out_for_delivery',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'مندوب الشحن في طريقه إليك الآن لتسليم طلبك رقم #{{order_number}} ({{total}}).',
+        buttons: [],
+    },
+    {
+        name: 'out_for_delivery',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Your order #{{order_number}} ({{total}}) is out for delivery today!',
+        buttons: [],
+    },
+    {
+        name: 'order_delivered',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'تم تسليم طلبك رقم #{{order_number}} بنجاح. شكراً لتسوقك من {{store_name}}!',
+        buttons: [],
+    },
+    {
+        name: 'order_delivered',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Your order #{{order_number}} was delivered. Thank you for shopping with {{store_name}}!',
+        buttons: [],
+    },
+    {
+        name: 'order_cancelled',
+        category: 'UTILITY',
+        language: 'ar',
+        bodyText: 'تم إلغاء طلبك رقم #{{order_number}} بناءً على الطلب.',
+        buttons: [],
+    },
+    {
+        name: 'order_cancelled',
+        category: 'UTILITY',
+        language: 'en',
+        bodyText: 'Your order #{{order_number}} has been cancelled.',
+        buttons: [],
+    },
+];
+let WhatsappService = class WhatsappService {
+    database;
+    entitlements;
+    customers;
+    inventory;
+    notifications;
+    constructor(database, entitlements, customers, inventory, notifications) {
+        this.database = database;
+        this.entitlements = entitlements;
+        this.customers = customers;
+        this.inventory = inventory;
+        this.notifications = notifications;
+    }
+    /**
+     * Connects merchant WhatsApp Business Account via Meta Embedded Signup & provisions default AR/EN template library (FR-WAP-004, 007).
+     */
+    connectEmbeddedSignup(storeId, actorId, input) {
+        const store = this.database.getStoreOrThrow(storeId);
+        this.entitlements.assertWhatsappAutomationAllowed(storeId);
+        const normPhone = (0, eg_geo_1.normalizeEgyptianPhone)(input.displayPhone);
+        if (!normPhone) {
+            throw new common_1.BadRequestException('Invalid Egyptian WhatsApp Business phone number');
+        }
+        if (!input.wabaId || !input.phoneNumberId || !input.accessToken) {
+            throw new common_1.BadRequestException('wabaId, phoneNumberId, and accessToken are required');
+        }
+        // Encrypt WABA access token in KMS Envelope Vault (NFR-SEC-007)
+        const encrypted = this.database.db.vault.encrypt(storeId, 'whatsapp:meta_cloud', {
+            accessToken: input.accessToken,
+            wabaId: input.wabaId,
+            phoneNumberId: input.phoneNumberId,
+        });
+        this.database.db.credentials.set(`${storeId}:whatsapp:meta_cloud`, encrypted);
+        const connection = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            wabaId: input.wabaId,
+            phoneNumberId: input.phoneNumberId,
+            displayPhone: normPhone,
+            displayName: input.displayName.trim(),
+            displayNameStatus: 'approved',
+            eventToggles: structuredClone(DEFAULT_EVENT_TOGGLES),
+            codTimeoutMinutes: input.codTimeoutMinutes ?? 60,
+            messagesUsedMonth: 0,
+            extraCostPiastersMonth: 0,
+            connectedAt: new Date().toISOString(),
+        };
+        this.database.db.waConnections.set(storeId, connection);
+        // Provision default AR & EN Meta-approved template library if not already present (FR-WAP-007)
+        const existingTemplates = this.database.db.filterByTenant(storeId, this.database.db.waTemplates.values());
+        if (existingTemplates.length === 0) {
+            for (const tpl of DEFAULT_TEMPLATE_LIBRARY) {
+                const record = {
+                    id: (0, node_crypto_1.randomUUID)(),
+                    storeId,
+                    name: tpl.name,
+                    category: tpl.category,
+                    language: tpl.language,
+                    bodyText: tpl.bodyText,
+                    buttons: [...tpl.buttons],
+                    metaStatus: 'approved',
+                };
+                this.database.db.waTemplates.set(record.id, record);
+            }
+        }
+        store.checklist.whatsappConnected = true;
+        store.updatedAt = new Date().toISOString();
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'whatsapp.waba_connected',
+            entity: 'wa_connection',
+            entityId: connection.id,
+            after: { wabaId: connection.wabaId, displayPhone: connection.displayPhone },
+        });
+        return {
+            connection,
+            templates: this.listTemplates(storeId),
+        };
+    }
+    getConnection(storeId) {
+        return this.database.db.waConnections.get(storeId);
+    }
+    updateEventToggles(storeId, actorId, input) {
+        const conn = this.database.db.waConnections.get(storeId);
+        if (!conn) {
+            throw new common_1.NotFoundException('WhatsApp Business Account is not connected for this store');
+        }
+        if (input.eventToggles) {
+            conn.eventToggles = { ...conn.eventToggles, ...input.eventToggles };
+        }
+        if (input.codTimeoutMinutes !== undefined && input.codTimeoutMinutes > 0) {
+            conn.codTimeoutMinutes = input.codTimeoutMinutes;
+        }
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'whatsapp.settings_updated',
+            entity: 'wa_connection',
+            entityId: conn.id,
+            after: { eventToggles: conn.eventToggles, codTimeoutMinutes: conn.codTimeoutMinutes },
+        });
+        return conn;
+    }
+    listTemplates(storeId) {
+        return this.database.db.filterByTenant(storeId, this.database.db.waTemplates.values());
+    }
+    submitCustomTemplate(storeId, actorId, input) {
+        this.database.getStoreOrThrow(storeId);
+        this.entitlements.assertWhatsappAutomationAllowed(storeId);
+        const tpl = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            name: input.name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+            category: input.category,
+            language: input.language,
+            bodyText: input.bodyText,
+            buttons: input.buttons ?? [],
+            metaStatus: input.autoApproveForTest ? 'approved' : 'pending',
+        };
+        this.database.db.waTemplates.set(tpl.id, tpl);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'whatsapp.template_submitted',
+            entity: 'wa_template',
+            entityId: tpl.id,
+        });
+        return tpl;
+    }
+    isCodConfirmationEnabled(storeId) {
+        const conn = this.database.db.waConnections.get(storeId);
+        if (!conn)
+            return false;
+        const plan = this.entitlements.getActivePlan(storeId);
+        return plan.features.whatsappAutomation && conn.eventToggles.cod_confirmation !== false;
+    }
+    /**
+     * Sends automated order-lifecycle WhatsApp message with quota metering & interactive COD buttons (FR-WAP-005, 006, 014).
+     */
+    async sendOrderEventMessage(storeId, order, eventKey, extraVars) {
+        const conn = this.database.db.waConnections.get(storeId);
+        if (!conn || conn.eventToggles[eventKey] === false) {
+            return undefined;
+        }
+        const plan = this.entitlements.getActivePlan(storeId);
+        if (!plan.features.whatsappAutomation) {
+            return undefined;
+        }
+        const store = this.database.getStoreOrThrow(storeId);
+        const templates = this.listTemplates(storeId);
+        const tpl = templates.find((t) => t.name === eventKey && t.language === order.language && t.metaStatus === 'approved') ?? templates.find((t) => t.name === eventKey && t.metaStatus === 'approved');
+        if (!tpl) {
+            return undefined;
+        }
+        const vars = {
+            customer_name: order.customerName,
+            order_number: String(order.orderNumber),
+            total: (0, money_1.formatEgp)(order.totalPiasters, order.language),
+            store_name: store.name,
+            tracking_url: extraVars?.trackingUrl ??
+                `https://${store.subdomain}.matjary.com/track?order=${order.orderNumber}`,
+        };
+        const renderedBody = tpl.bodyText.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
+        const interactiveButtons = eventKey === 'cod_confirmation'
+            ? order.language === 'ar'
+                ? [
+                    { id: `confirm:${order.id}`, title: 'تأكيد' },
+                    { id: `cancel:${order.id}`, title: 'إلغاء' },
+                ]
+                : [
+                    { id: `confirm:${order.id}`, title: 'Confirm' },
+                    { id: `cancel:${order.id}`, title: 'Cancel' },
+                ]
+            : undefined;
+        const sendRes = await this.database.adapters.whatsapp.sendMessage({
+            storeId,
+            recipientPhone: order.customerPhone,
+            templateName: tpl.name,
+            templateVariables: vars,
+            interactiveButtons,
+            messageText: renderedBody,
+        });
+        const costPiasters = sendRes.status === 'failed'
+            ? 0
+            : this.meterWhatsappMessage(storeId, conn, tpl.category);
+        const waMsg = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            orderId: order.id,
+            customerPhone: order.customerPhone,
+            direction: 'outbound',
+            templateName: tpl.name,
+            content: renderedBody,
+            waMessageId: sendRes.messageId,
+            status: sendRes.status === 'failed' ? 'failed' : 'sent',
+            costPiasters,
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.waMessages.push(waMsg);
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: order.status,
+            toStatus: order.status,
+            actorType: 'whatsapp_system',
+            notes: `WhatsApp '${eventKey}' message ${waMsg.status} (${waMsg.waMessageId})`,
+            createdAt: waMsg.createdAt,
+        });
+        if (sendRes.status === 'failed') {
+            // Queue fallback notification / retry (NFR-AVL-006, FR-NTF-005)
+            await this.notifications.notifyCustomer({
+                storeId,
+                event: eventKey,
+                channel: 'sms',
+                recipient: order.customerPhone,
+                language: order.language,
+                titleAr: store.name,
+                titleEn: store.name,
+                bodyAr: renderedBody,
+                bodyEn: renderedBody,
+            });
+        }
+        return waMsg;
+    }
+    /**
+     * Sends marketing message strictly enforcing explicit checkout opt-in & STOP/إيقاف opt-out (FR-WAP-013).
+     */
+    async sendMarketingMessage(storeId, actorId, params) {
+        this.entitlements.assertWhatsappAutomationAllowed(storeId);
+        const conn = this.database.db.waConnections.get(storeId);
+        if (!conn) {
+            throw new common_1.NotFoundException('WhatsApp Business Account not connected');
+        }
+        const phone = (0, eg_geo_1.normalizeEgyptianPhone)(params.customerPhone);
+        if (!phone) {
+            throw new common_1.BadRequestException('Invalid Egyptian phone number');
+        }
+        const customer = this.customers.findByPhone(storeId, phone);
+        if (!customer || !customer.marketingConsent || customer.whatsappOptedOut) {
+            throw new common_1.ForbiddenException({
+                code: 'WHATSAPP_MARKETING_OPT_IN_REQUIRED',
+                message: 'Cannot send WhatsApp marketing message: customer has not opted in or has opted out via STOP/إيقاف (FR-WAP-013)',
+            });
+        }
+        const res = await this.database.adapters.whatsapp.sendMessage({
+            storeId,
+            recipientPhone: phone,
+            templateName: params.templateName,
+            messageText: params.bodyText ?? `عرض خاص من متجرنا`,
+        });
+        const costPiasters = res.status === 'failed' ? 0 : this.meterWhatsappMessage(storeId, conn, 'MARKETING');
+        const msg = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            customerPhone: phone,
+            direction: 'outbound',
+            templateName: params.templateName,
+            content: params.bodyText ?? params.templateName,
+            waMessageId: res.messageId,
+            status: res.status === 'failed' ? 'failed' : 'sent',
+            costPiasters,
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.waMessages.push(msg);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'whatsapp.marketing_sent',
+            entity: 'wa_message',
+            entityId: msg.id,
+        });
+        return msg;
+    }
+    /**
+     * X-Hub-Signature-256 verified Meta WhatsApp webhook ingest for:
+     * 1) Delivery/read statuses (sent -> delivered -> read -> failed) (FR-WAP-012)
+     * 2) STOP / إيقاف opt-out enforcement (FR-WAP-013)
+     * 3) 2-way COD interactive button replies (Confirm/تأكيد & Cancel/إلغاء) (FR-WAP-006)
+     */
+    async handleMetaWebhook(rawPayload, signatureHeader, appSecretOverride) {
+        const secret = appSecretOverride ?? this.database.globalConfig.whatsappWebhookAppSecret;
+        const valid = this.database.adapters.whatsapp.verifyWebhookSignature(rawPayload, signatureHeader, secret);
+        if (!valid) {
+            throw new common_1.UnauthorizedException('Invalid WhatsApp X-Hub-Signature-256 signature');
+        }
+        const payload = JSON.parse(rawPayload);
+        const storeId = this.resolveStoreIdFromWebhook(payload.storeId, payload.wabaId);
+        const results = [];
+        // 1. Delivery & Read status updates (FR-WAP-012)
+        if (Array.isArray(payload.statuses)) {
+            for (const st of payload.statuses) {
+                const msg = this.database.db.waMessages.find((m) => m.waMessageId === st.waMessageId);
+                if (msg) {
+                    msg.status = st.status;
+                    if (msg.orderId) {
+                        const ord = this.database.db.orders.get(msg.orderId);
+                        if (ord) {
+                            ord.events.push({
+                                id: (0, node_crypto_1.randomUUID)(),
+                                fromStatus: ord.status,
+                                toStatus: ord.status,
+                                actorType: 'whatsapp_webhook',
+                                notes: `WhatsApp message status updated to '${st.status}' (${st.waMessageId})`,
+                                createdAt: new Date().toISOString(),
+                            });
+                        }
+                    }
+                    results.push({ type: 'status_updated', waMessageId: st.waMessageId, status: st.status });
+                }
+            }
+        }
+        // 2. Inbound messages & interactive replies (FR-WAP-006, FR-WAP-013)
+        if (storeId && Array.isArray(payload.messages)) {
+            for (const inbound of payload.messages) {
+                const customerPhone = (0, eg_geo_1.normalizeEgyptianPhone)(inbound.from) ?? inbound.from;
+                const rawText = (inbound.buttonReply?.title ?? inbound.text ?? '').trim();
+                const buttonId = inbound.buttonReply?.id ?? '';
+                this.database.db.waMessages.push({
+                    id: (0, node_crypto_1.randomUUID)(),
+                    storeId,
+                    customerPhone,
+                    direction: 'inbound',
+                    content: rawText || buttonId,
+                    waMessageId: inbound.waMessageId ?? `wamid.in.${(0, node_crypto_1.randomUUID)().slice(0, 10)}`,
+                    status: 'read',
+                    costPiasters: 0,
+                    createdAt: new Date().toISOString(),
+                });
+                const normArabic = (0, eg_geo_1.normalizeArabicText)(rawText);
+                const upperText = rawText.toUpperCase();
+                // Check STOP / إيقاف opt-out keywords (FR-WAP-013)
+                if (upperText === 'STOP' ||
+                    upperText === 'UNSUBSCRIBE' ||
+                    normArabic === (0, eg_geo_1.normalizeArabicText)('إيقاف') ||
+                    normArabic === (0, eg_geo_1.normalizeArabicText)('الغاء الاشتراك')) {
+                    const customer = this.customers.findByPhone(storeId, customerPhone);
+                    if (customer) {
+                        customer.whatsappOptedOut = true;
+                        customer.marketingConsent = false;
+                    }
+                    results.push({ type: 'opted_out', customerPhone });
+                    continue;
+                }
+                // Check 2-way COD interactive Confirm / Cancel replies (FR-WAP-006)
+                const isConfirm = buttonId.startsWith('confirm:') ||
+                    upperText === 'CONFIRM' ||
+                    normArabic === (0, eg_geo_1.normalizeArabicText)('تأكيد');
+                const isCancel = buttonId.startsWith('cancel:') ||
+                    upperText === 'CANCEL' ||
+                    normArabic === (0, eg_geo_1.normalizeArabicText)('إلغاء');
+                if (isConfirm || isCancel) {
+                    const explicitOrderId = buttonId.includes(':') ? buttonId.split(':')[1] : undefined;
+                    const order = this.findPendingCodOrder(storeId, customerPhone, explicitOrderId);
+                    if (order) {
+                        const targetStatus = isConfirm ? 'confirmed' : 'cancelled';
+                        if ((0, schemas_1.canTransitionOrderStatus)(order.status, targetStatus)) {
+                            const prevStatus = order.status;
+                            order.status = targetStatus;
+                            order.unconfirmedFlagged = false;
+                            order.updatedAt = new Date().toISOString();
+                            if (targetStatus === 'cancelled' && order.stockReserved) {
+                                this.inventory.restoreOrderStock(storeId, order.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), 'customer_whatsapp_cod_cancelled', order.id, 'customer_whatsapp');
+                                order.stockReserved = false;
+                            }
+                            order.events.push({
+                                id: (0, node_crypto_1.randomUUID)(),
+                                fromStatus: prevStatus,
+                                toStatus: targetStatus,
+                                actorType: 'customer_whatsapp',
+                                notes: isConfirm
+                                    ? 'Customer confirmed COD order via WhatsApp quick-reply'
+                                    : 'Customer cancelled COD order via WhatsApp quick-reply (stock restored)',
+                                createdAt: order.updatedAt,
+                            });
+                            await this.notifications.notifyMerchant({
+                                storeId,
+                                event: isConfirm ? 'order_confirmed' : 'order_cancelled',
+                                titleAr: isConfirm
+                                    ? `تم تأكيد الطلب #${order.orderNumber} عبر واتساب`
+                                    : `قام العميل بإلغاء الطلب #${order.orderNumber} عبر واتساب`,
+                                titleEn: isConfirm
+                                    ? `Order #${order.orderNumber} confirmed via WhatsApp`
+                                    : `Order #${order.orderNumber} cancelled via WhatsApp`,
+                                bodyAr: `العميل ${order.customerName} (${customerPhone}) اختار: ${isConfirm ? 'تأكيد' : 'إلغاء'}`,
+                                bodyEn: `Customer ${order.customerName} replied ${isConfirm ? 'Confirm' : 'Cancel'}`,
+                                payload: { orderId: order.id, orderNumber: order.orderNumber, status: order.status },
+                            });
+                            results.push({
+                                type: isConfirm ? 'cod_confirmed' : 'cod_cancelled',
+                                orderId: order.id,
+                                orderNumber: order.orderNumber,
+                                status: order.status,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        return { processed: results.length, results };
+    }
+    /**
+     * Sweeps unanswered COD orders past configured timeout and flags them "Unconfirmed - needs call" (FR-WAP-006).
+     */
+    async sweepUnconfirmedCodOrders(nowMs = Date.now(), targetStoreId) {
+        let flaggedCount = 0;
+        for (const order of this.database.db.orders.values()) {
+            if (targetStoreId && order.storeId !== targetStoreId)
+                continue;
+            if (order.status !== 'pending_confirmation' || order.unconfirmedFlagged)
+                continue;
+            const conn = this.database.db.waConnections.get(order.storeId);
+            const timeoutMinutes = conn?.codTimeoutMinutes ?? 60;
+            const ageMs = nowMs - Date.parse(order.createdAt);
+            if (ageMs >= timeoutMinutes * 60 * 1000) {
+                order.unconfirmedFlagged = true;
+                order.updatedAt = new Date(nowMs).toISOString();
+                order.events.push({
+                    id: (0, node_crypto_1.randomUUID)(),
+                    fromStatus: order.status,
+                    toStatus: order.status,
+                    actorType: 'system',
+                    notes: 'Unconfirmed - needs call (no WhatsApp COD confirmation within timeout)',
+                    createdAt: order.updatedAt,
+                });
+                flaggedCount += 1;
+                await this.notifications.notifyMerchant({
+                    storeId: order.storeId,
+                    event: 'unconfirmed_cod',
+                    titleAr: `طلب غير مؤكد يحتاج اتصال #${order.orderNumber}`,
+                    titleEn: `Unconfirmed COD Order #${order.orderNumber} - Needs Call`,
+                    bodyAr: `لم يرد العميل ${order.customerName} على رسالة تأكيد واتساب خلال المهلة المحددة.`,
+                    bodyEn: `Customer ${order.customerName} has not replied to WhatsApp COD confirmation.`,
+                    payload: { orderId: order.id, orderNumber: order.orderNumber },
+                });
+            }
+        }
+        return { flaggedCount };
+    }
+    /**
+     * Monthly WhatsApp message quota & overage metering report (FR-WAP-014).
+     */
+    getQuotaUsage(storeId) {
+        const plan = this.entitlements.getActivePlan(storeId);
+        const conn = this.database.db.waConnections.get(storeId);
+        const used = conn?.messagesUsedMonth ?? 0;
+        const included = plan.limits.whatsappIncludedQuota;
+        return {
+            planCode: plan.code,
+            includedQuota: included,
+            messagesUsedMonth: used,
+            remainingIncluded: Math.max(0, included - used),
+            overageMessages: Math.max(0, used - included),
+            extraCostPiastersMonth: conn?.extraCostPiastersMonth ?? 0,
+        };
+    }
+    listMessages(storeId, orderId) {
+        const msgs = this.database.db.filterByTenant(storeId, this.database.db.waMessages);
+        return orderId ? msgs.filter((m) => m.orderId === orderId) : msgs;
+    }
+    meterWhatsappMessage(storeId, conn, category) {
+        const plan = this.entitlements.getActivePlan(storeId);
+        conn.messagesUsedMonth += 1;
+        if (conn.messagesUsedMonth <= plan.limits.whatsappIncludedQuota) {
+            return 0;
+        }
+        const overage = category === 'MARKETING' ? MARKETING_OVERAGE_COST_PIASTERS : UTILITY_OVERAGE_COST_PIASTERS;
+        conn.extraCostPiastersMonth += overage;
+        return overage;
+    }
+    resolveStoreIdFromWebhook(explicitStoreId, wabaId) {
+        if (explicitStoreId && this.database.db.stores.has(explicitStoreId)) {
+            return explicitStoreId;
+        }
+        if (wabaId) {
+            for (const conn of this.database.db.waConnections.values()) {
+                if (conn.wabaId === wabaId)
+                    return conn.storeId;
+            }
+        }
+        return undefined;
+    }
+    findPendingCodOrder(storeId, customerPhone, explicitOrderId) {
+        if (explicitOrderId) {
+            const ord = this.database.db.orders.get(explicitOrderId);
+            if (ord && ord.storeId === storeId && ord.status === 'pending_confirmation') {
+                return ord;
+            }
+        }
+        const candidates = this.database.db
+            .filterByTenant(storeId, this.database.db.orders.values())
+            .filter((o) => o.customerPhone === customerPhone && o.status === 'pending_confirmation')
+            .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        return candidates[0];
+    }
+};
+exports.WhatsappService = WhatsappService;
+exports.WhatsappService = WhatsappService = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [database_service_js_1.DatabaseService,
+        entitlements_service_js_1.EntitlementsService,
+        customers_service_js_1.CustomersService,
+        inventory_service_js_1.InventoryService,
+        notifications_service_js_1.NotificationsService])
+], WhatsappService);
+//# sourceMappingURL=whatsapp.service.js.map

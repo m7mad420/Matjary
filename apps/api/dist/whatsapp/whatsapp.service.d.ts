@@ -1,0 +1,89 @@
+import type { DbOrder, DbWaConnection, DbWaMessage, DbWaTemplate } from '@matjary/database';
+import { DatabaseService } from '../core/database.service.js';
+import { EntitlementsService } from '../core/entitlements.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import { InventoryService } from '../inventory/inventory.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+export declare class WhatsappService {
+    private readonly database;
+    private readonly entitlements;
+    private readonly customers;
+    private readonly inventory;
+    private readonly notifications;
+    constructor(database: DatabaseService, entitlements: EntitlementsService, customers: CustomersService, inventory: InventoryService, notifications: NotificationsService);
+    /**
+     * Connects merchant WhatsApp Business Account via Meta Embedded Signup & provisions default AR/EN template library (FR-WAP-004, 007).
+     */
+    connectEmbeddedSignup(storeId: string, actorId: string, input: {
+        wabaId: string;
+        phoneNumberId: string;
+        displayPhone: string;
+        displayName: string;
+        accessToken: string;
+        codTimeoutMinutes?: number;
+    }): {
+        connection: DbWaConnection;
+        templates: DbWaTemplate[];
+    };
+    getConnection(storeId: string): DbWaConnection | undefined;
+    updateEventToggles(storeId: string, actorId: string, input: {
+        eventToggles?: Record<string, boolean>;
+        codTimeoutMinutes?: number;
+    }): DbWaConnection;
+    listTemplates(storeId: string): DbWaTemplate[];
+    submitCustomTemplate(storeId: string, actorId: string, input: {
+        name: string;
+        category: 'UTILITY' | 'MARKETING';
+        language: 'ar' | 'en';
+        bodyText: string;
+        buttons?: string[];
+        autoApproveForTest?: boolean;
+    }): DbWaTemplate;
+    isCodConfirmationEnabled(storeId: string): boolean;
+    /**
+     * Sends automated order-lifecycle WhatsApp message with quota metering & interactive COD buttons (FR-WAP-005, 006, 014).
+     */
+    sendOrderEventMessage(storeId: string, order: DbOrder, eventKey: 'order_placed' | 'cod_confirmation' | 'order_shipped' | 'out_for_delivery' | 'order_delivered' | 'order_cancelled', extraVars?: {
+        trackingUrl?: string;
+    }): Promise<DbWaMessage | undefined>;
+    /**
+     * Sends marketing message strictly enforcing explicit checkout opt-in & STOP/إيقاف opt-out (FR-WAP-013).
+     */
+    sendMarketingMessage(storeId: string, actorId: string, params: {
+        customerPhone: string;
+        templateName: string;
+        bodyText?: string;
+    }): Promise<DbWaMessage>;
+    /**
+     * X-Hub-Signature-256 verified Meta WhatsApp webhook ingest for:
+     * 1) Delivery/read statuses (sent -> delivered -> read -> failed) (FR-WAP-012)
+     * 2) STOP / إيقاف opt-out enforcement (FR-WAP-013)
+     * 3) 2-way COD interactive button replies (Confirm/تأكيد & Cancel/إلغاء) (FR-WAP-006)
+     */
+    handleMetaWebhook(rawPayload: string, signatureHeader: string, appSecretOverride?: string): Promise<{
+        processed: number;
+        results: Record<string, unknown>[];
+    }>;
+    /**
+     * Sweeps unanswered COD orders past configured timeout and flags them "Unconfirmed - needs call" (FR-WAP-006).
+     */
+    sweepUnconfirmedCodOrders(nowMs?: number, targetStoreId?: string): Promise<{
+        flaggedCount: number;
+    }>;
+    /**
+     * Monthly WhatsApp message quota & overage metering report (FR-WAP-014).
+     */
+    getQuotaUsage(storeId: string): {
+        planCode: "starter" | "growth" | "pro" | "free_trial";
+        includedQuota: number;
+        messagesUsedMonth: number;
+        remainingIncluded: number;
+        overageMessages: number;
+        extraCostPiastersMonth: number;
+    };
+    listMessages(storeId: string, orderId?: string): DbWaMessage[];
+    private meterWhatsappMessage;
+    private resolveStoreIdFromWebhook;
+    private findPendingCodOrder;
+}
+//# sourceMappingURL=whatsapp.service.d.ts.map

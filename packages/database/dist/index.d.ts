@@ -1,0 +1,709 @@
+export declare class TenantIsolationError extends Error {
+    readonly statusCode = 403;
+    constructor(message?: string);
+}
+export declare class InsufficientStockError extends Error {
+    readonly statusCode = 409;
+    constructor(sku: string, available: number, requested: number);
+}
+export interface DbStore {
+    id: string;
+    name: string;
+    subdomain: string;
+    status: 'trial' | 'active' | 'suspended' | 'closed';
+    category: string;
+    defaultLanguage: 'ar' | 'en';
+    enabledLanguages: Array<'ar' | 'en'>;
+    currency: 'EGP';
+    timezone: string;
+    whatsappNumber: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    address?: string;
+    logoUrl?: string;
+    faviconUrl?: string;
+    maintenanceMode: boolean;
+    maintenancePassword?: string;
+    closureRequestedAt?: string;
+    permanentDeleteAt?: string;
+    nextOrderNumber: number;
+    settings: {
+        codEnabled: boolean;
+        codFeePiasters: number;
+        codMinOrderPiasters: number;
+        codMaxOrderPiasters: number;
+        codGovernorateAllowlist: string[];
+        minOrderPiasters: number;
+        onlineCardEnabled: boolean;
+        mobileWalletEnabled: boolean;
+        instapayEnabled: boolean;
+        instapayAddress?: string;
+        hideOutOfStock: boolean;
+        lowStockThreshold: number;
+    };
+    taxSettings: {
+        taxEnabled: boolean;
+        vatRatePercent: number;
+        pricesIncludeVat: boolean;
+        taxRegistrationNumber?: string;
+    };
+    pixelsConfig: {
+        metaPixelId?: string;
+        metaCapiAccessToken?: string;
+        ga4MeasurementId?: string;
+        googleAdsId?: string;
+        tiktokPixelId?: string;
+        snapchatPixelId?: string;
+    };
+    themeConfig: {
+        themeId: string;
+        primaryColor: string;
+        accentColor: string;
+        arabicFont: string;
+        buttonStyle: string;
+        sections: Array<{
+            id: string;
+            type: string;
+            visible: boolean;
+            settings: Record<string, unknown>;
+        }>;
+    };
+    navigationMenus: {
+        header: Array<{
+            labelAr: string;
+            labelEn?: string;
+            url: string;
+            children?: Array<{
+                labelAr: string;
+                labelEn?: string;
+                url: string;
+            }>;
+        }>;
+        footer: Array<{
+            labelAr: string;
+            labelEn?: string;
+            url: string;
+        }>;
+    };
+    checklist: {
+        firstProductAdded: boolean;
+        shippingConfigured: boolean;
+        paymentConfigured: boolean;
+        themeCustomized: boolean;
+        whatsappConnected: boolean;
+        storeLaunched: boolean;
+    };
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbUser {
+    id: string;
+    name: string;
+    phone: string;
+    email?: string;
+    googleId?: string;
+    passwordHash: string;
+    isPhoneVerified: boolean;
+    isEmailVerified: boolean;
+    createdAt: string;
+}
+export interface DbStoreMember {
+    id: string;
+    storeId: string;
+    userId: string;
+    role: string;
+    permissions: string[];
+    status: 'invited' | 'active' | 'deactivated';
+    createdAt: string;
+}
+export interface DbCustomRole {
+    id: string;
+    storeId: string;
+    name: string;
+    permissions: string[];
+    createdAt: string;
+}
+export interface DbSession {
+    token: string;
+    userId: string;
+    storeId?: string;
+    expiresAt: number;
+    revoked: boolean;
+}
+export interface DbCategory {
+    id: string;
+    storeId: string;
+    nameAr: string;
+    nameEn?: string;
+    slug: string;
+    level: number;
+    parentId?: string;
+    seoTitle?: string;
+    seoDescription?: string;
+    createdAt: string;
+}
+export interface DbCollection {
+    id: string;
+    storeId: string;
+    titleAr: string;
+    titleEn?: string;
+    slug: string;
+    productIds: string[];
+    createdAt: string;
+}
+export interface DbProductVariant {
+    id: string;
+    storeId: string;
+    productId: string;
+    sku: string;
+    barcode?: string;
+    pricePiasters: number;
+    compareAtPricePiasters?: number;
+    costPricePiasters?: number;
+    weightGrams: number;
+    stockQty: number;
+    lowStockThreshold: number;
+    trackInventory: boolean;
+    allowBackorder: boolean;
+    imageUrl?: string;
+    options: Record<string, string>;
+}
+export interface DbProduct {
+    id: string;
+    storeId: string;
+    titleAr: string;
+    titleEn?: string;
+    descriptionAr?: string;
+    descriptionEn?: string;
+    slug: string;
+    status: 'active' | 'draft' | 'archived';
+    tags: string[];
+    categoryId?: string;
+    optionDefinitions: Array<{
+        name: string;
+        values: string[];
+    }>;
+    images: Array<{
+        url: string;
+        altText?: string;
+        webpUrl?: string;
+    }>;
+    seoTitle?: string;
+    seoDescription?: string;
+    variants: DbProductVariant[];
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbStockMovement {
+    id: string;
+    storeId: string;
+    variantId: string;
+    delta: number;
+    balanceAfter: number;
+    reason: string;
+    referenceId?: string;
+    actorId?: string;
+    createdAt: string;
+}
+export interface DbCustomer {
+    id: string;
+    storeId: string;
+    name: string;
+    phone: string;
+    email?: string;
+    notes?: string;
+    tags: string[];
+    addresses: Array<Record<string, unknown>>;
+    isBlocked: boolean;
+    marketingConsent: boolean;
+    consentTimestamp?: string;
+    whatsappOptedOut: boolean;
+    totalOrders: number;
+    totalSpentPiasters: number;
+    lastOrderAt?: string;
+    createdAt: string;
+}
+export interface DbShippingZone {
+    id: string;
+    storeId: string;
+    nameAr: string;
+    nameEn?: string;
+    governorateIds: string[];
+    flatRatePiasters: number;
+    freeShippingAbovePiasters?: number;
+    extraKgRatePiasters: number;
+    perItemSurchargePiasters: number;
+    estimatedDeliveryAr: string;
+    estimatedDeliveryEn: string;
+    codAvailable: boolean;
+}
+export interface DbDiscountCode {
+    id: string;
+    storeId: string;
+    code: string;
+    type: 'percentage' | 'fixed_amount' | 'free_shipping';
+    value: number;
+    minOrderPiasters: number;
+    applicableProductIds: string[];
+    applicableCategoryIds: string[];
+    maxTotalUses?: number;
+    maxUsesPerCustomer: number;
+    usedCount: number;
+    usedByCustomerPhones: Record<string, number>;
+    startsAt?: string;
+    expiresAt?: string;
+    active: boolean;
+}
+export interface DbOrderItem {
+    id: string;
+    variantId: string;
+    productId: string;
+    titleSnapshot: string;
+    skuSnapshot: string;
+    optionsSnapshot: Record<string, string>;
+    unitPricePiasters: number;
+    costPricePiasters: number;
+    quantity: number;
+    totalPiasters: number;
+}
+export interface DbOrderEvent {
+    id: string;
+    fromStatus?: string;
+    toStatus: string;
+    actorType: string;
+    actorId?: string;
+    notes?: string;
+    createdAt: string;
+}
+export interface DbOrder {
+    id: string;
+    storeId: string;
+    orderNumber: number;
+    customerId: string;
+    customerPhone: string;
+    customerName: string;
+    source: string;
+    language: 'ar' | 'en';
+    status: string;
+    paymentMethod: string;
+    paymentStatus: string;
+    fulfilmentStatus: string;
+    shippingMethod: string;
+    discountCode?: string;
+    subtotalPiasters: number;
+    discountPiasters: number;
+    shippingPiasters: number;
+    codFeePiasters: number;
+    taxPiasters: number;
+    totalPiasters: number;
+    shippingAddress: Record<string, unknown>;
+    instapayReceiptUrl?: string;
+    notes?: string;
+    internalNotes?: string;
+    unconfirmedFlagged: boolean;
+    stockReserved: boolean;
+    reservationExpiresAt?: number;
+    items: DbOrderItem[];
+    events: DbOrderEvent[];
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbPayment {
+    id: string;
+    storeId: string;
+    orderId: string;
+    method: string;
+    provider: string;
+    providerRef: string;
+    amountPiasters: number;
+    refundedPiasters: number;
+    status: 'pending' | 'awaiting_manual_verification' | 'paid' | 'failed' | 'refunded' | 'partially_refunded';
+    checkoutUrl?: string;
+    processedEventIds: string[];
+    createdAt: string;
+}
+export interface DbShipment {
+    id: string;
+    storeId: string;
+    orderId: string;
+    carrier: string;
+    awbNumber: string;
+    labelPdfUrl: string;
+    trackingUrl: string;
+    codAmountPiasters: number;
+    status: string;
+    queuedRetry: boolean;
+    trackingEvents: Array<{
+        status: string;
+        descriptionAr: string;
+        timestamp: string;
+    }>;
+    createdAt: string;
+}
+export interface DbCustomDomain {
+    id: string;
+    storeId: string;
+    hostname: string;
+    cnameTarget: string;
+    txtVerificationName: string;
+    txtVerificationValue: string;
+    dnsStatus: 'pending' | 'verified' | 'failed';
+    sslStatus: 'pending' | 'active';
+    verifiedAt?: string;
+    createdAt: string;
+}
+export interface DbStorePage {
+    id: string;
+    storeId: string;
+    slug: string;
+    titleAr: string;
+    titleEn?: string;
+    contentAr: string;
+    contentEn?: string;
+    published: boolean;
+    updatedAt: string;
+}
+export interface DbWaConnection {
+    id: string;
+    storeId: string;
+    wabaId: string;
+    phoneNumberId: string;
+    displayPhone: string;
+    displayName: string;
+    displayNameStatus: 'pending' | 'approved' | 'rejected';
+    eventToggles: Record<string, boolean>;
+    codTimeoutMinutes: number;
+    messagesUsedMonth: number;
+    extraCostPiastersMonth: number;
+    connectedAt: string;
+}
+export interface DbWaTemplate {
+    id: string;
+    storeId: string;
+    name: string;
+    category: 'UTILITY' | 'MARKETING';
+    language: 'ar' | 'en';
+    bodyText: string;
+    buttons: string[];
+    metaStatus: 'pending' | 'approved' | 'rejected';
+}
+export interface DbWaMessage {
+    id: string;
+    storeId: string;
+    orderId?: string;
+    customerPhone: string;
+    direction: 'outbound' | 'inbound';
+    templateName?: string;
+    content: string;
+    waMessageId: string;
+    status: 'sent' | 'delivered' | 'read' | 'failed';
+    costPiasters: number;
+    createdAt: string;
+}
+export interface DbSubscription {
+    id: string;
+    storeId: string;
+    planCode: 'free_trial' | 'starter' | 'growth' | 'pro';
+    billingCycle: 'monthly' | 'quarterly' | 'annual';
+    status: 'trialing' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+    trialEndsAt?: string;
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+    graceEndsAt?: string;
+    scheduledPlanCode?: 'starter' | 'growth' | 'pro';
+    savedCardToken?: string;
+    creditsPiasters: number;
+}
+export interface DbSubscriptionInvoice {
+    id: string;
+    storeId: string;
+    subscriptionId: string;
+    invoiceNumber: string;
+    planCode: string;
+    netPiasters: number;
+    vatPiasters: number;
+    totalPiasters: number;
+    paymentMethod: string;
+    fawryRefCode?: string;
+    status: 'paid' | 'pending' | 'refunded' | 'failed';
+    issuedAt: string;
+}
+export interface DbAuditLog {
+    id: string;
+    storeId?: string;
+    actorType: 'merchant' | 'staff' | 'admin' | 'system';
+    actorId: string;
+    action: string;
+    entity: string;
+    entityId?: string;
+    reason?: string;
+    before?: unknown;
+    after?: unknown;
+    createdAt: string;
+}
+export interface DbModerationFlag {
+    id: string;
+    storeId: string;
+    productId?: string;
+    reason: string;
+    status: 'open' | 'approved' | 'taken_down';
+    resolvedBy?: string;
+    resolutionNotes?: string;
+    createdAt: string;
+}
+export interface DbNotification {
+    id: string;
+    storeId: string;
+    channel: 'in_app' | 'web_push' | 'email' | 'sms' | 'whatsapp';
+    recipient: string;
+    event: string;
+    title: string;
+    body: string;
+    language: 'ar' | 'en';
+    status: 'queued' | 'sent' | 'delivered' | 'failed';
+    attempts: number;
+    read: boolean;
+    createdAt: string;
+}
+export interface DbFeedback {
+    id: string;
+    storeId?: string;
+    userId?: string;
+    userEmail?: string;
+    userPhone?: string;
+    category: 'bug' | 'feature_request' | 'ux_issue' | 'payment_shipping' | 'general';
+    rating: number;
+    message: string;
+    screen?: string;
+    viewport?: string;
+    userAgent?: string;
+    status: 'new' | 'triaged' | 'in_progress' | 'resolved' | 'closed';
+    resolutionNotes?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbBetaParticipant {
+    id: string;
+    storeId: string;
+    storeName: string;
+    subdomain: string;
+    ownerName: string;
+    ownerPhone: string;
+    governorate: string;
+    category: string;
+    wave: 1 | 2 | 3;
+    status: 'invited' | 'active' | 'graduated_to_launch';
+    signedBetaTerms: boolean;
+    termsSignedAt?: string;
+    appliedPromoCode?: string;
+    metrics: {
+        liveStore: boolean;
+        setupMinutes: number;
+        ordersCount: number;
+        checkoutConversionPct: number;
+        whatsappCodEnabled: boolean;
+        csatScore: number;
+    };
+}
+export interface EncryptedVaultRecord {
+    storeId: string;
+    provider: string;
+    encryptedDek: string;
+    ciphertext: string;
+    iv: string;
+    authTag: string;
+    updatedAt: string;
+}
+/**
+ * Envelope Encryption KMS Vault (AES-256-GCM with per-record DEK encrypted under Master KEK) — NFR-SEC-007.
+ */
+export declare class KmsEnvelopeVault {
+    private readonly masterKek;
+    constructor(masterSecret?: string);
+    encrypt(storeId: string, provider: string, secretJson: Record<string, unknown>): EncryptedVaultRecord;
+    decrypt(record: EncryptedVaultRecord): Record<string, unknown>;
+}
+/**
+ * MatjaryDatabase: Tenant-isolated repository enforcing PostgreSQL RLS semantics in application & test runtime.
+ * Every tenant-scoped operation requires an explicit `tenantStoreId` and throws `TenantIsolationError`
+ * if an entity belonging to another `storeId` is accessed or mutated (SRS CON-1, NFR-SEC-003).
+ */
+export declare class MatjaryDatabase {
+    readonly stores: Map<string, DbStore>;
+    readonly users: Map<string, DbUser>;
+    readonly members: Map<string, DbStoreMember>;
+    readonly customRoles: Map<string, DbCustomRole>;
+    readonly sessions: Map<string, DbSession>;
+    readonly otps: Map<string, {
+        code: string;
+        expiresAt: number;
+        attempts: number;
+        windowStart: number;
+    }>;
+    readonly resetTokens: Map<string, {
+        userId: string;
+        code: string;
+        expiresAt: number;
+    }>;
+    readonly categories: Map<string, DbCategory>;
+    readonly collections: Map<string, DbCollection>;
+    readonly products: Map<string, DbProduct>;
+    readonly variants: Map<string, DbProductVariant>;
+    readonly stockMovements: DbStockMovement[];
+    readonly customers: Map<string, DbCustomer>;
+    readonly dsrRequests: Array<{
+        id: string;
+        storeId: string;
+        customerPhone: string;
+        type: string;
+        status: string;
+        createdAt: string;
+    }>;
+    readonly shippingZones: Map<string, DbShippingZone>;
+    readonly discountCodes: Map<string, DbDiscountCode>;
+    readonly orders: Map<string, DbOrder>;
+    readonly payments: Map<string, DbPayment>;
+    readonly shipments: Map<string, DbShipment>;
+    readonly domains: Map<string, DbCustomDomain>;
+    readonly pages: Map<string, DbStorePage>;
+    readonly waConnections: Map<string, DbWaConnection>;
+    readonly waTemplates: Map<string, DbWaTemplate>;
+    readonly waMessages: DbWaMessage[];
+    readonly subscriptions: Map<string, DbSubscription>;
+    readonly subscriptionInvoices: Map<string, DbSubscriptionInvoice>;
+    readonly credentials: Map<string, EncryptedVaultRecord>;
+    readonly notifications: DbNotification[];
+    readonly notificationPrefs: Map<string, Record<string, string[]>>;
+    readonly moderationFlags: Map<string, DbModerationFlag>;
+    readonly outboxEvents: Array<{
+        id: string;
+        storeId?: string;
+        eventType: string;
+        payload: unknown;
+        status: string;
+        createdAt: string;
+    }>;
+    readonly auditLogs: DbAuditLog[];
+    readonly feedbacks: Map<string, DbFeedback>;
+    readonly betaParticipants: Map<string, DbBetaParticipant>;
+    readonly telemetryEvents: Array<{
+        id: string;
+        storeId?: string;
+        event: string;
+        category: string;
+        properties: Record<string, unknown>;
+        timestamp: string;
+    }>;
+    isPublicSignupEnabled: boolean;
+    readonly vault: KmsEnvelopeVault;
+    constructor(seedDemo?: boolean);
+    /**
+     * Enforces Row-Level Security check on any tenant-owned record.
+     */
+    assertTenant<T extends {
+        storeId?: string;
+    }>(tenantStoreId: string | undefined, record: T | undefined): T;
+    filterByTenant<T extends {
+        storeId: string;
+    }>(tenantStoreId: string | undefined, items: Iterable<T>): T[];
+    /**
+     * Atomic stock reservation / decrement — guarantees zero overselling under concurrent checkouts (FR-INV-003).
+     */
+    reserveStockAtomic(tenantStoreId: string, items: Array<{
+        variantId: string;
+        quantity: number;
+    }>, referenceId: string, actorId?: string): void;
+    restoreStockAtomic(tenantStoreId: string, items: Array<{
+        variantId: string;
+        quantity: number;
+    }>, reason: string, referenceId: string, actorId?: string): void;
+    recordAudit(entry: Omit<DbAuditLog, 'id' | 'createdAt'>): DbAuditLog;
+    private seedDemoData;
+    submitFeedback(input: {
+        storeId?: string;
+        userId?: string;
+        userEmail?: string;
+        userPhone?: string;
+        category: 'bug' | 'feature_request' | 'ux_issue' | 'payment_shipping' | 'general';
+        rating: number;
+        message: string;
+        screen?: string;
+        viewport?: string;
+        userAgent?: string;
+    }): DbFeedback;
+    listFeedback(filter?: {
+        category?: string;
+        status?: string;
+        storeId?: string;
+    }): DbFeedback[];
+    triageFeedback(id: string, status: DbFeedback['status'], resolutionNotes?: string): DbFeedback;
+    registerBetaParticipant(input: Omit<DbBetaParticipant, 'id' | 'status' | 'metrics'>): DbBetaParticipant;
+    getBetaCohort(): DbBetaParticipant[];
+    computeBetaExitMetrics(): {
+        totalParticipants: number;
+        milestone: "M5";
+        status: "accepted" | "in_review";
+        targets: {
+            liveStorePct: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            medianSetupMinutes: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            realOrdersCount: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            checkoutConversionPct: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            whatsappCodAdoptionPct: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            openP1Defects: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            storefrontAvailabilityPct: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+            merchantCsatScore: {
+                target: number;
+                actual: number;
+                passed: boolean;
+            };
+        };
+        allPassed: boolean;
+    };
+    convertBetaCohortToLaunchOffer(promoCode?: string): {
+        convertedCount: number;
+        promoCode: string;
+    };
+    recordTelemetryEvent(event: {
+        storeId?: string;
+        event: string;
+        category: string;
+        properties: Record<string, unknown>;
+    }): {
+        timestamp: string;
+        storeId?: string;
+        event: string;
+        category: string;
+        properties: Record<string, unknown>;
+        id: string;
+    };
+}
+export declare const defaultDb: MatjaryDatabase;
+//# sourceMappingURL=index.d.ts.map
