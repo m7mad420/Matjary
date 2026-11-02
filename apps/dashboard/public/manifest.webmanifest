@@ -1,0 +1,43 @@
+{
+  "id": "/",
+  "name": "متجري — لوحة تحكم التاجر | Matjary Merchant Dashboard",
+  "short_name": "متجري التاجر",
+  "description": "لوحة تحكم التاجر لإدارة الطلبات والمنتجات والمخزون والشحن وواتساب — Matjary Merchant PWA",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#10B981",
+  "background_color": "#F8FAFC",
+  "categories": ["business", "shopping", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الطلبات الجديدة | Orders",
+      "short_name": "الطلبات",
+      "url": "/?tab=orders",
+      "icons": [{ "src": "/icon.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "إضافة منتج | Products",
+      "short_name": "المنتجات",
+      "url": "/?tab=products",
+      "icons": [{ "src": "/icon.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    }
+  ]
+}

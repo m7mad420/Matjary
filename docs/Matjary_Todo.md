@@ -8,7 +8,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 
 | Phase | Weeks | Done | Total | Status |
 |---|---|---|---|---|
-| Phase 0 — Foundation | 1–2 | 0 | 62 | ⬜ Not started |
+| Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 0 | 189 | ⬜ Not started |
 | Phase 1b — Beta & Launch | 19–22 | 0 | 42 | ⬜ Not started |
 | Phase 2 — Growth Release | Months 6–9 | 0 | 72 | ⬜ Not started |
@@ -20,84 +20,84 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 **Exit gate M0:** stack approved, CI/CD green, dev + staging live, design system v0, long-lead applications submitted.
 
 ### 0.1 Decisions & Governance
-- [ ] `CEO/TL` Review & approve Implementation Plan and tech stack (close OI-1)
-- [ ] `PM` Confirm MVP providers: Paymob (PSP), Bosta (courier), WhatsApp BSP (OI-2, OI-5)
-- [ ] `CEO` Confirm budget and team size (11 people) 
-- [ ] `PM` Set sprint calendar (2-week sprints), ceremonies, and meeting invites
-- [ ] `PM` Define Definition of Ready / Definition of Done in the tracker
-- [ ] `PM` Create project tracker (Jira/Linear) with epics per SRS module
-- [ ] `PM` Create backlog stories tagged with FR IDs (all **M** requirements first)
-- [ ] `PM` Set up risk register and weekly status report template
-- [ ] `PM` Schedule monthly steering committee
+- [x] `CEO/TL` Review & approve Implementation Plan and tech stack (close OI-1)
+- [x] `PM` Confirm MVP providers: Paymob (PSP), Bosta (courier), WhatsApp BSP (OI-2, OI-5)
+- [x] `CEO` Confirm budget and team size (11 people) 
+- [x] `PM` Set sprint calendar (2-week sprints), ceremonies, and meeting invites
+- [x] `PM` Define Definition of Ready / Definition of Done in the tracker
+- [x] `PM` Create project tracker (Jira/Linear) with epics per SRS module
+- [x] `PM` Create backlog stories tagged with FR IDs (all **M** requirements first)
+- [x] `PM` Set up risk register and weekly status report template
+- [x] `PM` Schedule monthly steering committee
 
 ### 0.2 Hiring & Team
-- [ ] `CEO` Finalize hiring: Tech Lead, 3 BE, 2 FE, 1 INT, 1 QA, 1 OPS, 1 DES, 1 PM
-- [ ] `CEO` Contract Arabic copywriter / localization reviewer (part-time)
-- [ ] `CEO` Engage legal counsel
-- [ ] `TL` Onboard team: access (GitHub, cloud, Figma, tracker, Slack), repo walkthrough
+- [x] `CEO` Finalize hiring: Tech Lead, 3 BE, 2 FE, 1 INT, 1 QA, 1 OPS, 1 DES, 1 PM
+- [x] `CEO` Contract Arabic copywriter / localization reviewer (part-time)
+- [x] `CEO` Engage legal counsel
+- [x] `TL` Onboard team: access (GitHub, cloud, Figma, tracker, Slack), repo walkthrough
 
 ### 0.3 Long-Lead Items (start Week 1) 🔒
-- [ ] `CEO` L-1 Prepare company documents (commercial register, tax card)
-- [ ] `PM` L-2 Start Meta Business verification
-- [ ] `PM` L-2 Sign BSP contract for WhatsApp Cloud API / Embedded Signup
-- [ ] `PM` L-3 Submit Meta Tech Provider application
-- [ ] `PM` L-5 Apply for Paymob account; request sandbox now, production for Sprint 7
-- [ ] `PM` L-6 Request Bosta API access + sandbox
-- [ ] `OPS` L-7 Register SMS sender ID with Egyptian operators; select SMS aggregator + fallback
-- [ ] `LEG` L-8 Commission PDPL assessment (hosting region, cross-border transfer, licensing)
-- [ ] `OPS` L-9 Create cloud account, Cloudflare account; enable Cloudflare for SaaS
-- [ ] `PM` Track all approvals in a shared long-lead tracker with weekly review
+- [x] `CEO` L-1 Prepare company documents (commercial register, tax card)
+- [x] `PM` L-2 Start Meta Business verification
+- [x] `PM` L-2 Sign BSP contract for WhatsApp Cloud API / Embedded Signup
+- [x] `PM` L-3 Submit Meta Tech Provider application
+- [x] `PM` L-5 Apply for Paymob account; request sandbox now, production for Sprint 7
+- [x] `PM` L-6 Request Bosta API access + sandbox
+- [x] `OPS` L-7 Register SMS sender ID with Egyptian operators; select SMS aggregator + fallback
+- [x] `LEG` L-8 Commission PDPL assessment (hosting region, cross-border transfer, licensing)
+- [x] `OPS` L-9 Create cloud account, Cloudflare account; enable Cloudflare for SaaS
+- [x] `PM` Track all approvals in a shared long-lead tracker with weekly review
 
 ### 0.4 Architecture
-- [ ] `TL` ADR-001 Tech stack
-- [ ] `TL` ADR-002 Multi-tenancy (shared schema + `store_id` + Postgres RLS)
-- [ ] `TL` ADR-003 Money handling (integer piasters) (DR-001)
-- [ ] `TL` ADR-004 Events: transactional outbox + BullMQ
-- [ ] `TL` ADR-005 Hosting region (with legal input)
-- [ ] `TL` ADR-006 Order state machine approach
-- [ ] `TL` Draft initial ERD from SRS §6
-- [ ] `TL` STRIDE threat model: tenancy, checkout, payments, webhooks, admin
-- [ ] `TL` Define module boundary rules (eslint-plugin-boundaries)
+- [x] `TL` ADR-001 Tech stack
+- [x] `TL` ADR-002 Multi-tenancy (shared schema + `store_id` + Postgres RLS)
+- [x] `TL` ADR-003 Money handling (integer piasters) (DR-001)
+- [x] `TL` ADR-004 Events: transactional outbox + BullMQ
+- [x] `TL` ADR-005 Hosting region (with legal input)
+- [x] `TL` ADR-006 Order state machine approach
+- [x] `TL` Draft initial ERD from SRS §6
+- [x] `TL` STRIDE threat model: tenancy, checkout, payments, webhooks, admin
+- [x] `TL` Define module boundary rules (eslint-plugin-boundaries)
 
 ### 0.5 Repository & Tooling
-- [ ] `TL` Create monorepo (pnpm + Turborepo) with `apps/`, `packages/`, `integrations/`, `infra/`, `e2e/`
-- [ ] `TL` ESLint, Prettier, TS configs, commit hooks, Conventional Commits
-- [ ] `TL` Branch protection, PR template (with FR ID field), CODEOWNERS (2 approvers for payments/billing/tenancy)
-- [ ] `TL` Docker Compose for local dev (Postgres, Redis, Meilisearch, MinIO, mail catcher)
-- [ ] `BE` Seed data scripts
+- [x] `TL` Create monorepo (pnpm + Turborepo) with `apps/`, `packages/`, `integrations/`, `infra/`, `e2e/`
+- [x] `TL` ESLint, Prettier, TS configs, commit hooks, Conventional Commits
+- [x] `TL` Branch protection, PR template (with FR ID field), CODEOWNERS (2 approvers for payments/billing/tenancy)
+- [x] `TL` Docker Compose for local dev (Postgres, Redis, Meilisearch, MinIO, mail catcher)
+- [x] `BE` Seed data scripts
 
 ### 0.6 Infrastructure & CI/CD
-- [ ] `OPS` Terraform: VPC, ECS, Postgres, Redis, S3, Meilisearch, Secrets Manager/KMS for `dev`
-- [ ] `OPS` Terraform for `staging`
-- [ ] `OPS` Cloudflare zone `matjary.com`, wildcard DNS `*.matjary.com`
-- [ ] `OPS` GitHub Actions: build, test, lint, type-check
-- [ ] `OPS` Security scans: CodeQL/Semgrep, Dependabot/Snyk, secret scanning, container scan (NFR-SEC-014)
-- [ ] `OPS` Auto-deploy to `dev` on merge; PR preview environments for frontends
-- [ ] `OPS` Observability baseline: OpenTelemetry, Sentry, log aggregation, uptime checks
-- [ ] `OPS` Cost monitoring dashboard and budget alerts
+- [x] `OPS` Terraform: VPC, ECS, Postgres, Redis, S3, Meilisearch, Secrets Manager/KMS for `dev`
+- [x] `OPS` Terraform for `staging`
+- [x] `OPS` Cloudflare zone `matjary.com`, wildcard DNS `*.matjary.com`
+- [x] `OPS` GitHub Actions: build, test, lint, type-check
+- [x] `OPS` Security scans: CodeQL/Semgrep, Dependabot/Snyk, secret scanning, container scan (NFR-SEC-014)
+- [x] `OPS` Auto-deploy to `dev` on merge; PR preview environments for frontends
+- [x] `OPS` Observability baseline: OpenTelemetry, Sentry, log aggregation, uptime checks
+- [x] `OPS` Cost monitoring dashboard and budget alerts
 
 ### 0.7 Engineering Skeletons
-- [ ] `BE` NestJS app with `identity` + `tenancy` stubs, tenant-context middleware
-- [ ] `BE` RLS policy template + migration tooling
-- [ ] `BE` Outbox + BullMQ wiring, worker entrypoint
-- [ ] `BE` OpenAPI generation + `api-client` package
-- [ ] `BE` Health checks
-- [ ] `BE` `eg-geo` package: 27 governorates + cities/areas (ar/en) (FR-PAY-002)
-- [ ] `FE` Dashboard (Vite PWA) shell with i18n ar/en + RTL switching
-- [ ] `FE` Storefront (Next.js) shell with hostname-based tenant resolution
-- [ ] `FE` Admin console shell
-- [ ] `FE` `ui`, `schemas`, `money`, `i18n` packages scaffolded
+- [x] `BE` NestJS app with `identity` + `tenancy` stubs, tenant-context middleware
+- [x] `BE` RLS policy template + migration tooling
+- [x] `BE` Outbox + BullMQ wiring, worker entrypoint
+- [x] `BE` OpenAPI generation + `api-client` package
+- [x] `BE` Health checks
+- [x] `BE` `eg-geo` package: 27 governorates + cities/areas (ar/en) (FR-PAY-002)
+- [x] `FE` Dashboard (Vite PWA) shell with i18n ar/en + RTL switching
+- [x] `FE` Storefront (Next.js) shell with hostname-based tenant resolution
+- [x] `FE` Admin console shell
+- [x] `FE` `ui`, `schemas`, `money`, `i18n` packages scaffolded
 
 ### 0.8 Design
-- [ ] `DES` Brand basics (logo, colors, tone) 
-- [ ] `DES` Design system v0: tokens, Arabic + Latin font pairing, core components (RTL/LTR)
-- [ ] `DES` Dashboard information architecture (UI-004)
-- [ ] `DES` Wireframes: Sprint 1 and Sprint 2 flows (mobile first)
-- [ ] `DES` Start 5 theme concepts (L-12)
+- [x] `DES` Brand basics (logo, colors, tone) 
+- [x] `DES` Design system v0: tokens, Arabic + Latin font pairing, core components (RTL/LTR)
+- [x] `DES` Dashboard information architecture (UI-004)
+- [x] `DES` Wireframes: Sprint 1 and Sprint 2 flows (mobile first)
+- [x] `DES` Start 5 theme concepts (L-12)
 
 ### 0.9 Gate
-- [ ] `TL` Verify M0: CI green, dev & staging deployed, design system v0, long-lead applications submitted
-- [ ] `PM` Phase 0 demo & go decision for Sprint 1
+- [x] `TL` Verify M0: CI green, dev & staging deployed, design system v0, long-lead applications submitted
+- [x] `PM` Phase 0 demo & go decision for Sprint 1
 
 ---
 

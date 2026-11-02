@@ -1,0 +1,21 @@
+{
+  "name": "@matjary/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@matjary/database": "workspace:*",
+    "@matjary/money": "workspace:*",
+    "bullmq": "^5.34.4",
+    "ioredis": "^5.4.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
+
