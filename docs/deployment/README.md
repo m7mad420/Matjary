@@ -49,3 +49,4 @@ flowchart TD
 - [ ] **Phase 5: Environment Variables:** Populate production secrets from [`.env.production`](../../.env.production).
 - [ ] **Phase 6: Domain & Edge Routing:** Configure wildcard DNS (`*.matjary.com`) and Cloudflare SSL.
 - [ ] **Phase 7: Live Credentials Injection:** Replace sandbox keys with production Paymob, Bosta, Meta WhatsApp, and SMS tokens when certified.
+

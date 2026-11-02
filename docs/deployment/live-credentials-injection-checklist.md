@@ -73,3 +73,4 @@ docker compose -f docker-compose.prod.yml restart api
 2. Go to the `api` service → **Variables**.
 3. Add or update the variables (`PAYMOB_API_KEY`, `BOSTA_API_KEY`, etc.).
 4. Click **Deploy / Save Changes**. The service will perform a zero-downtime rolling restart.
+

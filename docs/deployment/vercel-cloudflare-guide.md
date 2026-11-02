@@ -45,3 +45,4 @@ Cloudflare Pages hosts Vite React Single Page Applications on a global edge CDN 
    - **Build Command:** `pnpm --filter @matjary/admin build`
    - **Build Output Directory:** `apps/admin/dist`
 2. Custom Domain: Set `admin.matjary.com`.
+

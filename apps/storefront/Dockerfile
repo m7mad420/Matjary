@@ -36,3 +36,4 @@ USER nextjs
 EXPOSE 3000
 
 CMD ["node", "apps/storefront/server.js"]
+

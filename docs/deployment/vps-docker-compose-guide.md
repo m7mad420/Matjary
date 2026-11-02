@@ -17,7 +17,25 @@ This guide walks you through deploying the complete Matjary platform to a single
 
 ---
 
-## 2. Server Setup (Step-by-Step)
+## 1. Quick Start: Automated 1-Click Bootstrap (Fastest)
+
+If you have a fresh Ubuntu or Debian server, simply log in as `root` and run this single command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/m7mad420/Matjary/main/infra/scripts/bootstrap-vps.sh | bash
+```
+
+**What this automated command handles for you in < 3 minutes:**
+1. Installs official Docker Engine and Docker Compose plugin.
+2. Configures UFW firewall (SSH, HTTP port 80, HTTPS port 443).
+3. Clones the repository to `/opt/matjary`.
+4. Generates high-entropy cryptographic keys (`JWT_SECRET`, `KMS_MASTER_KEY`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`) and writes `/opt/matjary/.env`.
+5. Builds and launches all 8 production containers.
+6. Displays your server public IP and DNS setup instructions.
+
+---
+
+## 2. Manual Step-by-Step Server Setup (Alternative)
 
 ### Step 1: Connect to your server and install Docker
 ```bash
@@ -115,3 +133,4 @@ The simplest and most secure way to handle SSL for `*.matjary.com` is to use **C
   ```bash
   docker exec -t matjary-prod-postgres pg_dumpall -U matjary_prod > backup_$(date +%Y%m%d_%H%M%S).sql
   ```
+

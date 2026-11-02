@@ -63,3 +63,4 @@ Railway automatically detects Dockerfiles inside repository subdirectories and p
    - Build Command: `pnpm install && pnpm --filter @matjary/dashboard build`
    - Publish Directory: `apps/dashboard/dist`
    - Rewrite rule for SPA: `/*` → `/index.html`
+

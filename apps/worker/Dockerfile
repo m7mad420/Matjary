@@ -36,3 +36,4 @@ COPY --from=builder /app/apps/worker/dist ./apps/worker/dist
 USER matjary
 
 CMD ["node", "apps/worker/dist/index.js"]
+
