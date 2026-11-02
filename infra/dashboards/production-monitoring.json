@@ -1,0 +1,81 @@
+{
+  "title": "Matjary Production Operations & Business Funnel Dashboard",
+  "timezone": "Africa/Cairo",
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Platform Error Rate (HTTP 5xx & NestJS Exceptions)",
+      "type": "stat",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m])) * 100" }
+      ],
+      "thresholds": {
+        "steps": [
+          { "color": "green", "value": null },
+          { "color": "orange", "value": 0.5 },
+          { "color": "red", "value": 1.0 }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Paymob Payment Failures & Declines",
+      "type": "stat",
+      "targets": [
+        { "expr": "sum(increase(payment_transactions_total{status=\"failed\"}[1h]))" }
+      ],
+      "thresholds": {
+        "steps": [
+          { "color": "green", "value": null },
+          { "color": "orange", "value": 5 },
+          { "color": "red", "value": 20 }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Bosta Shipment Creation Exceptions",
+      "type": "stat",
+      "targets": [
+        { "expr": "sum(increase(shipment_creations_failed_total[1h]))" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "WhatsApp Message Delivery Rate & Quality Tier",
+      "type": "stat",
+      "targets": [
+        { "expr": "sum(increase(whatsapp_messages_delivered_total[1h])) / sum(increase(whatsapp_messages_sent_total[1h])) * 100" }
+      ],
+      "thresholds": {
+        "steps": [
+          { "color": "red", "value": 0 },
+          { "color": "orange", "value": 90 },
+          { "color": "green", "value": 98 }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "E-Commerce Funnel Conversion Rate (Visits -> Add to Cart -> Checkout -> Placed)",
+      "type": "graph",
+      "targets": [
+        { "expr": "rate(storefront_pageviews_total[1h])", "legendFormat": "Store Visits" },
+        { "expr": "rate(cart_item_adds_total[1h])", "legendFormat": "Add to Cart" },
+        { "expr": "rate(checkout_initiated_total[1h])", "legendFormat": "Checkout Started" },
+        { "expr": "rate(orders_placed_total[1h])", "legendFormat": "Orders Placed" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Postgres Database CPU & Active Tenant Connections",
+      "type": "graph",
+      "targets": [
+        { "expr": "avg(aws_rds_cpuutilization_average{dbinstanceidentifier=\"matjary-prod-postgres\"})", "legendFormat": "CPU %" },
+        { "expr": "sum(aws_rds_database_connections_average{dbinstanceidentifier=\"matjary-prod-postgres\"})", "legendFormat": "Connections" }
+      ]
+    }
+  ]
+}
+

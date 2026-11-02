@@ -1,0 +1,18 @@
+# Matjary Codeowners
+# Sensitive domains require at least 2 approvers
+
+* @tech-lead @devops-lead
+
+# Core security & tenant isolation
+apps/api/src/tenancy/ @tech-lead @security-lead
+packages/database/ @tech-lead @security-lead
+
+# Payments and billing
+apps/api/src/payments/ @tech-lead @payments-lead
+apps/api/src/billing/ @tech-lead @payments-lead
+integrations/payments/ @tech-lead @payments-lead
+
+# Infrastructure
+infra/ @devops-lead @tech-lead
+.github/ @devops-lead @tech-lead
+

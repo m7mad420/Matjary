@@ -1,0 +1,561 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Plan {
+  code                 String   @id @db.VarChar(30)
+  nameAr               String   @db.VarChar(100)
+  nameEn               String   @db.VarChar(100)
+  monthlyPricePiasters BigInt
+  annualPricePiasters  BigInt
+  limits               Json
+  features             Json
+  active               Boolean  @default(true)
+  updatedAt            DateTime @updatedAt @db.Timestamptz
+
+  subscriptions        Subscription[]
+
+  @@map("plans")
+}
+
+model Store {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String    @db.VarChar(100)
+  subdomain           String    @unique @db.VarChar(50)
+  status              String    @default("trial") @db.VarChar(20) // trial, active, suspended, closed
+  defaultLanguage     String    @default("ar") @db.VarChar(5)
+  enabledLanguages    String[]  @default(["ar", "en"])
+  currency            String    @default("EGP") @db.VarChar(3)
+  timezone            String    @default("Africa/Cairo") @db.VarChar(40)
+  maintenanceMode     Boolean   @default(true)
+  maintenancePassword String?   @db.VarChar(100)
+  closureRequestedAt  DateTime? @db.Timestamptz
+  permanentDeleteAt   DateTime? @db.Timestamptz
+  nextOrderNumber     Int       @default(1001)
+  settings            Json?     @default("{}")
+  taxSettings         Json?     @default("{}")
+  pixelsConfig        Json?     @default("{}")
+  themeConfig         Json?     @default("{}")
+  navigationMenus     Json?     @default("{}")
+  createdAt           DateTime  @default(now()) @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @db.Timestamptz
+
+  members             StoreMember[]
+  subscription        Subscription?
+  domains             CustomDomain[]
+  pages               StorePage[]
+  categories          Category[]
+  collections         Collection[]
+  products            Product[]
+  customers           Customer[]
+  shippingZones       ShippingZone[]
+  discountCodes       DiscountCode[]
+  orders              Order[]
+  shipments           Shipment[]
+  payments            Payment[]
+  waConnection        WaConnection?
+  waTemplates         WaTemplate[]
+  waMessages          WaMessage[]
+  credentials         IntegrationCredential[]
+  outboxEvents        OutboxEvent[]
+  auditLogs           AuditLog[]
+
+  @@map("stores")
+}
+
+model Subscription {
+  id                 String    @id @default(uuid()) @db.Uuid
+  storeId            String    @unique @db.Uuid
+  planCode           String    @db.VarChar(30)
+  billingCycle       String    @default("monthly") @db.VarChar(20) // monthly, quarterly, annual
+  status             String    @default("trialing") @db.VarChar(20) // trialing, active, past_due, suspended, cancelled
+  trialEndsAt        DateTime? @db.Timestamptz
+  currentPeriodStart DateTime  @db.Timestamptz
+  currentPeriodEnd   DateTime  @db.Timestamptz
+  graceEndsAt        DateTime? @db.Timestamptz
+  scheduledPlanCode  String?   @db.VarChar(30) // Pending downgrade at end of cycle
+  savedCardToken     String?   @db.VarChar(255)
+  creditsPiasters    BigInt    @default(0)
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @db.Timestamptz
+
+  store              Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  plan               Plan      @relation(fields: [planCode], references: [code])
+  invoices           SubscriptionInvoice[]
+
+  @@map("subscriptions")
+}
+
+model SubscriptionInvoice {
+  id             String   @id @default(uuid()) @db.Uuid
+  storeId        String   @db.Uuid
+  subscriptionId String   @db.Uuid
+  invoiceNumber  String   @unique @db.VarChar(40)
+  netPiasters    BigInt
+  vatPiasters    BigInt
+  totalPiasters  BigInt
+  paymentMethod  String   @db.VarChar(30)
+  status         String   @db.VarChar(20) // paid, pending, refunded, failed
+  providerRef    String?  @db.VarChar(150)
+  issuedAt       DateTime @default(now()) @db.Timestamptz
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@map("subscription_invoices")
+}
+
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  phone           String   @unique @db.VarChar(20)
+  email           String?  @unique @db.VarChar(255)
+  googleId        String?  @unique @db.VarChar(100)
+  passwordHash    String   @db.VarChar(255)
+  name            String   @db.VarChar(100)
+  isPhoneVerified Boolean  @default(false)
+  isEmailVerified Boolean  @default(false)
+  createdAt       DateTime @default(now()) @db.Timestamptz
+  updatedAt       DateTime @updatedAt @db.Timestamptz
+
+  memberships     StoreMember[]
+
+  @@map("users")
+}
+
+model StoreMember {
+  id          String   @id @default(uuid()) @db.Uuid
+  storeId     String   @db.Uuid
+  userId      String   @db.Uuid
+  role        String   @default("admin") @db.VarChar(50)
+  permissions Json?    @default("[]")
+  status      String   @default("active") @db.VarChar(20) // invited, active, deactivated
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, userId])
+  @@map("store_members")
+}
+
+model CustomDomain {
+  id                String    @id @default(uuid()) @db.Uuid
+  storeId           String    @db.Uuid
+  hostname          String    @unique @db.VarChar(255)
+  verificationToken String    @db.VarChar(100)
+  dnsStatus         String    @default("pending") @db.VarChar(20) // pending, verified, failed
+  sslStatus         String    @default("pending") @db.VarChar(20) // pending, active, renewing
+  verifiedAt        DateTime? @db.Timestamptz
+  createdAt         DateTime  @default(now()) @db.Timestamptz
+
+  store             Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("custom_domains")
+}
+
+model StorePage {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @db.Uuid
+  slug      String   @db.VarChar(120)
+  titleAr   String   @db.VarChar(150)
+  titleEn   String?  @db.VarChar(150)
+  contentAr String   @db.Text
+  contentEn String?  @db.Text
+  published Boolean  @default(true)
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, slug])
+  @@map("store_pages")
+}
+
+model Category {
+  id             String   @id @default(uuid()) @db.Uuid
+  storeId        String   @db.Uuid
+  nameAr         String   @db.VarChar(100)
+  nameEn         String?  @db.VarChar(100)
+  slug           String   @db.VarChar(120)
+  level          Int      @default(1) // 1..3
+  parentId       String?  @db.Uuid
+  seoTitle       String?  @db.VarChar(120)
+  seoDescription String?  @db.VarChar(300)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+
+  store          Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  parent         Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryHierarchy")
+  products       Product[]
+
+  @@unique([storeId, slug])
+  @@map("categories")
+}
+
+model Collection {
+  id         String   @id @default(uuid()) @db.Uuid
+  storeId    String   @db.Uuid
+  titleAr    String   @db.VarChar(120)
+  titleEn    String?  @db.VarChar(120)
+  slug       String   @db.VarChar(120)
+  productIds String[]
+  createdAt  DateTime @default(now()) @db.Timestamptz
+
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, slug])
+  @@map("collections")
+}
+
+model Product {
+  id             String   @id @default(uuid()) @db.Uuid
+  storeId        String   @db.Uuid
+  titleAr        String   @db.VarChar(200)
+  titleEn        String?  @db.VarChar(200)
+  descriptionAr  String?  @db.Text
+  descriptionEn  String?  @db.Text
+  slug           String   @db.VarChar(150)
+  status         String   @default("active") @db.VarChar(20) // active, draft, archived
+  tags           String[]
+  categoryId     String?  @db.Uuid
+  options        Json?    @default("[]")
+  images         Json?    @default("[]")
+  seoTitle       String?  @db.VarChar(120)
+  seoDescription String?  @db.VarChar(300)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  store          Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category       Category?        @relation(fields: [categoryId], references: [id])
+  variants       ProductVariant[]
+
+  @@unique([storeId, slug])
+  @@map("products")
+}
+
+model ProductVariant {
+  id                     String   @id @default(uuid()) @db.Uuid
+  storeId                String   @db.Uuid
+  productId              String   @db.Uuid
+  sku                    String   @db.VarChar(50)
+  barcode                String?  @db.VarChar(50)
+  pricePiasters          BigInt
+  compareAtPricePiasters BigInt?
+  costPricePiasters      BigInt?
+  weightGrams            Int      @default(500)
+  stockQty               Int      @default(0)
+  lowStockThreshold      Int      @default(5)
+  trackInventory         Boolean  @default(true)
+  allowBackorder         Boolean  @default(false)
+  imageUrl               String?  @db.Text
+  options                Json?    @default("{}")
+  createdAt              DateTime @default(now()) @db.Timestamptz
+  updatedAt              DateTime @updatedAt @db.Timestamptz
+
+  product                Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stockMovements         StockMovement[]
+  orderItems             OrderItem[]
+
+  @@map("product_variants")
+}
+
+model StockMovement {
+  id           String   @id @default(uuid()) @db.Uuid
+  storeId      String   @db.Uuid
+  variantId    String   @db.Uuid
+  delta        Int
+  balanceAfter Int
+  reason       String   @db.VarChar(50)
+  referenceId  String?  @db.VarChar(100)
+  actorId      String?  @db.VarChar(100)
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@map("stock_movements")
+}
+
+model Customer {
+  id                 String    @id @default(uuid()) @db.Uuid
+  storeId            String    @db.Uuid
+  name               String    @db.VarChar(100)
+  phone              String    @db.VarChar(20)
+  email              String?   @db.VarChar(255)
+  notes              String?   @db.Text
+  tags               String[]
+  addresses          Json?     @default("[]")
+  isBlocked          Boolean   @default(false)
+  marketingConsent   Boolean   @default(true)
+  consentTimestamp   DateTime? @db.Timestamptz
+  whatsappOptedOut   Boolean   @default(false)
+  totalOrders        Int       @default(0)
+  totalSpentPiasters BigInt    @default(0)
+  lastOrderAt        DateTime? @db.Timestamptz
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+
+  store              Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders             Order[]
+
+  @@unique([storeId, phone])
+  @@map("customers")
+}
+
+model ShippingZone {
+  id                        String   @id @default(uuid()) @db.Uuid
+  storeId                   String   @db.Uuid
+  nameAr                    String   @db.VarChar(100)
+  nameEn                    String?  @db.VarChar(100)
+  governorateIds            String[]
+  flatRatePiasters          BigInt
+  freeShippingAbovePiasters BigInt?
+  extraKgRatePiasters       BigInt   @default(0)
+  perItemSurchargePiasters  BigInt   @default(0)
+  estimatedDeliveryAr       String   @default("١-٣ أيام عمل") @db.VarChar(100)
+  estimatedDeliveryEn       String   @default("1-3 business days") @db.VarChar(100)
+  codAvailable              Boolean  @default(true)
+  createdAt                 DateTime @default(now()) @db.Timestamptz
+
+  store                     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("shipping_zones")
+}
+
+model DiscountCode {
+  id                    String    @id @default(uuid()) @db.Uuid
+  storeId               String    @db.Uuid
+  code                  String    @db.VarChar(40)
+  type                  String    @db.VarChar(20) // percentage, fixed_amount, free_shipping
+  value                 BigInt
+  minOrderPiasters      BigInt    @default(0)
+  applicableProductIds  String[]
+  applicableCategoryIds String[]
+  maxTotalUses          Int?
+  maxUsesPerCustomer    Int       @default(1)
+  usedCount             Int       @default(0)
+  startsAt              DateTime? @db.Timestamptz
+  expiresAt             DateTime? @db.Timestamptz
+  active                Boolean   @default(true)
+  createdAt             DateTime  @default(now()) @db.Timestamptz
+
+  store                 Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, code])
+  @@map("discount_codes")
+}
+
+model Order {
+  id                        String    @id @default(uuid()) @db.Uuid
+  storeId                   String    @db.Uuid
+  orderNumber               Int
+  customerId                String?   @db.Uuid
+  source                    String    @default("storefront") @db.VarChar(30)
+  language                  String    @default("ar") @db.VarChar(5)
+  status                    String    @default("pending_confirmation") @db.VarChar(50)
+  paymentMethod             String    @default("cod") @db.VarChar(30)
+  paymentStatus             String    @default("cod_pending") @db.VarChar(50)
+  fulfilmentStatus          String    @default("unfulfilled") @db.VarChar(50)
+  shippingMethod            String    @default("courier") @db.VarChar(30)
+  discountCode              String?   @db.VarChar(40)
+  subtotalPiasters          BigInt
+  discountPiasters          BigInt    @default(0)
+  shippingPiasters          BigInt    @default(0)
+  codFeePiasters            BigInt    @default(0)
+  taxPiasters               BigInt    @default(0)
+  totalPiasters             BigInt
+  shippingAddress           Json
+  instapayReceiptUrl        String?   @db.Text
+  notes                     String?   @db.Text
+  internalNotes             String?   @db.Text
+  unconfirmedFlagged        Boolean   @default(false)
+  reservationExpiresAt      DateTime? @db.Timestamptz
+  createdAt                 DateTime  @default(now()) @db.Timestamptz
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz
+
+  store                     Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer                  Customer?   @relation(fields: [customerId], references: [id])
+  items                     OrderItem[]
+  events                    OrderEvent[]
+  payments                  Payment[]
+  shipments                 Shipment[]
+
+  @@unique([storeId, orderNumber])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  orderId           String   @db.Uuid
+  variantId         String   @db.Uuid
+  titleSnapshot     String   @db.VarChar(200)
+  skuSnapshot       String   @db.VarChar(50)
+  optionsSnapshot   Json?    @default("{}")
+  unitPricePiasters BigInt
+  quantity          Int
+  totalPiasters     BigInt
+
+  order             Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant           ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+model OrderEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @db.Uuid
+  fromStatus String?  @db.VarChar(50)
+  toStatus   String   @db.VarChar(50)
+  actorType  String   @db.VarChar(20) // customer, merchant, system, courier, whatsapp
+  actorId    String?  @db.VarChar(100)
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now()) @db.Timestamptz
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_events")
+}
+
+model Payment {
+  id               String   @id @default(uuid()) @db.Uuid
+  storeId          String   @db.Uuid
+  orderId          String   @db.Uuid
+  method           String   @db.VarChar(30)
+  provider         String   @db.VarChar(30)
+  providerRef      String?  @db.VarChar(150)
+  amountPiasters   BigInt
+  refundedPiasters BigInt   @default(0)
+  status           String   @db.VarChar(30)
+  rawCallback      Json?
+  createdAt        DateTime @default(now()) @db.Timestamptz
+
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Shipment {
+  id                String   @id @default(uuid()) @db.Uuid
+  storeId           String   @db.Uuid
+  orderId           String   @db.Uuid
+  carrier           String   @db.VarChar(30) // bosta, self_delivery, pickup
+  awbNumber         String   @db.VarChar(100)
+  labelPdfUrl       String   @db.Text
+  trackingUrl       String   @db.Text
+  codAmountPiasters BigInt   @default(0)
+  status            String   @default("created") @db.VarChar(40)
+  trackingEvents    Json?    @default("[]")
+  createdAt         DateTime @default(now()) @db.Timestamptz
+
+  store             Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("shipments")
+}
+
+model WaConnection {
+  id                String   @id @default(uuid()) @db.Uuid
+  storeId           String   @unique @db.Uuid
+  wabaId            String   @db.VarChar(100)
+  phoneNumberId     String   @db.VarChar(100)
+  displayPhone      String   @db.VarChar(30)
+  displayName       String   @db.VarChar(100)
+  displayNameStatus String   @default("approved") @db.VarChar(30)
+  eventToggles      Json     @default("{}")
+  codTimeoutMinutes Int      @default(120)
+  messagesUsedMonth Int      @default(0)
+  connectedAt       DateTime @default(now()) @db.Timestamptz
+
+  store             Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("wa_connections")
+}
+
+model WaTemplate {
+  id           String   @id @default(uuid()) @db.Uuid
+  storeId      String   @db.Uuid
+  name         String   @db.VarChar(80)
+  category     String   @db.VarChar(30) // UTILITY, MARKETING
+  language     String   @db.VarChar(10) // ar, en
+  bodyText     String   @db.Text
+  buttons      Json?    @default("[]")
+  metaStatus   String   @default("approved") @db.VarChar(30) // pending, approved, rejected
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("wa_templates")
+}
+
+model WaMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  storeId        String   @db.Uuid
+  orderId        String?  @db.Uuid
+  customerPhone  String   @db.VarChar(20)
+  direction      String   @db.VarChar(15) // outbound, inbound
+  templateName   String?  @db.VarChar(80)
+  content        String   @db.Text
+  waMessageId    String   @db.VarChar(120)
+  status         String   @default("sent") @db.VarChar(20) // sent, delivered, read, failed
+  costPiasters   Int      @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("wa_messages")
+}
+
+model IntegrationCredential {
+  id             String   @id @default(uuid()) @db.Uuid
+  storeId        String   @db.Uuid
+  provider       String   @db.VarChar(40) // paymob, bosta, whatsapp
+  encryptedDek   String   @db.Text
+  ciphertext     String   @db.Text
+  iv             String   @db.VarChar(64)
+  authTag        String   @db.VarChar(64)
+  keyVersion     Int      @default(1)
+  status         String   @default("verified") @db.VarChar(20)
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, provider])
+  @@map("integration_credentials")
+}
+
+model OutboxEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  storeId       String?  @db.Uuid
+  aggregateType String   @db.VarChar(50)
+  aggregateId   String   @db.Uuid
+  eventType     String   @db.VarChar(100)
+  payload       Json
+  status        String   @default("pending") @db.VarChar(20)
+  attempts      Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz
+
+  store         Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("outbox_events")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String?  @db.Uuid
+  actorType String   @default("merchant") @db.VarChar(20) // merchant, staff, admin, system
+  actorId   String?  @db.VarChar(100)
+  action    String   @db.VarChar(100)
+  entity    String   @db.VarChar(50)
+  entityId  String?  @db.VarChar(100)
+  reason    String?  @db.Text
+  before    Json?
+  after     Json?
+  ipAddress String?  @db.VarChar(60)
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+}

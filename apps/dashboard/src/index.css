@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html[dir='rtl'] body {
+  font-family: 'Cairo', sans-serif;
+}
+
+html[dir='ltr'] body {
+  font-family: 'Inter', 'Cairo', sans-serif;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Printable Invoice, 80mm Thermal Receipt & AWB Label Styles (FR-ORD-009, HW-001) */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #matjary-printable-area,
+  #matjary-printable-area * {
+    visibility: visible;
+  }
+
+  #matjary-printable-area {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

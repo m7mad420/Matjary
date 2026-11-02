@@ -1,0 +1,17 @@
+name: Deploy to Dev
+
+on:
+  push:
+    branches: [develop]
+
+jobs:
+  deploy-dev:
+    name: Deploy to Development Environment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Echo Deployment trigger
+        run: echo "Deployment to Dev triggered for commit ${{ github.sha }}"
+

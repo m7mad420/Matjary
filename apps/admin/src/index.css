@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html[dir='rtl'] body {
+  font-family: 'Cairo', sans-serif;
+}
+
+html[dir='ltr'] body {
+  font-family: 'Inter', 'Cairo', sans-serif;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #admin-printable-invoice,
+  #admin-printable-invoice * {
+    visibility: visible;
+  }
+
+  #admin-printable-invoice {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 16px !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
