@@ -47,7 +47,7 @@ export declare class CustomersService {
     listCustomers(storeId: string, filters?: {
         search?: string;
         tag?: string;
-        segment?: 'new' | 'repeat' | 'vip' | 'blocked';
+        segment?: 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery' | 'blocked';
     }): DbCustomer[];
     updateCustomer(storeId: string, actorId: string, customerId: string, patch: {
         notes?: string;
@@ -60,6 +60,16 @@ export declare class CustomersService {
     setPhoneCodBlocklist(storeId: string, actorId: string, rawPhone: string, blocked: boolean): DbCustomer;
     isPhoneCodBlocked(storeId: string, rawOrNormalizedPhone: string): boolean;
     exportCustomersCsv(storeId: string): string;
+    /**
+     * Import customers via CSV with mandatory PDPL consent attestation (FR-CRM-006).
+     */
+    importCustomersCsv(storeId: string, actorId: string, csvContent: string, options: {
+        consentAttested: boolean;
+    }): {
+        imported: number;
+        skipped: number;
+        errors: string[];
+    };
     /**
      * PDPL Law 151/2020 Data Subject Requests: access, rectification, erasure (FR-CRM-007, NFR-PRV-005).
      */

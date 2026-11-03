@@ -447,18 +447,18 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 ## Sprints 12–13
 
 ### Squad A
-- [ ] `BE` Returns & exchanges: request, approve/reject, restock, refund/exchange (FR-ORD-010)
-- [ ] `BE` COD collection tracking (collected/settled) (FR-ORD-012)
-- [ ] `BE` High-risk order flagging / risk score (FR-ORD-013)
-- [ ] `BE` Order tags + staff assignment (FR-ORD-015)
-- [ ] `FE` Customer cancellation request from tracking page (FR-ORD-016)
+- [x] `BE` Returns & exchanges: request, approve/reject, restock, refund/exchange (FR-ORD-010)
+- [x] `BE` COD collection tracking (collected/settled) (FR-ORD-012)
+- [x] `BE` High-risk order flagging / risk score (FR-ORD-013)
+- [x] `BE` Order tags + staff assignment (FR-ORD-015)
+- [x] `FE` Customer cancellation request from tracking page (FR-ORD-016)
 
 ### Squad B
-- [ ] `INT` Custom WhatsApp templates (marketing/utility) (FR-WAP-008)
-- [ ] `BE` Abandoned checkout tracking (FR-MKT-003)
-- [ ] `INT` Abandoned cart recovery via WhatsApp/email, consent-based (FR-WAP-010)
-- [ ] `BE` Customizable notification content (FR-NTF-003)
-- [ ] `INT` SMS fallback when WhatsApp fails (FR-NTF-005)
+- [x] `INT` Custom WhatsApp templates (marketing/utility) (FR-WAP-008)
+- [x] `BE` Abandoned checkout tracking (FR-MKT-003)
+- [x] `INT` Abandoned cart recovery via WhatsApp/email, consent-based (FR-WAP-010)
+- [x] `BE` Customizable notification content (FR-NTF-003)
+- [x] `INT` SMS fallback when WhatsApp fails (FR-NTF-005)
 
 ## Sprints 14–15
 

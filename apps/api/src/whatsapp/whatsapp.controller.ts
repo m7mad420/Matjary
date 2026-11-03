@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
@@ -205,5 +205,65 @@ export class WhatsappController {
     @Body() body: { alertType: 'new_order' | 'low_stock' | 'cancellation'; orderNumber?: number; totalEgp?: number },
   ) {
     return this.whatsapp.notifyMerchantAlert(req.storeId!, body.alertType, body);
+  }
+
+  @ApiBearerAuth()
+  @Post('campaigns')
+  @RequirePermissions('whatsapp:create')
+  @ApiOperation({ summary: 'Create targeted WhatsApp broadcast campaign for customer segment (FR-WAP-011)' })
+  createCampaign(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      name: string;
+      segment: 'all' | 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery';
+      templateName: string;
+      templateLanguage?: string;
+      variables?: Record<string, string>;
+      scheduledAt?: string;
+    },
+  ) {
+    return this.whatsapp.createBroadcastCampaign(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Post('campaigns/:id/execute')
+  @RequirePermissions('whatsapp:create')
+  @ApiOperation({ summary: 'Execute WhatsApp broadcast campaign immediately (FR-WAP-011)' })
+  executeCampaign(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.whatsapp.executeBroadcastCampaign(req.storeId!, id);
+  }
+
+  @ApiBearerAuth()
+  @Get('campaigns')
+  @RequirePermissions('whatsapp:view')
+  @ApiOperation({ summary: 'List WhatsApp broadcast campaigns with delivered, read & click metrics' })
+  listCampaigns(@Req() req: ApiRequest) {
+    return this.whatsapp.listBroadcastCampaigns(req.storeId!);
+  }
+
+  @Public()
+  @Post('checkout-order')
+  @ApiOperation({ summary: 'Place order via WhatsApp Checkout Mode and generate chat deep link (FR-WAP-003)' })
+  async checkoutOrder(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      customerName: string;
+      customerPhone: string;
+      shippingAddress: {
+        governorateId?: string;
+        cityId?: string;
+        streetAddress: string;
+        building?: string;
+        floor?: string;
+        apartment?: string;
+        landmark?: string;
+      };
+      items: Array<{ variantId: string; quantity: number }>;
+      notes?: string;
+    },
+  ) {
+    return await this.whatsapp.createWhatsAppCheckoutOrder(req.storeId!, body);
   }
 }

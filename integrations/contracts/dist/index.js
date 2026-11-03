@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ProviderAdapterRegistry = exports.CloudflareCustomDomainAdapter = exports.S3MediaPipelineAdapter = exports.SesEmailAdapter = exports.EgyptianSmsOtpAdapter = exports.WhatsAppCloudAdapter = exports.BostaCourierAdapter = exports.BnplProviderAdapter = exports.FawryOutletAdapter = exports.KashierGatewayAdapter = exports.PaymobGatewayAdapter = void 0;
+exports.ProviderAdapterRegistry = exports.CloudflareCustomDomainAdapter = exports.S3MediaPipelineAdapter = exports.SesEmailAdapter = exports.EgyptianSmsOtpAdapter = exports.WhatsAppCloudAdapter = exports.JntExpressCourierAdapter = exports.AramexCourierAdapter = exports.MylerzCourierAdapter = exports.BostaCourierAdapter = exports.BnplProviderAdapter = exports.FawryOutletAdapter = exports.KashierGatewayAdapter = exports.PaymobGatewayAdapter = void 0;
 const node_crypto_1 = require("node:crypto");
 class PaymobGatewayAdapter {
     providerName = 'paymob';
@@ -236,8 +236,159 @@ class BostaCourierAdapter {
     async cancelShipment(_awbNumber) {
         return !this.simulateOutage;
     }
+    async createPickupRequest(input) {
+        if (this.simulateOutage)
+            throw new Error('BOSTA_API_UNAVAILABLE');
+        return {
+            pickupId: `PKP-BST-${Math.floor(100000 + Math.random() * 900000)}`,
+            carrierName: this.carrierName,
+            scheduledDate: input.pickupDate,
+            status: 'confirmed',
+        };
+    }
 }
 exports.BostaCourierAdapter = BostaCourierAdapter;
+class MylerzCourierAdapter {
+    carrierName = 'mylerz';
+    simulateOutage = false;
+    setOutageMode(outage) {
+        this.simulateOutage = outage;
+    }
+    async validateApiKey(apiKey) {
+        return apiKey.trim().length >= 8;
+    }
+    async createShipment(req) {
+        if (this.simulateOutage)
+            throw new Error('MYLERZ_API_UNAVAILABLE');
+        const awbNumber = `MYZ-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+        return {
+            awbNumber,
+            labelPdfUrl: `https://integration.mylerz.net/packages/${awbNumber}/awb.pdf`,
+            trackingUrl: `https://mylerz.net/track?awb=${awbNumber}`,
+        };
+    }
+    async createBulkShipments(reqs) {
+        const out = [];
+        for (const r of reqs) {
+            out.push(await this.createShipment(r));
+        }
+        return out;
+    }
+    async trackShipment(awbNumber) {
+        return {
+            status: awbNumber ? 'in_transit' : 'unknown',
+            history: [{ status: 'picked_up', timestamp: new Date() }],
+        };
+    }
+    async cancelShipment(_awbNumber) {
+        return !this.simulateOutage;
+    }
+    async createPickupRequest(input) {
+        if (this.simulateOutage)
+            throw new Error('MYLERZ_API_UNAVAILABLE');
+        return {
+            pickupId: `PKP-MYZ-${Math.floor(100000 + Math.random() * 900000)}`,
+            carrierName: this.carrierName,
+            scheduledDate: input.pickupDate,
+            status: 'confirmed',
+        };
+    }
+}
+exports.MylerzCourierAdapter = MylerzCourierAdapter;
+class AramexCourierAdapter {
+    carrierName = 'aramex';
+    simulateOutage = false;
+    setOutageMode(outage) {
+        this.simulateOutage = outage;
+    }
+    async validateApiKey(apiKey) {
+        return apiKey.trim().length >= 8;
+    }
+    async createShipment(req) {
+        if (this.simulateOutage)
+            throw new Error('ARAMEX_API_UNAVAILABLE');
+        const awbNumber = `ARX-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+        return {
+            awbNumber,
+            labelPdfUrl: `https://www.aramex.com/express/print-label/${awbNumber}`,
+            trackingUrl: `https://www.aramex.com/track/results?shipmentNumber=${awbNumber}`,
+        };
+    }
+    async createBulkShipments(reqs) {
+        const out = [];
+        for (const r of reqs) {
+            out.push(await this.createShipment(r));
+        }
+        return out;
+    }
+    async trackShipment(awbNumber) {
+        return {
+            status: awbNumber ? 'in_transit' : 'unknown',
+            history: [{ status: 'picked_up', timestamp: new Date() }],
+        };
+    }
+    async cancelShipment(_awbNumber) {
+        return !this.simulateOutage;
+    }
+    async createPickupRequest(input) {
+        if (this.simulateOutage)
+            throw new Error('ARAMEX_API_UNAVAILABLE');
+        return {
+            pickupId: `PKP-ARX-${Math.floor(100000 + Math.random() * 900000)}`,
+            carrierName: this.carrierName,
+            scheduledDate: input.pickupDate,
+            status: 'confirmed',
+        };
+    }
+}
+exports.AramexCourierAdapter = AramexCourierAdapter;
+class JntExpressCourierAdapter {
+    carrierName = 'jtexpress';
+    simulateOutage = false;
+    setOutageMode(outage) {
+        this.simulateOutage = outage;
+    }
+    async validateApiKey(apiKey) {
+        return apiKey.trim().length >= 8;
+    }
+    async createShipment(req) {
+        if (this.simulateOutage)
+            throw new Error('JTEXPRESS_API_UNAVAILABLE');
+        const awbNumber = `JNT-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+        return {
+            awbNumber,
+            labelPdfUrl: `https://www.jtexpress.com.eg/waybill/print/${awbNumber}`,
+            trackingUrl: `https://www.jtexpress.com.eg/trajectoryQuery?bills=${awbNumber}`,
+        };
+    }
+    async createBulkShipments(reqs) {
+        const out = [];
+        for (const r of reqs) {
+            out.push(await this.createShipment(r));
+        }
+        return out;
+    }
+    async trackShipment(awbNumber) {
+        return {
+            status: awbNumber ? 'in_transit' : 'unknown',
+            history: [{ status: 'picked_up', timestamp: new Date() }],
+        };
+    }
+    async cancelShipment(_awbNumber) {
+        return !this.simulateOutage;
+    }
+    async createPickupRequest(input) {
+        if (this.simulateOutage)
+            throw new Error('JTEXPRESS_API_UNAVAILABLE');
+        return {
+            pickupId: `PKP-JNT-${Math.floor(100000 + Math.random() * 900000)}`,
+            carrierName: this.carrierName,
+            scheduledDate: input.pickupDate,
+            status: 'confirmed',
+        };
+    }
+}
+exports.JntExpressCourierAdapter = JntExpressCourierAdapter;
 class WhatsAppCloudAdapter {
     simulateOutage = false;
     setOutageMode(outage) {
@@ -376,6 +527,9 @@ class ProviderAdapterRegistry {
         this.registerPaymentGateway(new PaymobGatewayAdapter());
         this.registerPaymentGateway(new KashierGatewayAdapter());
         this.registerCourier(new BostaCourierAdapter());
+        this.registerCourier(new MylerzCourierAdapter());
+        this.registerCourier(new AramexCourierAdapter());
+        this.registerCourier(new JntExpressCourierAdapter());
     }
     registerPaymentGateway(adapter) {
         this.payments.set(adapter.providerName, adapter);

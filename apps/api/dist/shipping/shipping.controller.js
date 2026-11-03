@@ -53,6 +53,18 @@ let ShippingController = class ShippingController {
     retryQueued(req) {
         return this.shipping.retryQueuedShipments(req.storeId);
     }
+    connectCourier(req, carrier, body) {
+        return this.shipping.connectCourier(req.storeId, req.user.id, body.apiKey, carrier);
+    }
+    schedulePickup(req, body) {
+        return this.shipping.schedulePickupRequest(req.storeId, req.user.id, body);
+    }
+    listPickups(req) {
+        return this.shipping.listPickupRequests(req.storeId);
+    }
+    fulfillPartial(req, body) {
+        return this.shipping.fulfillOrderPartial(req.storeId, req.user.id, body.orderId, body);
+    }
     bostaWebhook(body) {
         return this.shipping.handleCourierWebhook(body);
     }
@@ -161,6 +173,50 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], ShippingController.prototype, "retryQueued", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('couriers/:carrier/connect'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Connect merchant Courier (Bosta, Mylerz, Aramex, J&T Express) API key encrypted in KMS Envelope Vault' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('carrier')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], ShippingController.prototype, "connectCourier", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('pickups'),
+    (0, auth_decorators_js_1.RequirePermissions)('shipping:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Schedule courier pickup request for ready-to-ship packages (FR-SHP-010)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], ShippingController.prototype, "schedulePickup", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('pickups'),
+    (0, auth_decorators_js_1.RequirePermissions)('shipping:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List scheduled courier pickup requests' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], ShippingController.prototype, "listPickups", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('shipments/partial'),
+    (0, auth_decorators_js_1.RequirePermissions)('shipping:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Partially fulfill order items and generate shipment (FR-SHP-012)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], ShippingController.prototype, "fulfillPartial", null);
 __decorate([
     (0, auth_decorators_js_1.Public)(),
     (0, common_1.Post)('webhooks/bosta'),

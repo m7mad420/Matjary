@@ -280,6 +280,7 @@ export interface DbOrderItem {
   unitPricePiasters: number;
   costPricePiasters: number;
   quantity: number;
+  fulfilledQuantity?: number;
   totalPiasters: number;
 }
 
@@ -382,6 +383,7 @@ export interface DbShipment {
   status: string;
   queuedRetry: boolean;
   trackingEvents: Array<{ status: string; descriptionAr: string; timestamp: string }>;
+  itemsFulfilled?: Array<{ sku: string; quantity: number }>;
   createdAt: string;
 }
 
@@ -649,6 +651,45 @@ export interface DbNotificationTemplate {
   variables: string[];
 }
 
+export interface DbCourierPickup {
+  id: string;
+  storeId: string;
+  carrier: string;
+  pickupDate: string; // YYYY-MM-DD
+  timeWindow: 'morning' | 'afternoon' | 'evening';
+  packageCount: number;
+  warehouseAddress: {
+    governorateCode: string;
+    city: string;
+    streetAddress: string;
+    contactPhone: string;
+  };
+  pickupReference: string;
+  status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled';
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbWaBroadcastCampaign {
+  id: string;
+  storeId: string;
+  name: string;
+  segment: 'all' | 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery';
+  templateName: string;
+  templateLanguage: string;
+  variables: Record<string, string>;
+  scheduledAt?: string;
+  status: 'draft' | 'scheduled' | 'running' | 'completed' | 'cancelled';
+  totalRecipients: number;
+  sentCount: number;
+  deliveredCount: number;
+  readCount: number;
+  clickCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface EncryptedVaultRecord {
   storeId: string;
   provider: string;
@@ -739,6 +780,7 @@ export class MatjaryDatabase {
   readonly orders = new Map<string, DbOrder>();
   readonly payments = new Map<string, DbPayment>();
   readonly shipments = new Map<string, DbShipment>();
+  readonly courierPickups = new Map<string, DbCourierPickup>();
   readonly returnRequests = new Map<string, DbReturnRequest>();
   readonly codSettlements = new Map<string, DbCodSettlement>();
   readonly abandonedCheckouts = new Map<string, DbAbandonedCheckout>();
@@ -749,6 +791,7 @@ export class MatjaryDatabase {
   readonly waTemplates = new Map<string, DbWaTemplate>();
   readonly waConversations = new Map<string, DbWaConversation>();
   readonly waMessages: DbWaMessage[] = [];
+  readonly waBroadcastCampaigns = new Map<string, DbWaBroadcastCampaign>();
   readonly subscriptions = new Map<string, DbSubscription>();
   readonly subscriptionInvoices = new Map<string, DbSubscriptionInvoice>();
   readonly credentials = new Map<string, EncryptedVaultRecord>();

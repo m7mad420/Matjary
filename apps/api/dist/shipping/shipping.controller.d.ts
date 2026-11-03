@@ -58,6 +58,38 @@ export declare class ShippingController {
         retried: number;
         succeeded: number;
     }>;
+    connectCourier(req: ApiRequest, carrier: string, body: {
+        apiKey: string;
+    }): Promise<{
+        connected: boolean;
+        carrier: string;
+    }>;
+    schedulePickup(req: ApiRequest, body: {
+        carrier: string;
+        pickupDate: string;
+        timeWindow: 'morning' | 'afternoon' | 'evening';
+        packageCount: number;
+        warehouseAddress: {
+            governorateCode: string;
+            city: string;
+            streetAddress: string;
+            contactPhone: string;
+        };
+        notes?: string;
+    }): Promise<import("@matjary/database").DbCourierPickup>;
+    listPickups(req: ApiRequest): import("@matjary/database").DbCourierPickup[];
+    fulfillPartial(req: ApiRequest, body: {
+        orderId: string;
+        items: Array<{
+            sku: string;
+            quantity: number;
+        }>;
+        carrier?: string;
+        notes?: string;
+    }): Promise<{
+        shipment: import("@matjary/database").DbShipment;
+        order: import("@matjary/database").DbOrder;
+    }>;
     bostaWebhook(body: {
         awbNumber: string;
         status: 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed_attempt' | 'returned';

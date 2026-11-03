@@ -78,3 +78,47 @@ test('S3 Media pipeline enforces MIME allowlist, 10MB limit, and blocks EICAR ma
   );
 });
 
+test('Multi-courier adapters (Bosta, Mylerz, Aramex, J&T) generate valid AWBs and support pickup requests', async () => {
+  const registry = new ProviderAdapterRegistry();
+
+  const carriers = ['bosta', 'mylerz', 'aramex', 'jtexpress'];
+  for (const carrier of carriers) {
+    const courier = registry.getCourier(carrier);
+    assert.equal(courier.carrierName, carrier);
+    assert.equal(await courier.validateApiKey('carrier_secret_key_123'), true);
+
+    const shipment = await courier.createShipment({
+      storeId: 'store-test',
+      orderNumber: '1001',
+      recipientName: 'محمود حسن',
+      recipientPhone: '+201011112222',
+      governorateCode: 'CAI',
+      city: 'Cairo',
+      streetAddress: '15 Tahrir St',
+      codAmountPiasters: 25000,
+    });
+
+    assert.ok(shipment.awbNumber.length > 5);
+    assert.ok(shipment.labelPdfUrl.startsWith('https://'));
+    assert.ok(shipment.trackingUrl.startsWith('https://'));
+
+    const pickup = await courier.createPickupRequest({
+      storeId: 'store-test',
+      carrier,
+      pickupDate: '2026-11-04',
+      timeWindow: 'morning',
+      packageCount: 5,
+      warehouseAddress: {
+        governorateCode: 'CAI',
+        city: 'Cairo',
+        streetAddress: '10 Nasr City',
+        contactPhone: '+201000000000',
+      },
+    });
+
+    assert.ok(pickup.pickupId.startsWith('PKP-'));
+    assert.equal(pickup.carrierName, carrier);
+    assert.equal(pickup.status, 'confirmed');
+  }
+});
+

@@ -327,6 +327,28 @@ export interface CreateShipmentResult {
   trackingUrl: string;
 }
 
+export interface CreatePickupRequestInput {
+  storeId: string;
+  carrier: string;
+  pickupDate: string; // YYYY-MM-DD
+  timeWindow: 'morning' | 'afternoon' | 'evening';
+  packageCount: number;
+  warehouseAddress: {
+    governorateCode: string;
+    city: string;
+    streetAddress: string;
+    contactPhone: string;
+  };
+  notes?: string;
+}
+
+export interface CreatePickupResult {
+  pickupId: string;
+  carrierName: string;
+  scheduledDate: string;
+  status: 'scheduled' | 'confirmed';
+}
+
 export interface ICourierAdapter {
   readonly carrierName: string;
   validateApiKey(apiKey: string): Promise<boolean>;
@@ -334,6 +356,7 @@ export interface ICourierAdapter {
   createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]>;
   trackShipment(awbNumber: string): Promise<{ status: string; history: Array<{ status: string; timestamp: Date }> }>;
   cancelShipment(awbNumber: string): Promise<boolean>;
+  createPickupRequest?(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
 }
 
 export class BostaCourierAdapter implements ICourierAdapter {
@@ -377,6 +400,172 @@ export class BostaCourierAdapter implements ICourierAdapter {
 
   async cancelShipment(_awbNumber: string): Promise<boolean> {
     return !this.simulateOutage;
+  }
+
+  async createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult> {
+    if (this.simulateOutage) throw new Error('BOSTA_API_UNAVAILABLE');
+    return {
+      pickupId: `PKP-BST-${Math.floor(100000 + Math.random() * 900000)}`,
+      carrierName: this.carrierName,
+      scheduledDate: input.pickupDate,
+      status: 'confirmed',
+    };
+  }
+}
+
+export class MylerzCourierAdapter implements ICourierAdapter {
+  readonly carrierName = 'mylerz';
+  private simulateOutage = false;
+
+  setOutageMode(outage: boolean): void {
+    this.simulateOutage = outage;
+  }
+
+  async validateApiKey(apiKey: string): Promise<boolean> {
+    return apiKey.trim().length >= 8;
+  }
+
+  async createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult> {
+    if (this.simulateOutage) throw new Error('MYLERZ_API_UNAVAILABLE');
+    const awbNumber = `MYZ-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+    return {
+      awbNumber,
+      labelPdfUrl: `https://integration.mylerz.net/packages/${awbNumber}/awb.pdf`,
+      trackingUrl: `https://mylerz.net/track?awb=${awbNumber}`,
+    };
+  }
+
+  async createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]> {
+    const out: CreateShipmentResult[] = [];
+    for (const r of reqs) {
+      out.push(await this.createShipment(r));
+    }
+    return out;
+  }
+
+  async trackShipment(awbNumber: string): Promise<{ status: string; history: Array<{ status: string; timestamp: Date }> }> {
+    return {
+      status: awbNumber ? 'in_transit' : 'unknown',
+      history: [{ status: 'picked_up', timestamp: new Date() }],
+    };
+  }
+
+  async cancelShipment(_awbNumber: string): Promise<boolean> {
+    return !this.simulateOutage;
+  }
+
+  async createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult> {
+    if (this.simulateOutage) throw new Error('MYLERZ_API_UNAVAILABLE');
+    return {
+      pickupId: `PKP-MYZ-${Math.floor(100000 + Math.random() * 900000)}`,
+      carrierName: this.carrierName,
+      scheduledDate: input.pickupDate,
+      status: 'confirmed',
+    };
+  }
+}
+
+export class AramexCourierAdapter implements ICourierAdapter {
+  readonly carrierName = 'aramex';
+  private simulateOutage = false;
+
+  setOutageMode(outage: boolean): void {
+    this.simulateOutage = outage;
+  }
+
+  async validateApiKey(apiKey: string): Promise<boolean> {
+    return apiKey.trim().length >= 8;
+  }
+
+  async createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult> {
+    if (this.simulateOutage) throw new Error('ARAMEX_API_UNAVAILABLE');
+    const awbNumber = `ARX-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+    return {
+      awbNumber,
+      labelPdfUrl: `https://www.aramex.com/express/print-label/${awbNumber}`,
+      trackingUrl: `https://www.aramex.com/track/results?shipmentNumber=${awbNumber}`,
+    };
+  }
+
+  async createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]> {
+    const out: CreateShipmentResult[] = [];
+    for (const r of reqs) {
+      out.push(await this.createShipment(r));
+    }
+    return out;
+  }
+
+  async trackShipment(awbNumber: string): Promise<{ status: string; history: Array<{ status: string; timestamp: Date }> }> {
+    return {
+      status: awbNumber ? 'in_transit' : 'unknown',
+      history: [{ status: 'picked_up', timestamp: new Date() }],
+    };
+  }
+
+  async cancelShipment(_awbNumber: string): Promise<boolean> {
+    return !this.simulateOutage;
+  }
+
+  async createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult> {
+    if (this.simulateOutage) throw new Error('ARAMEX_API_UNAVAILABLE');
+    return {
+      pickupId: `PKP-ARX-${Math.floor(100000 + Math.random() * 900000)}`,
+      carrierName: this.carrierName,
+      scheduledDate: input.pickupDate,
+      status: 'confirmed',
+    };
+  }
+}
+
+export class JntExpressCourierAdapter implements ICourierAdapter {
+  readonly carrierName = 'jtexpress';
+  private simulateOutage = false;
+
+  setOutageMode(outage: boolean): void {
+    this.simulateOutage = outage;
+  }
+
+  async validateApiKey(apiKey: string): Promise<boolean> {
+    return apiKey.trim().length >= 8;
+  }
+
+  async createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult> {
+    if (this.simulateOutage) throw new Error('JTEXPRESS_API_UNAVAILABLE');
+    const awbNumber = `JNT-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
+    return {
+      awbNumber,
+      labelPdfUrl: `https://www.jtexpress.com.eg/waybill/print/${awbNumber}`,
+      trackingUrl: `https://www.jtexpress.com.eg/trajectoryQuery?bills=${awbNumber}`,
+    };
+  }
+
+  async createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]> {
+    const out: CreateShipmentResult[] = [];
+    for (const r of reqs) {
+      out.push(await this.createShipment(r));
+    }
+    return out;
+  }
+
+  async trackShipment(awbNumber: string): Promise<{ status: string; history: Array<{ status: string; timestamp: Date }> }> {
+    return {
+      status: awbNumber ? 'in_transit' : 'unknown',
+      history: [{ status: 'picked_up', timestamp: new Date() }],
+    };
+  }
+
+  async cancelShipment(_awbNumber: string): Promise<boolean> {
+    return !this.simulateOutage;
+  }
+
+  async createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult> {
+    if (this.simulateOutage) throw new Error('JTEXPRESS_API_UNAVAILABLE');
+    return {
+      pickupId: `PKP-JNT-${Math.floor(100000 + Math.random() * 900000)}`,
+      carrierName: this.carrierName,
+      scheduledDate: input.pickupDate,
+      status: 'confirmed',
+    };
   }
 }
 
@@ -573,6 +762,9 @@ export class ProviderAdapterRegistry {
     this.registerPaymentGateway(new PaymobGatewayAdapter());
     this.registerPaymentGateway(new KashierGatewayAdapter());
     this.registerCourier(new BostaCourierAdapter());
+    this.registerCourier(new MylerzCourierAdapter());
+    this.registerCourier(new AramexCourierAdapter());
+    this.registerCourier(new JntExpressCourierAdapter());
   }
 
   registerPaymentGateway(adapter: IPaymentGatewayAdapter): void {

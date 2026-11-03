@@ -1,4 +1,4 @@
-import type { DbShipment, DbShippingZone } from '@matjary/database';
+import type { DbCourierPickup, DbOrder, DbShipment, DbShippingZone } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -87,6 +87,37 @@ export declare class ShippingService {
         fulfilmentStatus: string;
     }>;
     listShipments(storeId: string): DbShipment[];
+    /**
+     * Schedules a courier pickup request for ready-to-ship packages (FR-SHP-010).
+     */
+    schedulePickupRequest(storeId: string, actorId: string, input: {
+        carrier: string;
+        pickupDate: string;
+        timeWindow: 'morning' | 'afternoon' | 'evening';
+        packageCount: number;
+        warehouseAddress: {
+            governorateCode: string;
+            city: string;
+            streetAddress: string;
+            contactPhone: string;
+        };
+        notes?: string;
+    }): Promise<DbCourierPickup>;
+    listPickupRequests(storeId: string): DbCourierPickup[];
+    /**
+     * Supports partial order fulfillment (shipping some items of an order separately) (FR-SHP-012).
+     */
+    fulfillOrderPartial(storeId: string, actorId: string, orderId: string, input: {
+        items: Array<{
+            sku: string;
+            quantity: number;
+        }>;
+        carrier?: string;
+        notes?: string;
+    }): Promise<{
+        shipment: DbShipment;
+        order: DbOrder;
+    }>;
     private buildShipmentRequest;
 }
 //# sourceMappingURL=shipping.service.d.ts.map

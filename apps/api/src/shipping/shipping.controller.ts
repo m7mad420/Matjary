@@ -100,6 +100,67 @@ export class ShippingController {
     return this.shipping.retryQueuedShipments(req.storeId!);
   }
 
+  @ApiBearerAuth()
+  @Post('couriers/:carrier/connect')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Connect merchant Courier (Bosta, Mylerz, Aramex, J&T Express) API key encrypted in KMS Envelope Vault' })
+  connectCourier(
+    @Req() req: ApiRequest,
+    @Param('carrier') carrier: string,
+    @Body() body: { apiKey: string },
+  ) {
+    return this.shipping.connectCourier(req.storeId!, req.user!.id, body.apiKey, carrier);
+  }
+
+  @ApiBearerAuth()
+  @Post('pickups')
+  @RequirePermissions('shipping:create')
+  @ApiOperation({ summary: 'Schedule courier pickup request for ready-to-ship packages (FR-SHP-010)' })
+  schedulePickup(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      carrier: string;
+      pickupDate: string;
+      timeWindow: 'morning' | 'afternoon' | 'evening';
+      packageCount: number;
+      warehouseAddress: {
+        governorateCode: string;
+        city: string;
+        streetAddress: string;
+        contactPhone: string;
+      };
+      notes?: string;
+    },
+  ) {
+    return this.shipping.schedulePickupRequest(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('pickups')
+  @RequirePermissions('shipping:view')
+  @ApiOperation({ summary: 'List scheduled courier pickup requests' })
+  listPickups(@Req() req: ApiRequest) {
+    return this.shipping.listPickupRequests(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Post('shipments/partial')
+  @RequirePermissions('shipping:create')
+  @ApiOperation({ summary: 'Partially fulfill order items and generate shipment (FR-SHP-012)' })
+  fulfillPartial(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      orderId: string;
+      items: Array<{ sku: string; quantity: number }>;
+      carrier?: string;
+      notes?: string;
+    },
+  ) {
+    return this.shipping.fulfillOrderPartial(req.storeId!, req.user!.id, body.orderId, body);
+  }
+
   @Public()
   @Post('webhooks/bosta')
   @ApiOperation({ summary: 'Ingest Bosta courier tracking webhook' })

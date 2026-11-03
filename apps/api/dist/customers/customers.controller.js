@@ -26,6 +26,11 @@ let CustomersController = class CustomersController {
     listCustomers(req, search, tag, segment) {
         return this.customers.listCustomers(req.storeId, { search, tag, segment });
     }
+    importCsv(req, body) {
+        return this.customers.importCustomersCsv(req.storeId, req.user.id, body.csv, {
+            consentAttested: body.consentAttested,
+        });
+    }
     exportCsv(req) {
         return { csv: this.customers.exportCustomersCsv(req.storeId) };
     }
@@ -55,6 +60,16 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, String, String]),
     __metadata("design:returntype", void 0)
 ], CustomersController.prototype, "listCustomers", null);
+__decorate([
+    (0, common_1.Post)('import/csv'),
+    (0, auth_decorators_js_1.RequirePermissions)('customers:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Import customers from CSV with explicit consent attestation (FR-CRM-006)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "importCsv", null);
 __decorate([
     (0, common_1.Get)('export/csv'),
     (0, auth_decorators_js_1.RequirePermissions)('customers:view'),

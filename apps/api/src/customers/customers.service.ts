@@ -106,7 +106,7 @@ export class CustomersService {
     filters?: {
       search?: string;
       tag?: string;
-      segment?: 'new' | 'repeat' | 'vip' | 'blocked';
+      segment?: 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery' | 'blocked';
     },
   ): DbCustomer[] {
     let items = this.database.db.filterByTenant(storeId, this.database.db.customers.values());
@@ -132,6 +132,14 @@ export class CustomersService {
       items = items.filter((c) => c.totalOrders >= 2);
     } else if (filters?.segment === 'vip') {
       items = items.filter((c) => c.totalOrders >= 3 || c.totalSpentPiasters >= 300000);
+    } else if (filters?.segment === 'inactive') {
+      const sixtyDaysAgo = Date.now() - 60 * 24 * 3600 * 1000;
+      items = items.filter((c) => {
+        if (!c.lastOrderAt) return false;
+        return new Date(c.lastOrderAt).getTime() < sixtyDaysAgo;
+      });
+    } else if (filters?.segment === 'refused_delivery') {
+      items = items.filter((c) => (c.refusedDeliveriesCount ?? 0) > 0 || c.tags.includes('refused_delivery'));
     } else if (filters?.segment === 'blocked') {
       items = items.filter((c) => c.isBlocked);
     }
@@ -234,6 +242,113 @@ export class CustomersService {
       );
     }
     return lines.join('\n');
+  }
+
+  /**
+   * Import customers via CSV with mandatory PDPL consent attestation (FR-CRM-006).
+   */
+  importCustomersCsv(
+    storeId: string,
+    actorId: string,
+    csvContent: string,
+    options: { consentAttested: boolean },
+  ): { imported: number; skipped: number; errors: string[] } {
+    this.database.getStoreOrThrow(storeId);
+
+    if (!options?.consentAttested) {
+      throw new BadRequestException(
+        'PDPL compliance (Law 151/2020) requires explicit consent attestation before importing customer marketing contacts (FR-CRM-006)',
+      );
+    }
+
+    const lines = csvContent
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    if (lines.length <= 1) {
+      return { imported: 0, skipped: 0, errors: ['CSV contains no data rows'] };
+    }
+
+    const header = lines[0].toLowerCase().split(',').map((h) => h.replace(/["\uFEFF]/g, '').trim());
+    const phoneIdx = header.findIndex((h) => h === 'phone' || h === 'mobile' || h === 'الهاتف');
+    const nameIdx = header.findIndex((h) => h === 'name' || h === 'الاسم');
+    const emailIdx = header.findIndex((h) => h === 'email' || h === 'البريد');
+    const tagsIdx = header.findIndex((h) => h === 'tags' || h === 'الوسوم');
+
+    if (phoneIdx === -1) {
+      throw new BadRequestException("CSV header must contain a 'phone' or 'mobile' column");
+    }
+
+    let imported = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+    const now = new Date().toISOString();
+
+    for (let i = 1; i < lines.length; i++) {
+      const row = lines[i].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+      const rawPhone = row[phoneIdx];
+      if (!rawPhone) {
+        skipped++;
+        continue;
+      }
+
+      const normalizedPhone = normalizeEgyptianPhone(rawPhone);
+      if (!normalizedPhone) {
+        errors.push(`Row ${i + 1}: Invalid Egyptian mobile number '${rawPhone}'`);
+        skipped++;
+        continue;
+      }
+
+      const name = nameIdx !== -1 && row[nameIdx] ? row[nameIdx] : 'Imported Customer';
+      const email = emailIdx !== -1 && row[emailIdx] ? row[emailIdx].toLowerCase() : undefined;
+      const tags =
+        tagsIdx !== -1 && row[tagsIdx]
+          ? row[tagsIdx].split('|').map((t) => t.trim()).filter(Boolean)
+          : ['imported_csv'];
+
+      const existing = this.findByPhone(storeId, normalizedPhone);
+      if (existing) {
+        existing.name = name || existing.name;
+        if (email) existing.email = email;
+        existing.tags = Array.from(new Set([...existing.tags, ...tags]));
+        existing.marketingConsent = true;
+        existing.consentTimestamp = existing.consentTimestamp ?? now;
+        imported++;
+      } else {
+        const customer: DbCustomer = {
+          id: randomUUID(),
+          storeId,
+          name,
+          phone: normalizedPhone,
+          email,
+          tags,
+          addresses: [],
+          isBlocked: false,
+          marketingConsent: true,
+          consentTimestamp: now,
+          whatsappOptedOut: false,
+          totalOrders: 0,
+          totalSpentPiasters: 0,
+          createdAt: now,
+        };
+        this.database.db.customers.set(customer.id, customer);
+        imported++;
+      }
+    }
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'crm.customers_csv_imported',
+      entity: 'customer',
+      entityId: storeId,
+      after: { imported, skipped, errorsCount: errors.length },
+    });
+
+    return { imported, skipped, errors };
   }
 
   /**

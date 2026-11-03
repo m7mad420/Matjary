@@ -3,7 +3,15 @@ import { CustomersService } from './customers.service.js';
 export declare class CustomersController {
     private readonly customers;
     constructor(customers: CustomersService);
-    listCustomers(req: ApiRequest, search?: string, tag?: string, segment?: 'new' | 'repeat' | 'vip' | 'blocked'): import("@matjary/database").DbCustomer[];
+    listCustomers(req: ApiRequest, search?: string, tag?: string, segment?: 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery' | 'blocked'): import("@matjary/database").DbCustomer[];
+    importCsv(req: ApiRequest, body: {
+        csv: string;
+        consentAttested: boolean;
+    }): {
+        imported: number;
+        skipped: number;
+        errors: string[];
+    };
     exportCsv(req: ApiRequest): {
         csv: string;
     };

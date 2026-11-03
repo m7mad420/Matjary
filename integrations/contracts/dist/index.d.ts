@@ -119,6 +119,26 @@ export interface CreateShipmentResult {
     labelPdfUrl: string;
     trackingUrl: string;
 }
+export interface CreatePickupRequestInput {
+    storeId: string;
+    carrier: string;
+    pickupDate: string;
+    timeWindow: 'morning' | 'afternoon' | 'evening';
+    packageCount: number;
+    warehouseAddress: {
+        governorateCode: string;
+        city: string;
+        streetAddress: string;
+        contactPhone: string;
+    };
+    notes?: string;
+}
+export interface CreatePickupResult {
+    pickupId: string;
+    carrierName: string;
+    scheduledDate: string;
+    status: 'scheduled' | 'confirmed';
+}
 export interface ICourierAdapter {
     readonly carrierName: string;
     validateApiKey(apiKey: string): Promise<boolean>;
@@ -132,6 +152,7 @@ export interface ICourierAdapter {
         }>;
     }>;
     cancelShipment(awbNumber: string): Promise<boolean>;
+    createPickupRequest?(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
 }
 export declare class BostaCourierAdapter implements ICourierAdapter {
     readonly carrierName = "bosta";
@@ -148,6 +169,58 @@ export declare class BostaCourierAdapter implements ICourierAdapter {
         }>;
     }>;
     cancelShipment(_awbNumber: string): Promise<boolean>;
+    createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
+}
+export declare class MylerzCourierAdapter implements ICourierAdapter {
+    readonly carrierName = "mylerz";
+    private simulateOutage;
+    setOutageMode(outage: boolean): void;
+    validateApiKey(apiKey: string): Promise<boolean>;
+    createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult>;
+    createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]>;
+    trackShipment(awbNumber: string): Promise<{
+        status: string;
+        history: Array<{
+            status: string;
+            timestamp: Date;
+        }>;
+    }>;
+    cancelShipment(_awbNumber: string): Promise<boolean>;
+    createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
+}
+export declare class AramexCourierAdapter implements ICourierAdapter {
+    readonly carrierName = "aramex";
+    private simulateOutage;
+    setOutageMode(outage: boolean): void;
+    validateApiKey(apiKey: string): Promise<boolean>;
+    createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult>;
+    createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]>;
+    trackShipment(awbNumber: string): Promise<{
+        status: string;
+        history: Array<{
+            status: string;
+            timestamp: Date;
+        }>;
+    }>;
+    cancelShipment(_awbNumber: string): Promise<boolean>;
+    createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
+}
+export declare class JntExpressCourierAdapter implements ICourierAdapter {
+    readonly carrierName = "jtexpress";
+    private simulateOutage;
+    setOutageMode(outage: boolean): void;
+    validateApiKey(apiKey: string): Promise<boolean>;
+    createShipment(req: CreateShipmentRequest): Promise<CreateShipmentResult>;
+    createBulkShipments(reqs: CreateShipmentRequest[]): Promise<CreateShipmentResult[]>;
+    trackShipment(awbNumber: string): Promise<{
+        status: string;
+        history: Array<{
+            status: string;
+            timestamp: Date;
+        }>;
+    }>;
+    cancelShipment(_awbNumber: string): Promise<boolean>;
+    createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
 }
 export interface SendMessageRequest {
     storeId: string;

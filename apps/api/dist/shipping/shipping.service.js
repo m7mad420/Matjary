@@ -441,6 +441,146 @@ let ShippingService = class ShippingService {
     listShipments(storeId) {
         return this.database.db.filterByTenant(storeId, this.database.db.shipments.values());
     }
+    /**
+     * Schedules a courier pickup request for ready-to-ship packages (FR-SHP-010).
+     */
+    async schedulePickupRequest(storeId, actorId, input) {
+        this.database.getStoreOrThrow(storeId);
+        const courierAdapter = this.database.adapters.getCourier(input.carrier);
+        let pickupRef = `PKP-${input.carrier.toUpperCase()}-${Math.floor(100000 + Math.random() * 900000)}`;
+        let status = 'confirmed';
+        if (courierAdapter.createPickupRequest) {
+            const res = await courierAdapter.createPickupRequest({
+                storeId,
+                carrier: input.carrier,
+                pickupDate: input.pickupDate,
+                timeWindow: input.timeWindow,
+                packageCount: input.packageCount,
+                warehouseAddress: input.warehouseAddress,
+                notes: input.notes,
+            });
+            pickupRef = res.pickupId;
+            status = res.status;
+        }
+        const now = new Date().toISOString();
+        const pickup = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            carrier: input.carrier,
+            pickupDate: input.pickupDate,
+            timeWindow: input.timeWindow,
+            packageCount: input.packageCount,
+            warehouseAddress: input.warehouseAddress,
+            pickupReference: pickupRef,
+            status,
+            notes: input.notes,
+            createdAt: now,
+            updatedAt: now,
+        };
+        this.database.db.courierPickups.set(pickup.id, pickup);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'shipping.pickup_scheduled',
+            entity: 'courier_pickup',
+            entityId: pickup.id,
+            after: { carrier: input.carrier, pickupReference: pickupRef, packageCount: input.packageCount },
+        });
+        return pickup;
+    }
+    listPickupRequests(storeId) {
+        return this.database.db.filterByTenant(storeId, this.database.db.courierPickups.values());
+    }
+    /**
+     * Supports partial order fulfillment (shipping some items of an order separately) (FR-SHP-012).
+     */
+    async fulfillOrderPartial(storeId, actorId, orderId, input) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        const carrier = input.carrier ?? 'bosta';
+        if (!input.items || input.items.length === 0) {
+            throw new common_1.BadRequestException('At least one item must be specified for partial fulfillment');
+        }
+        // Validate quantities
+        for (const reqItem of input.items) {
+            const orderItem = order.items.find((i) => i.skuSnapshot === reqItem.sku);
+            if (!orderItem) {
+                throw new common_1.NotFoundException(`Item with SKU '${reqItem.sku}' not found in order #${order.orderNumber}`);
+            }
+            const alreadyFulfilled = orderItem.fulfilledQuantity ?? 0;
+            const remaining = orderItem.quantity - alreadyFulfilled;
+            if (reqItem.quantity <= 0 || reqItem.quantity > remaining) {
+                throw new common_1.BadRequestException(`Cannot fulfill quantity ${reqItem.quantity} for SKU '${reqItem.sku}'. Remaining unfulfilled: ${remaining}`);
+            }
+        }
+        // Create partial shipment via courier adapter
+        const reqPayload = this.buildShipmentRequest(storeId, order, input.notes);
+        const courierAdapter = this.database.adapters.getCourier(carrier);
+        const res = await courierAdapter.createShipment(reqPayload);
+        const now = new Date().toISOString();
+        const shipment = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            orderId: order.id,
+            carrier,
+            awbNumber: res.awbNumber,
+            labelPdfUrl: res.labelPdfUrl,
+            trackingUrl: res.trackingUrl,
+            codAmountPiasters: reqPayload.codAmountPiasters,
+            status: 'picked_up',
+            queuedRetry: false,
+            itemsFulfilled: input.items,
+            trackingEvents: [
+                {
+                    status: 'picked_up',
+                    descriptionAr: `تم شحن جزئي للطلب (${input.items.map((i) => `${i.sku} x${i.quantity}`).join(', ')})`,
+                    timestamp: now,
+                },
+            ],
+            createdAt: now,
+        };
+        this.database.db.shipments.set(shipment.id, shipment);
+        // Update item fulfilled quantities
+        for (const reqItem of input.items) {
+            const orderItem = order.items.find((i) => i.skuSnapshot === reqItem.sku);
+            orderItem.fulfilledQuantity = (orderItem.fulfilledQuantity ?? 0) + reqItem.quantity;
+        }
+        // Check if fully fulfilled or partially fulfilled
+        const totalOrderQty = order.items.reduce((s, i) => s + i.quantity, 0);
+        const totalFulfilledQty = order.items.reduce((s, i) => s + (i.fulfilledQuantity ?? 0), 0);
+        const prevStatus = order.status;
+        if (totalFulfilledQty >= totalOrderQty) {
+            order.fulfilmentStatus = 'fulfilled';
+            order.status = 'shipped';
+        }
+        else {
+            order.fulfilmentStatus = 'partially_fulfilled';
+            order.status = 'processing';
+        }
+        order.updatedAt = now;
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: prevStatus,
+            toStatus: order.status,
+            actorType: 'merchant',
+            actorId,
+            notes: `Partial shipment created via ${carrier} (AWB: ${shipment.awbNumber}, items: ${input.items.map((i) => `${i.sku} x${i.quantity}`).join(', ')})`,
+            createdAt: now,
+        });
+        await this.whatsapp.sendOrderEventMessage(storeId, order, 'order_shipped', {
+            trackingUrl: shipment.trackingUrl,
+        });
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'shipping.partial_fulfillment_created',
+            entity: 'shipment',
+            entityId: shipment.id,
+            after: { orderId: order.id, awbNumber: shipment.awbNumber, items: input.items },
+        });
+        return { shipment, order };
+    }
     buildShipmentRequest(storeId, order, notes) {
         const addr = order.shippingAddress;
         const gov = (0, eg_geo_1.getGovernorateById)(String(addr.governorateId ?? 'eg-cai'));

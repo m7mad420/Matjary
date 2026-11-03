@@ -1,4 +1,4 @@
-import type { DbOrder, DbWaConnection, DbWaConversation, DbWaMessage, DbWaTemplate } from '@matjary/database';
+import type { DbOrder, DbWaBroadcastCampaign, DbWaConnection, DbWaConversation, DbWaMessage, DbWaTemplate } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -152,5 +152,47 @@ export declare class WhatsappService {
     private meterWhatsappMessage;
     private resolveStoreIdFromWebhook;
     private findPendingCodOrder;
+    /**
+     * Creates a targeted WhatsApp broadcast campaign for opted-in customer segments (FR-WAP-011).
+     */
+    createBroadcastCampaign(storeId: string, actorId: string, input: {
+        name: string;
+        segment: 'all' | 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery';
+        templateName: string;
+        templateLanguage?: string;
+        variables?: Record<string, string>;
+        scheduledAt?: string;
+    }): DbWaBroadcastCampaign;
+    /**
+     * Executes or triggers a WhatsApp broadcast campaign (FR-WAP-011).
+     */
+    executeBroadcastCampaign(storeId: string, campaignId: string): Promise<DbWaBroadcastCampaign>;
+    listBroadcastCampaigns(storeId: string): DbWaBroadcastCampaign[];
+    /**
+     * WhatsApp checkout mode: sends full cart summary to merchant's WhatsApp and creates
+     * a corresponding order in the dashboard with status "Pending (WhatsApp)" (FR-WAP-003).
+     */
+    createWhatsAppCheckoutOrder(storeId: string, input: {
+        customerName: string;
+        customerPhone: string;
+        shippingAddress: {
+            governorateId?: string;
+            cityId?: string;
+            streetAddress: string;
+            building?: string;
+            floor?: string;
+            apartment?: string;
+            landmark?: string;
+        };
+        items: Array<{
+            variantId: string;
+            quantity: number;
+        }>;
+        notes?: string;
+    }): Promise<{
+        order: DbOrder;
+        whatsappDeepLink: string;
+        formattedMessage: string;
+    }>;
 }
 //# sourceMappingURL=whatsapp.service.d.ts.map

@@ -100,5 +100,37 @@ export declare class WhatsappController {
         messageId: string;
         reason?: undefined;
     }>;
+    createCampaign(req: ApiRequest, body: {
+        name: string;
+        segment: 'all' | 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery';
+        templateName: string;
+        templateLanguage?: string;
+        variables?: Record<string, string>;
+        scheduledAt?: string;
+    }): import("@matjary/database").DbWaBroadcastCampaign;
+    executeCampaign(req: ApiRequest, id: string): Promise<import("@matjary/database").DbWaBroadcastCampaign>;
+    listCampaigns(req: ApiRequest): import("@matjary/database").DbWaBroadcastCampaign[];
+    checkoutOrder(req: ApiRequest, body: {
+        customerName: string;
+        customerPhone: string;
+        shippingAddress: {
+            governorateId?: string;
+            cityId?: string;
+            streetAddress: string;
+            building?: string;
+            floor?: string;
+            apartment?: string;
+            landmark?: string;
+        };
+        items: Array<{
+            variantId: string;
+            quantity: number;
+        }>;
+        notes?: string;
+    }): Promise<{
+        order: import("@matjary/database").DbOrder;
+        whatsappDeepLink: string;
+        formattedMessage: string;
+    }>;
 }
 //# sourceMappingURL=whatsapp.controller.d.ts.map

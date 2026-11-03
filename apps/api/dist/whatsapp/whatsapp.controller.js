@@ -83,6 +83,18 @@ let WhatsappController = class WhatsappController {
     testAlert(req, body) {
         return this.whatsapp.notifyMerchantAlert(req.storeId, body.alertType, body);
     }
+    createCampaign(req, body) {
+        return this.whatsapp.createBroadcastCampaign(req.storeId, req.user.id, body);
+    }
+    executeCampaign(req, id) {
+        return this.whatsapp.executeBroadcastCampaign(req.storeId, id);
+    }
+    listCampaigns(req) {
+        return this.whatsapp.listBroadcastCampaigns(req.storeId);
+    }
+    async checkoutOrder(req, body) {
+        return await this.whatsapp.createWhatsAppCheckoutOrder(req.storeId, body);
+    }
 };
 exports.WhatsappController = WhatsappController;
 __decorate([
@@ -270,6 +282,48 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], WhatsappController.prototype, "testAlert", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('campaigns'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create targeted WhatsApp broadcast campaign for customer segment (FR-WAP-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "createCampaign", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('campaigns/:id/execute'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Execute WhatsApp broadcast campaign immediately (FR-WAP-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "executeCampaign", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('campaigns'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List WhatsApp broadcast campaigns with delivered, read & click metrics' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "listCampaigns", null);
+__decorate([
+    (0, auth_decorators_js_1.Public)(),
+    (0, common_1.Post)('checkout-order'),
+    (0, swagger_1.ApiOperation)({ summary: 'Place order via WhatsApp Checkout Mode and generate chat deep link (FR-WAP-003)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], WhatsappController.prototype, "checkoutOrder", null);
 exports.WhatsappController = WhatsappController = __decorate([
     (0, swagger_1.ApiTags)('WhatsApp Cloud API & COD Automation'),
     (0, common_1.Controller)('whatsapp'),

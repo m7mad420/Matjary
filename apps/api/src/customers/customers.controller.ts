@@ -19,9 +19,21 @@ export class CustomersController {
     @Req() req: ApiRequest,
     @Query('search') search?: string,
     @Query('tag') tag?: string,
-    @Query('segment') segment?: 'new' | 'repeat' | 'vip' | 'blocked',
+    @Query('segment') segment?: 'new' | 'repeat' | 'vip' | 'inactive' | 'refused_delivery' | 'blocked',
   ) {
     return this.customers.listCustomers(req.storeId!, { search, tag, segment });
+  }
+
+  @Post('import/csv')
+  @RequirePermissions('customers:create')
+  @ApiOperation({ summary: 'Import customers from CSV with explicit consent attestation (FR-CRM-006)' })
+  importCsv(
+    @Req() req: ApiRequest,
+    @Body() body: { csv: string; consentAttested: boolean },
+  ) {
+    return this.customers.importCustomersCsv(req.storeId!, req.user!.id, body.csv, {
+      consentAttested: body.consentAttested,
+    });
   }
 
   @Get('export/csv')

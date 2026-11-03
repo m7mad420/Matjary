@@ -91,6 +91,7 @@ class MatjaryDatabase {
     orders = new Map();
     payments = new Map();
     shipments = new Map();
+    courierPickups = new Map();
     returnRequests = new Map();
     codSettlements = new Map();
     abandonedCheckouts = new Map();
@@ -101,6 +102,7 @@ class MatjaryDatabase {
     waTemplates = new Map();
     waConversations = new Map();
     waMessages = [];
+    waBroadcastCampaigns = new Map();
     subscriptions = new Map();
     subscriptionInvoices = new Map();
     credentials = new Map();
