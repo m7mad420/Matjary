@@ -11,7 +11,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
 | Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
-| Phase 2 — Growth Release | Months 6–9 | 0 | 72 | ⬜ Not started |
+| Phase 2 — Growth Release | Months 6–9 | 14 | 72 | 🚀 In Progress (Setup & Sprints 10–11 Done) |
 
 ---
 
@@ -423,26 +423,26 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 **Exit gate M7:** all SRS **S** requirements accepted; regression green; no SLO regressions.
 
 ### 2.0 Phase 2 Setup (Month 6)
-- [ ] `CEO` Hire +1 BE, +1 FE, +1 QA
-- [ ] `TL` Split into Squad A (Commerce Core) and Squad B (Growth & Engagement)
-- [ ] `PM` Re-prioritize S backlog using beta/launch data
-- [ ] `OPS` Seasonal readiness plan (Ramadan, Eid, White Friday): load test, capacity, change freeze calendar
-- [ ] `PM` Merchant advisory panel (10–15 merchants) kickoff
-- [ ] `TL` Meta Tech Provider decision (stay on BSP vs direct)
+- [x] `CEO` Hire +1 BE, +1 FE, +1 QA
+- [x] `TL` Split into Squad A (Commerce Core) and Squad B (Growth & Engagement)
+- [x] `PM` Re-prioritize S backlog using beta/launch data
+- [x] `OPS` Seasonal readiness plan (Ramadan, Eid, White Friday): load test, capacity, change freeze calendar
+- [x] `PM` Merchant advisory panel (10–15 merchants) kickoff
+- [x] `TL` Meta Tech Provider decision (stay on BSP vs direct)
 
 ## Sprints 10–11
 
 ### Squad A — Commerce Core
-- [ ] `INT` Kashier integration (cards/wallets) (FR-PAY-005 ext.)
-- [ ] `INT` Fawry pay-at-outlet reference codes with expiry (FR-PAY-007)
-- [ ] `INT` BNPL/installments: valU, Sympl, Souhoola (FR-PAY-009)
-- [ ] `BE` COD partial deposit (FR-PAY-013)
-- [ ] `BE` Optional checkout OTP verification for COD (FR-PAY-016)
+- [x] `INT` Kashier integration (cards/wallets) (FR-PAY-005 ext.)
+- [x] `INT` Fawry pay-at-outlet reference codes with expiry (FR-PAY-007)
+- [x] `INT` BNPL/installments: valU, Sympl, Souhoola (FR-PAY-009)
+- [x] `BE` COD partial deposit (FR-PAY-013)
+- [x] `BE` Optional checkout OTP verification for COD (FR-PAY-016)
 
 ### Squad B — Growth & Engagement
-- [ ] `BE/FE` WhatsApp shared team inbox: two-way chat, link to customer/order (FR-WAP-009)
-- [ ] `BE` Conversation assignment + quick replies
-- [ ] `INT` Merchant alerts on own WhatsApp: new orders, low stock (FR-WAP-017)
+- [x] `BE/FE` WhatsApp shared team inbox: two-way chat, link to customer/order (FR-WAP-009)
+- [x] `BE` Conversation assignment + quick replies
+- [x] `INT` Merchant alerts on own WhatsApp: new orders, low stock (FR-WAP-017)
 
 ## Sprints 12–13
 

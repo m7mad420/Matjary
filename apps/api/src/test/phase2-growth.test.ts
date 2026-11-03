@@ -8,6 +8,7 @@ import { InventoryService } from '../inventory/inventory.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { MarketingService } from '../marketing/marketing.service.js';
+import type { DbOrder } from '@matjary/database';
 import { KashierGatewayAdapter, FawryOutletAdapter, BnplProviderAdapter } from '@matjary/integrations-contracts';
 
 test('Matjary Phase 2 Growth Release — Sprints 10–11 Test Suite', async (t) => {
@@ -64,16 +65,44 @@ test('Matjary Phase 2 Growth Release — Sprints 10–11 Test Suite', async (t) 
   });
 
   await t.test('2. Fawry Pay-at-Outlet: 10-digit reference code generation, 48h expiry, and payment record (FR-PAY-007)', async () => {
-    // Pick an order
-    const order = Array.from(dbService.db.orders.values()).find((o) => o.storeId === storeId);
-    assert.ok(order, 'Demo order must exist');
+    // Create test order
+    const orderId = 'order_growth_test_1';
+    const testOrder: DbOrder = {
+      id: orderId,
+      storeId,
+      orderNumber: 2001,
+      customerId: 'cust_1',
+      customerPhone: '+201011223344',
+      customerName: 'فاطمة محمد',
+      source: 'storefront',
+      language: 'ar' as const,
+      status: 'pending_payment',
+      paymentMethod: 'pending',
+      paymentStatus: 'pending',
+      fulfilmentStatus: 'unfulfilled',
+      shippingMethod: 'standard',
+      subtotalPiasters: 45000,
+      discountPiasters: 0,
+      shippingPiasters: 5000,
+      codFeePiasters: 0,
+      taxPiasters: 0,
+      totalPiasters: 50000,
+      shippingAddress: {},
+      unconfirmedFlagged: false,
+      stockReserved: true,
+      items: [],
+      events: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    dbService.db.orders.set(orderId, testOrder);
 
-    const result = await payments.createFawryReference(storeId, order.id, 48);
+    const result = await payments.createFawryReference(storeId, orderId, 48);
     assert.ok(result.referenceCode.startsWith('988'), 'Fawry code should start with 988');
     assert.equal(result.referenceCode.length, 10, 'Fawry reference code must be 10 digits');
-    assert.equal(order.fawryReferenceCode, result.referenceCode);
-    assert.equal(order.paymentMethod, 'fawry');
-    assert.equal(order.paymentStatus, 'pending');
+    assert.equal(testOrder.fawryReferenceCode, result.referenceCode);
+    assert.equal(testOrder.paymentMethod, 'fawry');
+    assert.equal(testOrder.paymentStatus, 'pending');
 
     // Verify expiry is approximately 48 hours in future
     const expMs = Date.parse(result.expiresAt);
@@ -96,19 +125,48 @@ test('Matjary Phase 2 Growth Release — Sprints 10–11 Test Suite', async (t) 
     assert.equal(symplOption.interestRatePercent, 0, 'Sympl should be 0% interest');
 
     // 2. BNPL Checkout
-    const order = Array.from(dbService.db.orders.values()).find((o) => o.storeId === storeId);
-    assert.ok(order);
-    const checkout = await payments.checkoutBnpl(storeId, order.id, {
+    const orderId = 'order_growth_test_bnpl';
+    const bnplOrder: DbOrder = {
+      id: orderId,
+      storeId,
+      orderNumber: 2002,
+      customerId: 'cust_2',
+      customerPhone: '+201012345678',
+      customerName: 'كريم حسن',
+      source: 'storefront',
+      language: 'ar' as const,
+      status: 'pending_payment',
+      paymentMethod: 'bnpl',
+      paymentStatus: 'pending',
+      fulfilmentStatus: 'unfulfilled',
+      shippingMethod: 'standard',
+      subtotalPiasters: 120000,
+      discountPiasters: 0,
+      shippingPiasters: 0,
+      codFeePiasters: 0,
+      taxPiasters: 0,
+      totalPiasters: 120000,
+      shippingAddress: {},
+      unconfirmedFlagged: false,
+      stockReserved: true,
+      items: [],
+      events: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    dbService.db.orders.set(orderId, bnplOrder);
+
+    const checkout = await payments.checkoutBnpl(storeId, orderId, {
       provider: 'valu',
       tenureMonths: 12,
       phone: '+201012345678',
       otp: '1234',
     });
     assert.equal(checkout.success, true);
-    assert.equal(order.paymentStatus, 'paid');
-    assert.equal(order.status, 'confirmed');
-    assert.equal(order.bnplPlan?.provider, 'valu');
-    assert.equal(order.bnplPlan?.tenureMonths, 12);
+    assert.equal(bnplOrder.paymentStatus, 'paid');
+    assert.equal(bnplOrder.status, 'confirmed');
+    assert.equal(bnplOrder.bnplPlan?.provider, 'valu');
+    assert.equal(bnplOrder.bnplPlan?.tenureMonths, 12);
   });
 
   await t.test('4. COD Partial Deposit: configurable deposit percentage / fixed amount calculation (FR-PAY-013)', async () => {
@@ -168,22 +226,11 @@ test('Matjary Phase 2 Growth Release — Sprints 10–11 Test Suite', async (t) 
 
     // 2. Simulate incoming customer message via webhook
     const metaWebhook = {
-      entry: [
+      wabaId: 'waba_growth_test',
+      messages: [
         {
-          id: 'waba_growth_test',
-          changes: [
-            {
-              field: 'messages',
-              value: {
-                messages: [
-                  {
-                    from: '201055554444',
-                    text: { body: 'السلام عليكم، هل الشحن متاح لمحافظة أسيوط؟' },
-                  },
-                ],
-              },
-            },
-          ],
+          from: '+201055554444',
+          text: 'السلام عليكم، هل الشحن متاح لمحافظة أسيوط؟',
         },
       ],
     };
