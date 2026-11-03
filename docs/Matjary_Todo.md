@@ -11,7 +11,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
 | Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
-| Phase 2 — Growth Release | Months 6–9 | 31 | 72 | 🚀 In Progress (Sprints 10–15 Done) |
+| Phase 2 — Growth Release | Months 6–9 | 43 | 72 | 🚀 In Progress (Sprints 10–16 Done) |
 
 ---
 
@@ -476,20 +476,20 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 ## Sprint 16
 
 ### Squad A
-- [ ] `FE` Customer accounts: OTP login, history, saved addresses, wishlist (FR-STF-009)
-- [ ] `FE` Quick view + sticky mobile Add to cart (FR-STF-012)
-- [ ] `BE/FE` Product video (FR-CAT-004)
-- [ ] `BE` Smart collections by rules (FR-CAT-006)
-- [ ] `FE` Product badges: Featured/New/Best Seller (FR-CAT-013)
-- [ ] `BE` Related / upsell / cross-sell (FR-CAT-014)
-- [ ] `BE/FE` Product reviews + moderation (FR-CAT-015)
+- [x] `FE` Customer accounts: OTP login, history, saved addresses, wishlist (FR-STF-009)
+- [x] `FE` Quick view + sticky mobile Add to cart (FR-STF-012)
+- [x] `BE/FE` Product video (FR-CAT-004)
+- [x] `BE` Smart collections by rules (FR-CAT-006)
+- [x] `FE` Product badges: Featured/New/Best Seller (FR-CAT-013)
+- [x] `BE` Related / upsell / cross-sell (FR-CAT-014)
+- [x] `BE/FE` Product reviews + moderation (FR-CAT-015)
 
 ### Squad B — Advanced Analytics
-- [ ] `BE` Funnel: sessions → cart → checkout → purchase (FR-ANL-003)
-- [ ] `BE` COD performance reports (FR-ANL-004)
-- [ ] `BE` Customer reports: new vs returning, top, retention (FR-ANL-006)
-- [ ] `BE` Profit reports using cost price (FR-ANL-007)
-- [ ] `BE` Traffic sources with UTM (FR-ANL-009)
+- [x] `BE` Funnel: sessions → cart → checkout → purchase (FR-ANL-003)
+- [x] `BE` COD performance reports (FR-ANL-004)
+- [x] `BE` Customer reports: new vs returning, top, retention (FR-ANL-006)
+- [x] `BE` Profit reports using cost price (FR-ANL-007)
+- [x] `BE` Traffic sources with UTM (FR-ANL-009)
 
 ## Sprint 17
 
