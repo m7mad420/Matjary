@@ -1,5 +1,5 @@
 import { type Observable } from 'rxjs';
-import type { DbNotification } from '@matjary/database';
+import type { DbNotification, DbNotificationTemplate } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export interface RealtimeStoreEvent {
     storeId: string;
@@ -91,5 +91,37 @@ export declare class NotificationsService {
     }>;
     listNotifications(storeId: string, unreadOnly?: boolean): DbNotification[];
     markAsRead(storeId: string, notificationId: string): DbNotification;
+    /**
+     * Configures a custom notification template for an event and channel (FR-NTF-003).
+     */
+    setCustomTemplate(storeId: string, input: {
+        event: string;
+        channel: 'email' | 'sms' | 'whatsapp';
+        titleAr: string;
+        bodyAr: string;
+        titleEn?: string;
+        bodyEn?: string;
+    }): DbNotificationTemplate;
+    /**
+     * Lists customized notification templates for store.
+     */
+    listCustomTemplates(storeId: string): DbNotificationTemplate[];
+    /**
+     * Renders notification message with variable interpolation (FR-NTF-003).
+     */
+    renderContent(storeId: string, event: string, channel: 'email' | 'sms' | 'whatsapp', vars: Record<string, string>, defaultTitle: string, defaultBody: string): {
+        title: string;
+        body: string;
+    };
+    /**
+     * Sends an urgent notification via WhatsApp with automatic SMS fallback upon failure (FR-NTF-005).
+     */
+    sendWithSmsFallback(storeId: string, phone: string, text: string, options?: {
+        forceSms?: boolean;
+    }): Promise<{
+        delivered: boolean;
+        channelUsed: 'whatsapp' | 'sms';
+        fallbackTriggered: boolean;
+    }>;
 }
 //# sourceMappingURL=notifications.service.d.ts.map

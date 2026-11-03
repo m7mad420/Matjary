@@ -21,5 +21,23 @@ export declare class NotificationsController {
     stream(req: ApiRequest): import("rxjs").Observable<{
         data: import("./notifications.service.js").RealtimeStoreEvent;
     }>;
+    listTemplates(req: ApiRequest): import("@matjary/database").DbNotificationTemplate[];
+    saveTemplate(req: ApiRequest, body: {
+        event: string;
+        channel: 'email' | 'sms' | 'whatsapp';
+        titleAr: string;
+        bodyAr: string;
+        titleEn?: string;
+        bodyEn?: string;
+    }): import("@matjary/database").DbNotificationTemplate;
+    testFallback(req: ApiRequest, body: {
+        phone: string;
+        text: string;
+        forceSms?: boolean;
+    }): Promise<{
+        delivered: boolean;
+        channelUsed: "whatsapp" | "sms";
+        fallbackTriggered: boolean;
+    }>;
 }
 //# sourceMappingURL=notifications.controller.d.ts.map

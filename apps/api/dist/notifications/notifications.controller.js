@@ -44,6 +44,20 @@ let NotificationsController = class NotificationsController {
     stream(req) {
         return this.notifications.subscribeStoreEvents(req.storeId);
     }
+    // ============================================================================
+    // Phase 2 — Growth Release: Customizable Content & Fallback (FR-NTF-003, FR-NTF-005)
+    // ============================================================================
+    listTemplates(req) {
+        return this.notifications.listCustomTemplates(req.storeId);
+    }
+    saveTemplate(req, body) {
+        return this.notifications.setCustomTemplate(req.storeId, body);
+    }
+    testFallback(req, body) {
+        return this.notifications.sendWithSmsFallback(req.storeId, body.phone, body.text, {
+            forceSms: body.forceSms,
+        });
+    }
 };
 exports.NotificationsController = NotificationsController;
 __decorate([
@@ -106,6 +120,34 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "stream", null);
+__decorate([
+    (0, common_1.Get)('templates'),
+    (0, swagger_1.ApiOperation)({ summary: 'List custom notification templates (FR-NTF-003)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "listTemplates", null);
+__decorate([
+    (0, common_1.Post)('templates'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Create or update customizable notification template (FR-NTF-003)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "saveTemplate", null);
+__decorate([
+    (0, common_1.Post)('fallback/test'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Test WhatsApp with automatic SMS fallback upon failure (FR-NTF-005)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "testFallback", null);
 exports.NotificationsController = NotificationsController = __decorate([
     (0, swagger_1.ApiTags)('Notifications & Realtime'),
     (0, swagger_1.ApiBearerAuth)(),

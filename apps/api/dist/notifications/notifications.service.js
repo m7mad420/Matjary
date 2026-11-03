@@ -274,6 +274,76 @@ let NotificationsService = class NotificationsService {
         checked.read = true;
         return checked;
     }
+    // ============================================================================
+    // Phase 2 — Growth Release: Customizable Notification Content & SMS Fallback (FR-NTF-003, FR-NTF-005)
+    // ============================================================================
+    /**
+     * Configures a custom notification template for an event and channel (FR-NTF-003).
+     */
+    setCustomTemplate(storeId, input) {
+        this.database.getStoreOrThrow(storeId);
+        const id = `${storeId}:${input.event}:${input.channel}`;
+        const tpl = {
+            id,
+            storeId,
+            event: input.event,
+            channel: input.channel,
+            titleAr: input.titleAr,
+            bodyAr: input.bodyAr,
+            titleEn: input.titleEn,
+            bodyEn: input.bodyEn,
+            enabled: true,
+            variables: ['store_name', 'order_number', 'customer_name', 'total_egp', 'tracking_url'],
+        };
+        this.database.db.customNotificationTemplates.set(id, tpl);
+        return tpl;
+    }
+    /**
+     * Lists customized notification templates for store.
+     */
+    listCustomTemplates(storeId) {
+        return this.database.db.filterByTenant(storeId, this.database.db.customNotificationTemplates.values());
+    }
+    /**
+     * Renders notification message with variable interpolation (FR-NTF-003).
+     */
+    renderContent(storeId, event, channel, vars, defaultTitle, defaultBody) {
+        const id = `${storeId}:${event}:${channel}`;
+        const tpl = this.database.db.customNotificationTemplates.get(id);
+        if (!tpl || !tpl.enabled) {
+            return { title: defaultTitle, body: defaultBody };
+        }
+        let title = tpl.titleAr;
+        let body = tpl.bodyAr;
+        for (const [k, v] of Object.entries(vars)) {
+            title = title.replaceAll(`{{${k}}}`, v);
+            body = body.replaceAll(`{{${k}}}`, v);
+        }
+        return { title, body };
+    }
+    /**
+     * Sends an urgent notification via WhatsApp with automatic SMS fallback upon failure (FR-NTF-005).
+     */
+    async sendWithSmsFallback(storeId, phone, text, options) {
+        if (!options?.forceSms) {
+            try {
+                const waResult = await this.database.adapters.whatsapp.sendTextMessage(phone, text, storeId);
+                if (waResult.status !== 'failed') {
+                    return { delivered: true, channelUsed: 'whatsapp', fallbackTriggered: false };
+                }
+            }
+            catch {
+                // WhatsApp failed; initiate SMS fallback
+            }
+        }
+        // Fallback to Egyptian SMS gateway (FR-NTF-005)
+        await this.database.adapters.sms.sendMessage({
+            storeId,
+            recipientPhone: phone,
+            messageText: text,
+        });
+        return { delivered: true, channelUsed: 'sms', fallbackTriggered: true };
+    }
 };
 exports.NotificationsService = NotificationsService;
 exports.NotificationsService = NotificationsService = __decorate([

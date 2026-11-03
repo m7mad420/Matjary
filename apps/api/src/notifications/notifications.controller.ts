@@ -57,4 +57,44 @@ export class NotificationsController {
   stream(@Req() req: ApiRequest) {
     return this.notifications.subscribeStoreEvents(req.storeId!);
   }
+
+  // ============================================================================
+  // Phase 2 — Growth Release: Customizable Content & Fallback (FR-NTF-003, FR-NTF-005)
+  // ============================================================================
+
+  @Get('templates')
+  @ApiOperation({ summary: 'List custom notification templates (FR-NTF-003)' })
+  listTemplates(@Req() req: ApiRequest) {
+    return this.notifications.listCustomTemplates(req.storeId!);
+  }
+
+  @Post('templates')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Create or update customizable notification template (FR-NTF-003)' })
+  saveTemplate(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      event: string;
+      channel: 'email' | 'sms' | 'whatsapp';
+      titleAr: string;
+      bodyAr: string;
+      titleEn?: string;
+      bodyEn?: string;
+    },
+  ) {
+    return this.notifications.setCustomTemplate(req.storeId!, body);
+  }
+
+  @Post('fallback/test')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Test WhatsApp with automatic SMS fallback upon failure (FR-NTF-005)' })
+  testFallback(
+    @Req() req: ApiRequest,
+    @Body() body: { phone: string; text: string; forceSms?: boolean },
+  ) {
+    return this.notifications.sendWithSmsFallback(req.storeId!, body.phone, body.text, {
+      forceSms: body.forceSms,
+    });
+  }
 }
