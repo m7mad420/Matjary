@@ -14,7 +14,7 @@ COPY apps/storefront/ ./apps/storefront/
 
 RUN pnpm install --frozen-lockfile
 RUN node ./node_modules/typescript/bin/tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json
-RUN node ./apps/storefront/node_modules/next/dist/bin/next build apps/storefront
+RUN cd apps/storefront && node ./node_modules/next/dist/bin/next build
 
 # ------------------------------------------------------------------------------
 # Production Runner Image (< 150MB minimal standalone image)
