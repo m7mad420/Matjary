@@ -35,3 +35,4 @@ echo ""
 echo -e "${GREEN}${BOLD}Update complete! Current container status:${NC}"
 docker compose -f docker-compose.prod.yml ps
 echo ""
+

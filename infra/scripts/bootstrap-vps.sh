@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Matjary (متجري) — Automated 1-Click Cloud VPS Bootstrap Script
-# Tested on: Ubuntu 20.04 / 22.04 / 24.04 LTS & Debian 11 / 12
+# Matjary (متجري) — Automated Universal Cloud VPS Bootstrap Script
+# Supports: Amazon Linux 2023 / AL2, Ubuntu 20.04/22.04/24.04, Debian, RHEL, CentOS
 # ==============================================================================
 
 set -euo pipefail
@@ -12,7 +12,7 @@ GREEN='\033[0;32m'
 CYAN='\033[0;36m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 echo -e "${CYAN}${BOLD}"
 cat << "EOF"
@@ -26,48 +26,108 @@ cat << "EOF"
 EOF
 echo -e "${NC}"
 
-# Check for root
+# Check for root/sudo
 if [ "$(id -u)" -ne 0 ]; then
   echo -e "${RED}[ERROR] This script must be run as root or with sudo privileges.${NC}"
+  echo -e "Try: curl -fsSL https://raw.githubusercontent.com/m7mad420/Matjary/main/infra/scripts/bootstrap-vps.sh | sudo bash"
   exit 1
 fi
 
-echo -e "${CYAN}[1/6] Updating system packages and installing prerequisites...${NC}"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq curl wget git ufw openssl jq ca-certificates gnupg lsb-release
-
-# Install Docker & Docker Compose Plugin if not installed
-echo -e "${CYAN}[2/6] Verifying / Installing Docker Engine & Docker Compose...${NC}"
-if ! command -v docker &> /dev/null; then
-  echo -e "${YELLOW}Docker not found. Installing official Docker CE...${NC}"
-  install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc || \
-  curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-  chmod a+r /etc/apt/keyrings/docker.asc
-
-  OS_ID=$(lsb_release -is | tr '[:upper:]' '[:lower:]')
-  CODENAME=$(lsb_release -cs)
-
-  echo \
-    "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${OS_ID} \
-    ${CODENAME} stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-  apt-get update -qq
-  apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  systemctl enable --now docker
-  echo -e "${GREEN}Docker installed successfully: $(docker --version)${NC}"
+# Detect package manager
+PKG_MGR=""
+if command -v dnf &> /dev/null; then
+  PKG_MGR="dnf"
+elif command -v yum &> /dev/null; then
+  PKG_MGR="yum"
+elif command -v apt-get &> /dev/null; then
+  PKG_MGR="apt-get"
 else
-  echo -e "${GREEN}Docker is already installed: $(docker --version)${NC}"
+  echo -e "${RED}[ERROR] Unsupported package manager. Please install git, docker, and docker-compose manually.${NC}"
+  exit 1
 fi
 
-# Configure UFW firewall
-echo -e "${CYAN}[3/6] Configuring UFW firewall rules...${NC}"
-ufw allow OpenSSH || ufw allow 22/tcp || true
-ufw allow 80/tcp comment 'HTTP Web Gateway'
-ufw allow 443/tcp comment 'HTTPS Web Gateway'
-echo "y" | ufw enable || true
-echo -e "${GREEN}Firewall configured (SSH, 80, 443 open).${NC}"
+echo -e "${CYAN}[1/6] Detected package manager: ${PKG_MGR}. Updating system packages...${NC}"
+
+if [ "$PKG_MGR" = "dnf" ] || [ "$PKG_MGR" = "yum" ]; then
+  # Amazon Linux 2023 / RHEL / CentOS
+  $PKG_MGR update -y -q
+  $PKG_MGR install -y -q curl wget git openssl jq ca-certificates
+
+  echo -e "${CYAN}[2/6] Verifying / Installing Docker Engine & Docker Compose...${NC}"
+  if ! command -v docker &> /dev/null; then
+    echo -e "${YELLOW}Installing Docker on Amazon Linux / RHEL...${NC}"
+    $PKG_MGR install -y -q docker
+  fi
+  systemctl enable --now docker
+
+  # Ensure docker compose plugin or standalone binary is installed
+  if ! docker compose version &> /dev/null && ! command -v docker-compose &> /dev/null; then
+    echo -e "${YELLOW}Installing Docker Compose CLI plugin...${NC}"
+    ARCH=$(uname -m)
+    if [ "$ARCH" = "x86_64" ]; then
+      COMPOSE_ARCH="x86_64"
+    elif [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+      COMPOSE_ARCH="aarch64"
+    else
+      COMPOSE_ARCH="x86_64"
+    fi
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${COMPOSE_ARCH}" -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    mkdir -p /usr/lib/docker/cli-plugins /usr/local/bin /usr/bin
+    ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/lib/docker/cli-plugins/docker-compose || true
+    ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose || true
+    ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/bin/docker-compose || true
+  fi
+
+  # Add ec2-user or current user to docker group
+  if [ -n "${SUDO_USER:-}" ]; then
+    usermod -aG docker "$SUDO_USER" || true
+  fi
+  if id "ec2-user" &>/dev/null; then
+    usermod -aG docker ec2-user || true
+  fi
+
+elif [ "$PKG_MGR" = "apt-get" ]; then
+  # Ubuntu / Debian
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq curl wget git ufw openssl jq ca-certificates gnupg lsb-release
+
+  echo -e "${CYAN}[2/6] Verifying / Installing Docker Engine & Docker Compose...${NC}"
+  if ! command -v docker &> /dev/null; then
+    echo -e "${YELLOW}Docker not found. Installing official Docker CE...${NC}"
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc || \
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+
+    OS_ID=$(lsb_release -is | tr '[:upper:]' '[:lower:]')
+    CODENAME=$(lsb_release -cs)
+
+    echo \
+      "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${OS_ID} \
+      ${CODENAME} stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+    apt-get update -qq
+    apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  fi
+  systemctl enable --now docker
+fi
+
+echo -e "${GREEN}Docker verified: $(docker --version)${NC}"
+
+# Configure firewall if ufw is installed
+echo -e "${CYAN}[3/6] Checking firewall configuration...${NC}"
+if command -v ufw &> /dev/null; then
+  ufw allow OpenSSH || ufw allow 22/tcp || true
+  ufw allow 80/tcp comment 'HTTP Web Gateway' || true
+  ufw allow 443/tcp comment 'HTTPS Web Gateway' || true
+  echo "y" | ufw enable || true
+  echo -e "${GREEN}UFW firewall configured (SSH, 80, 443 open).${NC}"
+else
+  echo -e "${YELLOW}Host firewall managed externally (AWS Security Group). Ensure ports 80, 443, 22 are open in AWS console.${NC}"
+fi
 
 # Clone or update Matjary repository
 APP_DIR="/opt/matjary"
@@ -79,6 +139,7 @@ if [ -d "$APP_DIR/.git" ]; then
   git reset --hard origin/main
 else
   echo -e "${YELLOW}Cloning Matjary repository from GitHub...${NC}"
+  mkdir -p /opt
   git clone https://github.com/m7mad420/Matjary.git "$APP_DIR"
   cd "$APP_DIR"
 fi
@@ -108,15 +169,15 @@ fi
 # Launch Docker Compose Stack
 echo -e "${CYAN}[6/6] Building and starting Matjary production containers...${NC}"
 cd "$APP_DIR"
-docker compose -f docker-compose.prod.yml down --remove-orphans || true
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml down --remove-orphans || docker-compose -f docker-compose.prod.yml down --remove-orphans || true
+docker compose -f docker-compose.prod.yml up -d --build || docker-compose -f docker-compose.prod.yml up -d --build
 
 # Wait for API and Database healthchecks
 echo -e "${YELLOW}Waiting for services to initialize...${NC}"
 sleep 10
 
 # Detect Public IP
-PUBLIC_IP=$(curl -s https://api.ipify.org || curl -s ifconfig.me || hostname -I | awk '{print $1}')
+PUBLIC_IP=$(curl -s https://api.ipify.org || curl -s ifconfig.me || curl -s -m 2 http://169.254.169.254/latest/meta-data/public-ipv4 || hostname -I | awk '{print $1}')
 
 echo ""
 echo -e "${GREEN}${BOLD}========================================================================${NC}"
@@ -126,7 +187,7 @@ echo ""
 echo -e "Server Public IP: ${CYAN}${BOLD}${PUBLIC_IP}${NC}"
 echo ""
 echo -e "${BOLD}Running Containers:${NC}"
-docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml ps || docker-compose -f docker-compose.prod.yml ps
 echo ""
 echo -e "${BOLD}Access Endpoints (Direct IP / Gateway):${NC}"
 echo -e "  • Multi-tenant Storefront: ${CYAN}http://${PUBLIC_IP}/${NC}"

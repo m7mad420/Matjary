@@ -40,3 +40,4 @@ certbot certonly --standalone \
   || echo -e "${YELLOW}Wildcard certificates require DNS-01 challenge. To use HTTP-01 challenge, specify exact subdomains.${NC}"
 
 echo -e "${GREEN}SSL provisioning process finished. If using Cloudflare, enable 'Full (Strict)' mode in the Cloudflare SSL/TLS dashboard.${NC}"
+
