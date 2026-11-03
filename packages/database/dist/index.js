@@ -114,6 +114,15 @@ class MatjaryDatabase {
     auditLogs = [];
     feedbacks = new Map();
     betaParticipants = new Map();
+    backInStockAlerts = new Map();
+    themeVersions = new Map();
+    automaticDiscounts = new Map();
+    newsletterSubscribers = new Map();
+    subscriptionCoupons = new Map();
+    storeAddons = new Map();
+    platformAnnouncements = new Map();
+    supportTickets = new Map();
+    impersonationSessions = new Map();
     telemetryEvents = [];
     isPublicSignupEnabled = true;
     vault = new KmsEnvelopeVault();

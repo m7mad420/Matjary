@@ -102,6 +102,45 @@ export interface DbStore {
     whatsappConnected: boolean;
     storeLaunched: boolean;
   };
+  announcements?: {
+    bar?: {
+      enabled: boolean;
+      textAr: string;
+      textEn?: string;
+      linkUrl?: string;
+      backgroundColor?: string;
+      textColor?: string;
+    };
+    popup?: {
+      enabled: boolean;
+      titleAr: string;
+      titleEn?: string;
+      bodyAr: string;
+      bodyEn?: string;
+      type: 'promotion' | 'newsletter';
+      delaySeconds?: number;
+      discountCode?: string;
+    };
+  };
+  checkoutSettings?: {
+    orderNumberPrefix?: string;
+    fields?: {
+      email?: 'required' | 'optional' | 'hidden';
+      lastName?: 'required' | 'optional' | 'hidden';
+      addressLine2?: 'required' | 'optional' | 'hidden';
+      postalCode?: 'required' | 'optional' | 'hidden';
+      notes?: 'required' | 'optional' | 'hidden';
+    };
+    numerals?: 'western' | 'eastern';
+  };
+  verification?: {
+    status: 'unverified' | 'pending' | 'verified' | 'rejected';
+    commercialRegistrationUrl?: string;
+    taxCardUrl?: string;
+    nationalIdUrl?: string;
+    verifiedAt?: string;
+    rejectionReason?: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -115,6 +154,9 @@ export interface DbUser {
   passwordHash: string;
   isPhoneVerified: boolean;
   isEmailVerified: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorSecret?: string;
+  twoFactorType?: 'authenticator' | 'otp';
   createdAt: string;
 }
 
@@ -500,6 +542,9 @@ export interface DbSubscription {
   scheduledPlanCode?: 'starter' | 'growth' | 'pro';
   savedCardToken?: string;
   creditsPiasters: number;
+  referralCode?: string;
+  referredByStoreId?: string;
+  addons?: Array<{ id: string; type: 'whatsapp_bundle' | 'staff_seats' | 'premium_theme'; quantity: number; monthlyPiasters: number }>;
 }
 
 export interface DbSubscriptionInvoice {
@@ -515,6 +560,7 @@ export interface DbSubscriptionInvoice {
   fawryRefCode?: string;
   status: 'paid' | 'pending' | 'refunded' | 'failed';
   issuedAt: string;
+  etaSubmission?: { uuid?: string; status: 'submitted' | 'valid' | 'rejected'; submissionDate?: string; receiptUrl?: string };
 }
 
 export interface DbAuditLog {
@@ -720,6 +766,117 @@ export interface DbProductReview {
   moderatedAt?: string;
 }
 
+export interface DbBackInStockAlert {
+  id: string;
+  storeId: string;
+  productId: string;
+  variantId?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  channel: 'whatsapp' | 'email';
+  status: 'pending' | 'notified' | 'cancelled';
+  createdAt: string;
+  notifiedAt?: string;
+}
+
+export interface DbThemeVersion {
+  id: string;
+  storeId: string;
+  versionNumber: number;
+  name?: string;
+  themeConfig: DbStore['themeConfig'];
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface DbAutomaticDiscount {
+  id: string;
+  storeId: string;
+  title: string;
+  type: 'bxgy' | 'tiered';
+  bxgyConfig?: {
+    buyQuantity: number;
+    buyProductId?: string;
+    getQuantity: number;
+    getProductId?: string;
+    discountPercentage: number;
+  };
+  tieredTiers?: Array<{
+    minQuantity: number;
+    discountPercentage: number;
+  }>;
+  startsAt?: string;
+  expiresAt?: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DbNewsletterSubscriber {
+  id: string;
+  storeId: string;
+  email: string;
+  phone?: string;
+  source: 'popup' | 'footer' | 'checkout';
+  status: 'subscribed' | 'unsubscribed';
+  createdAt: string;
+}
+
+export interface DbSubscriptionCoupon {
+  code: string;
+  discountPercentage?: number;
+  discountPiasters?: number;
+  validUntil?: string;
+  active: boolean;
+}
+
+export interface DbStoreAddon {
+  id: string;
+  storeId: string;
+  type: 'whatsapp_bundle' | 'staff_seats' | 'premium_theme';
+  quantity: number;
+  monthlyPiasters: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DbPlatformAnnouncement {
+  id: string;
+  titleAr: string;
+  titleEn?: string;
+  bodyAr: string;
+  bodyEn?: string;
+  target: 'all' | 'trial' | 'active_subscribers';
+  type: 'banner' | 'modal';
+  active: boolean;
+  startsAt?: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+export interface DbSupportTicket {
+  id: string;
+  storeId: string;
+  merchantUserId: string;
+  merchantPhone: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbImpersonationSession {
+  id: string;
+  storeId: string;
+  staffUserId: string;
+  staffEmail: string;
+  reason: string;
+  consentGrantedAt: string;
+  expiresAt: string;
+  status: 'active' | 'revoked' | 'expired';
+}
+
 export interface EncryptedVaultRecord {
   storeId: string;
   provider: string;
@@ -833,6 +990,15 @@ export class MatjaryDatabase {
   readonly auditLogs: DbAuditLog[] = [];
   readonly feedbacks = new Map<string, DbFeedback>();
   readonly betaParticipants = new Map<string, DbBetaParticipant>();
+  readonly backInStockAlerts = new Map<string, DbBackInStockAlert>();
+  readonly themeVersions = new Map<string, DbThemeVersion>();
+  readonly automaticDiscounts = new Map<string, DbAutomaticDiscount>();
+  readonly newsletterSubscribers = new Map<string, DbNewsletterSubscriber>();
+  readonly subscriptionCoupons = new Map<string, DbSubscriptionCoupon>();
+  readonly storeAddons = new Map<string, DbStoreAddon>();
+  readonly platformAnnouncements = new Map<string, DbPlatformAnnouncement>();
+  readonly supportTickets = new Map<string, DbSupportTicket>();
+  readonly impersonationSessions = new Map<string, DbImpersonationSession>();
   readonly telemetryEvents: Array<{ id: string; storeId?: string; event: string; category: string; properties: Record<string, unknown>; timestamp: string }> = [];
   public isPublicSignupEnabled = true;
   readonly vault = new KmsEnvelopeVault();

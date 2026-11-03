@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { InsufficientStockError, type DbProductVariant, type DbStockMovement } from '@matjary/database';
+import { InsufficientStockError, type DbBackInStockAlert, type DbProductVariant, type DbStockMovement } from '@matjary/database';
+import { normalizeEgyptianPhone } from '@matjary/eg-geo';
 import { StockAdjustmentSchema } from '@matjary/schemas';
 import { DatabaseService } from '../core/database.service.js';
 import { validateWithZod } from '../core/types.js';
@@ -107,6 +108,7 @@ export class InventoryService {
       );
     }
 
+    const previousBalance = variant.stockQty;
     variant.stockQty = newBalance;
     const movement: DbStockMovement = {
       id: randomUUID(),
@@ -119,6 +121,10 @@ export class InventoryService {
       createdAt: new Date().toISOString(),
     };
     this.database.db.stockMovements.push(movement);
+
+    if (previousBalance <= 0 && newBalance > 0) {
+      await this.notifyBackInStockAlerts(storeId, variant.id);
+    }
 
     await this.checkAndEmitLowStockAlert(storeId, variant);
 
@@ -334,5 +340,96 @@ export class InventoryService {
         payload: { variantId: variant.id, sku: variant.sku, stockQty: variant.stockQty },
       });
     }
+  }
+
+  /**
+   * Registers a customer back-in-stock alert ("Notify me when available") (FR-INV-011).
+   */
+  registerBackInStockAlert(
+    storeId: string,
+    input: {
+      productId: string;
+      variantId?: string;
+      customerPhone?: string;
+      customerEmail?: string;
+      channel?: 'whatsapp' | 'email';
+    },
+  ): DbBackInStockAlert {
+    this.database.getStoreOrThrow(storeId);
+    const channel = input.channel || (input.customerPhone ? 'whatsapp' : 'email');
+
+    if (channel === 'whatsapp' && !input.customerPhone) {
+      throw new BadRequestException('Phone number is required for WhatsApp back-in-stock alerts');
+    }
+    if (channel === 'email' && !input.customerEmail) {
+      throw new BadRequestException('Email address is required for email back-in-stock alerts');
+    }
+
+    const cleanPhone = input.customerPhone ? (normalizeEgyptianPhone(input.customerPhone) ?? input.customerPhone) : undefined;
+
+    const alert: DbBackInStockAlert = {
+      id: randomUUID(),
+      storeId,
+      productId: input.productId,
+      variantId: input.variantId,
+      customerPhone: cleanPhone,
+      customerEmail: input.customerEmail,
+      channel,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.backInStockAlerts.set(alert.id, alert);
+    return alert;
+  }
+
+  /**
+   * Lists back-in-stock alerts for a store.
+   */
+  listBackInStockAlerts(storeId: string, status?: string): DbBackInStockAlert[] {
+    const alerts = this.database.db.filterByTenant(storeId, this.database.db.backInStockAlerts.values());
+    return status ? alerts.filter((a) => a.status === status) : alerts;
+  }
+
+  /**
+   * Triggers notifications for back-in-stock alerts when stock is replenished (FR-INV-011).
+   */
+  async notifyBackInStockAlerts(storeId: string, variantId: string): Promise<{ notifiedCount: number }> {
+    const variant = this.database.db.variants.get(variantId);
+    if (!variant || variant.stockQty <= 0) return { notifiedCount: 0 };
+
+    const alerts = this.database.db
+      .filterByTenant(storeId, this.database.db.backInStockAlerts.values())
+      .filter((a) => a.status === 'pending' && (a.variantId === variantId || (!a.variantId && a.productId === variant.productId)));
+
+    let notifiedCount = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const alert of alerts) {
+      alert.status = 'notified';
+      alert.notifiedAt = nowIso;
+      notifiedCount += 1;
+    }
+
+    return { notifiedCount };
+  }
+
+  /**
+   * Hardware barcode scanner lookup for instant stock queries & physical retail operations (HW-002).
+   */
+  lookupByBarcode(storeId: string, barcode: string): { variant: DbProductVariant; product?: unknown } {
+    this.database.getStoreOrThrow(storeId);
+    const variants = this.database.db.filterByTenant(storeId, this.database.db.variants.values());
+    const matched = variants.find((v) => v.barcode === barcode || v.sku === barcode);
+
+    if (!matched) {
+      throw new NotFoundException(`No product variant found matching barcode or SKU '${barcode}'`);
+    }
+
+    const product = this.database.db.products.get(matched.productId);
+    return {
+      variant: matched,
+      product: product ? this.database.db.assertTenant(storeId, product) : undefined,
+    };
   }
 }

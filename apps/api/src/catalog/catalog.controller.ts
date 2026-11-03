@@ -96,6 +96,17 @@ export class CatalogController {
     return { csv: this.catalog.exportProductsCsv(req.storeId!) };
   }
 
+  @Get('feeds/:format')
+  @Public()
+  @ApiOperation({ summary: 'Export product feed for Meta Catalog or Google Merchant Center (FR-CAT-017)' })
+  exportProductFeed(
+    @Req() req: ApiRequest,
+    @Param('format') format: string,
+  ) {
+    const feedFormat = format === 'google' ? 'google' : 'meta';
+    return this.catalog.generateProductFeed(req.storeId!, feedFormat);
+  }
+
   @Get('categories')
   @RequirePermissions('products:view')
   @ApiOperation({ summary: 'List hierarchical categories (up to 3 levels)' })

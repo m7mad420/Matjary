@@ -154,4 +154,57 @@ export class MarketingController {
       body?.discountCode,
     );
   }
+
+  @ApiBearerAuth()
+  @Post('automatic-discounts')
+  @RequirePermissions('marketing:create')
+  @ApiOperation({ summary: 'Create automatic BXGY or tiered quantity discount (FR-MKT-002)' })
+  createAutomaticDiscount(@Req() req: ApiRequest, @Body() body: any) {
+    return this.marketing.createAutomaticDiscount(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('automatic-discounts')
+  @RequirePermissions('marketing:view')
+  @ApiOperation({ summary: 'List automatic discounts' })
+  listAutomaticDiscounts(@Req() req: ApiRequest) {
+    return this.marketing.listAutomaticDiscounts(req.storeId!);
+  }
+
+  @Post('automatic-discounts/evaluate')
+  @Public()
+  @ApiOperation({ summary: 'Evaluate applicable automatic discounts for cart items' })
+  evaluateAutomaticDiscounts(@Req() req: ApiRequest, @Body() body: { items: any[] }) {
+    return this.marketing.evaluateAutomaticDiscounts(req.storeId!, body?.items ?? []);
+  }
+
+  @Post('newsletter/subscribe')
+  @Public()
+  @ApiOperation({ summary: 'Capture customer newsletter subscription (FR-MKT-005)' })
+  subscribeNewsletter(@Req() req: ApiRequest, @Body() body: { email: string; phone?: string; source?: any }) {
+    return this.marketing.subscribeNewsletter(req.storeId!, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('newsletter/subscribers')
+  @RequirePermissions('marketing:view')
+  @ApiOperation({ summary: 'List newsletter subscribers' })
+  listNewsletterSubscribers(@Req() req: ApiRequest) {
+    return this.marketing.listNewsletterSubscribers(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Get('newsletter/export')
+  @RequirePermissions('marketing:view')
+  @ApiOperation({ summary: 'Export newsletter subscribers to CSV' })
+  exportNewsletterSubscribers(@Req() req: ApiRequest) {
+    return { csv: this.marketing.exportNewsletterSubscribersCsv(req.storeId!) };
+  }
+
+  @Get('products/:id/share')
+  @Public()
+  @ApiOperation({ summary: 'Generate social sharing links for product page (FR-MKT-007)' })
+  getSocialShareLinks(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.marketing.getSocialShareLinks(req.storeId!, id);
+  }
 }

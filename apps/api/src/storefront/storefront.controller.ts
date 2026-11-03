@@ -204,4 +204,40 @@ export class StorefrontController {
   ) {
     return this.storefront.verifyCustomDomainDns(req.storeId!, req.user!.id, id, body);
   }
+
+  @ApiBearerAuth()
+  @Get('builder/theme/versions')
+  @RequirePermissions('storefront:view')
+  @ApiOperation({ summary: 'List theme versions history (last 10 versions) (FR-STB-010)' })
+  listThemeVersions(@Req() req: ApiRequest) {
+    return this.storefront.listThemeVersions(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Post('builder/theme/rollback/:versionId')
+  @RequirePermissions('storefront:edit')
+  @ApiOperation({ summary: 'Rollback theme to past version (FR-STB-010)' })
+  rollbackTheme(
+    @Req() req: ApiRequest,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.storefront.rollbackThemeVersion(req.storeId!, req.user!.id, versionId);
+  }
+
+  @ApiBearerAuth()
+  @Put('builder/announcements')
+  @RequirePermissions('storefront:edit')
+  @ApiOperation({ summary: 'Update announcement bar and promotion pop-ups (FR-STB-011)' })
+  updateAnnouncements(
+    @Req() req: ApiRequest,
+    @Body() body: any,
+  ) {
+    return this.storefront.updateAnnouncementsAndPopups(req.storeId!, req.user!.id, body);
+  }
+
+  @Get('public/announcements')
+  @ApiOperation({ summary: 'Get active storefront announcement bar and pop-ups' })
+  getPublicAnnouncements(@Req() req: ApiRequest) {
+    return this.storefront.getAnnouncementsAndPopups(req.storeId!);
+  }
 }

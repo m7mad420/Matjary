@@ -7,7 +7,7 @@ import {
   TrackingPixelsConfigSchema,
 } from '@matjary/schemas';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
-import type { DbAbandonedCheckout, DbDiscountCode, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbAutomaticDiscount, DbDiscountCode, DbNewsletterSubscriber, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { validateWithZod } from '../core/types.js';
 
@@ -475,5 +475,211 @@ export class MarketingService {
     record.recoveredAt = new Date().toISOString();
     record.updatedAt = record.recoveredAt;
     return record;
+  }
+
+  // ========================================================
+  // 5. Automatic Discounts Engine (Buy X Get Y & Tiered) (FR-MKT-002)
+  // ========================================================
+
+  createAutomaticDiscount(
+    storeId: string,
+    actorId: string,
+    input: {
+      title: string;
+      type: 'bxgy' | 'tiered';
+      bxgyConfig?: DbAutomaticDiscount['bxgyConfig'];
+      tieredTiers?: DbAutomaticDiscount['tieredTiers'];
+      startsAt?: string;
+      expiresAt?: string;
+      active?: boolean;
+    },
+  ): DbAutomaticDiscount {
+    this.database.getStoreOrThrow(storeId);
+
+    if (input.type === 'bxgy' && !input.bxgyConfig) {
+      throw new BadRequestException('Buy X Get Y configuration is required for bxgy discount');
+    }
+    if (input.type === 'tiered' && (!input.tieredTiers || input.tieredTiers.length === 0)) {
+      throw new BadRequestException('At least one quantity tier is required for tiered discount');
+    }
+
+    const discount: DbAutomaticDiscount = {
+      id: randomUUID(),
+      storeId,
+      title: input.title,
+      type: input.type,
+      bxgyConfig: input.bxgyConfig,
+      tieredTiers: input.tieredTiers,
+      startsAt: input.startsAt,
+      expiresAt: input.expiresAt,
+      active: input.active ?? true,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.automaticDiscounts.set(discount.id, discount);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'marketing.automatic_discount_created',
+      entity: 'automatic_discount',
+      entityId: discount.id,
+      after: { title: discount.title, type: discount.type },
+    });
+
+    return discount;
+  }
+
+  listAutomaticDiscounts(storeId: string): DbAutomaticDiscount[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.automaticDiscounts.values());
+  }
+
+  evaluateAutomaticDiscounts(
+    storeId: string,
+    cartItems: Array<{ productId: string; variantId: string; quantity: number; unitPricePiasters: number }>,
+  ): { discountPiasters: number; appliedDiscounts: Array<{ id: string; title: string; discountPiasters: number }> } {
+    const activeDiscounts = this.listAutomaticDiscounts(storeId).filter((d) => d.active);
+    let totalDiscountPiasters = 0;
+    const appliedDiscounts: Array<{ id: string; title: string; discountPiasters: number }> = [];
+
+    for (const d of activeDiscounts) {
+      if (d.type === 'bxgy' && d.bxgyConfig) {
+        const { buyQuantity, buyProductId, getQuantity, getProductId, discountPercentage } = d.bxgyConfig;
+        const buyItems = cartItems.filter((i) => !buyProductId || i.productId === buyProductId);
+        const totalBuyQty = buyItems.reduce((acc, i) => acc + i.quantity, 0);
+
+        if (totalBuyQty >= buyQuantity) {
+          const sets = Math.floor(totalBuyQty / buyQuantity);
+          const eligibleGetQty = sets * getQuantity;
+
+          // Find target items to discount
+          const getItems = cartItems.filter((i) => !getProductId || i.productId === getProductId);
+          let remainingDiscountQty = eligibleGetQty;
+          let bxgyPiasters = 0;
+
+          for (const item of getItems) {
+            const qtyToDiscount = Math.min(item.quantity, remainingDiscountQty);
+            if (qtyToDiscount > 0) {
+              const itemTotal = qtyToDiscount * item.unitPricePiasters;
+              const disc = Math.round((itemTotal * discountPercentage) / 100);
+              bxgyPiasters += disc;
+              remainingDiscountQty -= qtyToDiscount;
+            }
+            if (remainingDiscountQty <= 0) break;
+          }
+
+          if (bxgyPiasters > 0) {
+            totalDiscountPiasters += bxgyPiasters;
+            appliedDiscounts.push({ id: d.id, title: d.title, discountPiasters: bxgyPiasters });
+          }
+        }
+      } else if (d.type === 'tiered' && d.tieredTiers && d.tieredTiers.length > 0) {
+        const totalCartQty = cartItems.reduce((acc, i) => acc + i.quantity, 0);
+        const sortedTiers = [...d.tieredTiers].sort((a, b) => b.minQuantity - a.minQuantity);
+        const matchedTier = sortedTiers.find((t) => totalCartQty >= t.minQuantity);
+
+        if (matchedTier) {
+          const cartSubtotal = cartItems.reduce((acc, i) => acc + i.quantity * i.unitPricePiasters, 0);
+          const disc = Math.round((cartSubtotal * matchedTier.discountPercentage) / 100);
+          if (disc > 0) {
+            totalDiscountPiasters += disc;
+            appliedDiscounts.push({ id: d.id, title: `${d.title} (${matchedTier.discountPercentage}%)`, discountPiasters: disc });
+          }
+        }
+      }
+    }
+
+    return { discountPiasters: totalDiscountPiasters, appliedDiscounts };
+  }
+
+  // ========================================================
+  // 6. Newsletter Subscription Engine (FR-MKT-005)
+  // ========================================================
+
+  subscribeNewsletter(
+    storeId: string,
+    input: { email: string; phone?: string; source?: 'popup' | 'footer' | 'checkout' },
+  ): DbNewsletterSubscriber {
+    this.database.getStoreOrThrow(storeId);
+    const email = input.email.trim().toLowerCase();
+    if (!email.includes('@') || !email.includes('.')) {
+      throw new BadRequestException('A valid email address is required');
+    }
+
+    const cleanPhone = input.phone ? (normalizeEgyptianPhone(input.phone) ?? input.phone) : undefined;
+    const existing = this.database.db
+      .filterByTenant(storeId, this.database.db.newsletterSubscribers.values())
+      .find((s) => s.email === email);
+
+    if (existing) {
+      if (existing.status === 'unsubscribed') {
+        existing.status = 'subscribed';
+      }
+      return existing;
+    }
+
+    const subscriber: DbNewsletterSubscriber = {
+      id: randomUUID(),
+      storeId,
+      email,
+      phone: cleanPhone,
+      source: input.source || 'footer',
+      status: 'subscribed',
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.newsletterSubscribers.set(subscriber.id, subscriber);
+    return subscriber;
+  }
+
+  listNewsletterSubscribers(storeId: string): DbNewsletterSubscriber[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.newsletterSubscribers.values());
+  }
+
+  exportNewsletterSubscribersCsv(storeId: string): string {
+    const subscribers = this.listNewsletterSubscribers(storeId);
+    const headers = ['id', 'email', 'phone', 'source', 'status', 'createdAt'];
+    const rows = [headers.join(',')];
+
+    for (const s of subscribers) {
+      rows.push([
+        s.id,
+        s.email,
+        s.phone || '',
+        s.source,
+        s.status,
+        s.createdAt,
+      ].join(','));
+    }
+
+    return rows.join('\n');
+  }
+
+  // ========================================================
+  // 7. Social Share Buttons Metadata (FR-MKT-007)
+  // ========================================================
+
+  getSocialShareLinks(storeId: string, productId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const product = this.database.db.assertTenant(storeId, this.database.db.products.get(productId));
+    const storeUrl = `https://${store.subdomain}.matjary.com`;
+    const productUrl = `${storeUrl}/products/${product.slug}`;
+    const shareText = `شاهد هذا المنتج المميز من متجر ${store.name}: ${product.titleAr}`;
+    const encodedUrl = encodeURIComponent(productUrl);
+    const encodedText = encodeURIComponent(shareText);
+    const encodedMedia = encodeURIComponent(product.images[0]?.url || '');
+
+    return {
+      productTitle: product.titleAr,
+      productUrl,
+      shareText,
+      channels: {
+        whatsapp: `https://api.whatsapp.com/send?text=${encodedText}%20${encodedUrl}`,
+        facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+        twitter: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+        telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
+        pinterest: `https://pinterest.com/pin/create/button/?url=${encodedUrl}&media=${encodedMedia}&description=${encodedText}`,
+      },
+    };
   }
 }

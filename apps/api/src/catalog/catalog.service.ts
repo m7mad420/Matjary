@@ -1127,4 +1127,95 @@ export class CatalogService {
     }
     return val;
   }
+
+  /**
+   * Generates product feeds for external ad & marketplace platforms:
+   * Meta Catalog (CSV) and Google Merchant Center (RSS 2.0 XML) (FR-CAT-017).
+   */
+  generateProductFeed(storeId: string, format: 'meta' | 'google', baseUrl = 'https://matjary.com'): { mimeType: string; content: string } {
+    const store = this.database.getStoreOrThrow(storeId);
+    const products = this.listProducts(storeId).filter((p) => p.status === 'active');
+    const storeUrl = `https://${store.subdomain}.matjary.com`;
+
+    if (format === 'meta') {
+      const headers = ['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand'];
+      const rows = [headers.join(',')];
+
+      for (const p of products) {
+        for (const v of p.variants) {
+          const inStock = !v.trackInventory || v.stockQty > 0;
+          const availability = inStock ? 'in stock' : 'out of stock';
+          const price = `${piastersToEgp(v.pricePiasters).toFixed(2)} EGP`;
+          const link = `${storeUrl}/products/${p.slug}?variant=${v.id}`;
+          const imageLink = p.images[0]?.url || `${baseUrl}/placeholder.png`;
+          const brand = store.name;
+          const desc = p.descriptionAr || p.titleAr;
+
+          rows.push([
+            this.escapeCsv(v.sku || v.id),
+            this.escapeCsv(p.titleAr + (p.titleEn ? ` - ${p.titleEn}` : '')),
+            this.escapeCsv(desc),
+            availability,
+            'new',
+            price,
+            link,
+            imageLink,
+            this.escapeCsv(brand),
+          ].join(','));
+        }
+      }
+
+      return {
+        mimeType: 'text/csv; charset=utf-8',
+        content: rows.join('\n'),
+      };
+    } else {
+      const itemsXml = products.flatMap((p) => {
+        return p.variants.map((v) => {
+          const inStock = !v.trackInventory || v.stockQty > 0;
+          const availability = inStock ? 'in_stock' : 'out_of_stock';
+          const price = `${piastersToEgp(v.pricePiasters).toFixed(2)} EGP`;
+          const link = `${storeUrl}/products/${p.slug}?variant=${v.id}`;
+          const imageLink = p.images[0]?.url || `${baseUrl}/placeholder.png`;
+          const desc = p.descriptionAr || p.titleAr;
+
+          return `    <item>
+      <g:id>${this.escapeXml(v.sku || v.id)}</g:id>
+      <g:title>${this.escapeXml(p.titleAr)}</g:title>
+      <g:description>${this.escapeXml(desc)}</g:description>
+      <g:link>${this.escapeXml(link)}</g:link>
+      <g:image_link>${this.escapeXml(imageLink)}</g:image_link>
+      <g:availability>${availability}</g:availability>
+      <g:price>${price}</g:price>
+      <g:condition>new</g:condition>
+      <g:brand>${this.escapeXml(store.name)}</g:brand>
+    </item>`;
+        });
+      }).join('\n');
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>${this.escapeXml(store.name)} Products</title>
+    <link>${storeUrl}</link>
+    <description>${this.escapeXml(store.name)} Google Merchant Center Feed</description>
+${itemsXml}
+  </channel>
+</rss>`;
+
+      return {
+        mimeType: 'application/xml; charset=utf-8',
+        content: xml,
+      };
+    }
+  }
+
+  private escapeXml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
 }

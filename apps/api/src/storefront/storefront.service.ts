@@ -11,7 +11,7 @@ import { fuzzyArabicMatch } from '@matjary/eg-geo';
 import { formatEgp } from '@matjary/money';
 import { ConnectCustomDomainSchema, NavMenuItemSchema, StorePageSchema } from '@matjary/schemas';
 import { CORE_THEMES, LEGAL_PAGE_TEMPLATES, getThemeById } from '@matjary/themes';
-import type { DbCustomDomain, DbProduct, DbStore, DbStorePage } from '@matjary/database';
+import type { DbCustomDomain, DbProduct, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
@@ -283,6 +283,29 @@ export class StorefrontService {
     },
   ) {
     const store = this.database.getStoreOrThrow(storeId);
+
+    // Snapshot current theme state before modifying (keep up to 10 versions - FR-STB-010)
+    const existingVersions = this.database.db.filterByTenant(storeId, this.database.db.themeVersions.values())
+      .sort((a, b) => b.versionNumber - a.versionNumber);
+    const nextVersionNumber = (existingVersions[0]?.versionNumber ?? 0) + 1;
+    const versionSnapshot: DbThemeVersion = {
+      id: randomUUID(),
+      storeId,
+      versionNumber: nextVersionNumber,
+      name: `Snapshot v${nextVersionNumber}`,
+      themeConfig: structuredClone(store.themeConfig),
+      createdBy: actorId,
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.themeVersions.set(versionSnapshot.id, versionSnapshot);
+
+    if (existingVersions.length >= 10) {
+      const excess = existingVersions.slice(9);
+      for (const oldVer of excess) {
+        this.database.db.themeVersions.delete(oldVer.id);
+      }
+    }
+
     if (input.themeId) {
       const theme = getThemeById(input.themeId);
       if (!theme) {
@@ -319,6 +342,80 @@ export class StorefrontService {
     return {
       themeConfig: store.themeConfig,
       edgeCache: purgeResult,
+    };
+  }
+
+  listThemeVersions(storeId: string): DbThemeVersion[] {
+    return this.database.db.filterByTenant(storeId, this.database.db.themeVersions.values())
+      .sort((a, b) => b.versionNumber - a.versionNumber);
+  }
+
+  rollbackThemeVersion(storeId: string, actorId: string, versionId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const version = this.database.db.assertTenant(storeId, this.database.db.themeVersions.get(versionId));
+
+    // Save current as a version before rolling back
+    const existingVersions = this.listThemeVersions(storeId);
+    const nextVersionNumber = (existingVersions[0]?.versionNumber ?? 0) + 1;
+    const currentSnapshot: DbThemeVersion = {
+      id: randomUUID(),
+      storeId,
+      versionNumber: nextVersionNumber,
+      name: `Pre-rollback snapshot v${nextVersionNumber}`,
+      themeConfig: structuredClone(store.themeConfig),
+      createdBy: actorId,
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.themeVersions.set(currentSnapshot.id, currentSnapshot);
+
+    store.themeConfig = structuredClone(version.themeConfig);
+    store.updatedAt = new Date().toISOString();
+    const purgeResult = this.database.adapters.cloudflare.purgeStoreCacheTags(store.subdomain);
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'storefront.theme_rollback',
+      entity: 'store',
+      entityId: storeId,
+      after: { restoredVersion: version.versionNumber, themeId: store.themeConfig.themeId },
+    });
+
+    return {
+      restoredVersion: version.versionNumber,
+      themeConfig: store.themeConfig,
+      edgeCache: purgeResult,
+    };
+  }
+
+  updateAnnouncementsAndPopups(
+    storeId: string,
+    actorId: string,
+    config: NonNullable<DbStore['announcements']>,
+  ) {
+    const store = this.database.getStoreOrThrow(storeId);
+    store.announcements = structuredClone(config);
+    store.updatedAt = new Date().toISOString();
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'storefront.announcements_updated',
+      entity: 'store',
+      entityId: storeId,
+      after: config,
+    });
+
+    return store.announcements;
+  }
+
+  getAnnouncementsAndPopups(storeId: string) {
+    const store = this.database.getStoreOrThrow(storeId);
+    return store.announcements ?? {
+      bar: { enabled: false, textAr: '' },
+      popup: { enabled: false, titleAr: '', bodyAr: '', type: 'promotion' },
     };
   }
 

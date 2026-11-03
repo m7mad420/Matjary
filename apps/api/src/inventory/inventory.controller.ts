@@ -74,4 +74,28 @@ export class InventoryController {
   releaseExpired(@Req() req: ApiRequest) {
     return this.inventory.releaseExpiredReservations(Date.now(), req.storeId!);
   }
+
+  @Post('back-in-stock')
+  @Public()
+  @ApiOperation({ summary: 'Register customer back-in-stock notification alert (FR-INV-011)' })
+  registerBackInStock(
+    @Req() req: ApiRequest,
+    @Body() body: { productId: string; variantId?: string; customerPhone?: string; customerEmail?: string; channel?: 'whatsapp' | 'email' },
+  ) {
+    return this.inventory.registerBackInStockAlert(req.storeId!, body);
+  }
+
+  @Get('back-in-stock')
+  @RequirePermissions('inventory:view')
+  @ApiOperation({ summary: 'List customer back-in-stock alerts' })
+  listBackInStock(@Req() req: ApiRequest, @Query('status') status?: string) {
+    return this.inventory.listBackInStockAlerts(req.storeId!, status);
+  }
+
+  @Get('lookup-barcode')
+  @RequirePermissions('inventory:view')
+  @ApiOperation({ summary: 'Lookup variant by barcode / SKU for barcode scanners (HW-002)' })
+  lookupBarcode(@Req() req: ApiRequest, @Query('barcode') barcode: string) {
+    return this.inventory.lookupByBarcode(req.storeId!, barcode);
+  }
 }
