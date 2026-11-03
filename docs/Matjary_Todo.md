@@ -11,7 +11,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
 | Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
-| Phase 2 — Growth Release | Months 6–9 | 24 | 72 | 🚀 In Progress (Sprints 10–13 Done) |
+| Phase 2 — Growth Release | Months 6–9 | 31 | 72 | 🚀 In Progress (Sprints 10–15 Done) |
 
 ---
 
@@ -463,15 +463,15 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 ## Sprints 14–15
 
 ### Squad A
-- [ ] `INT` Courier adapters: Mylerz, Aramex, J&T Express (FR-SHP-005 ext.)
-- [ ] `INT` Courier pickup requests (FR-SHP-010)
-- [ ] `BE` Partial fulfilment (FR-SHP-012)
+- [x] `INT` Courier adapters: Mylerz, Aramex, J&T Express (FR-SHP-005 ext.)
+- [x] `INT` Courier pickup requests (FR-SHP-010)
+- [x] `BE` Partial fulfilment (FR-SHP-012)
 
 ### Squad B
-- [ ] `BE` Customer segments: new, repeat, VIP, inactive, refused-delivery (FR-CRM-004)
-- [ ] `BE` Customer CSV import with consent attestation (FR-CRM-006)
-- [ ] `INT` WhatsApp broadcast campaigns: segments, scheduling, delivered/read/click metrics (FR-WAP-011)
-- [ ] `BE/FE` WhatsApp checkout mode ("Pending (WhatsApp)" orders) (FR-WAP-003)
+- [x] `BE` Customer segments: new, repeat, VIP, inactive, refused-delivery (FR-CRM-004)
+- [x] `BE` Customer CSV import with consent attestation (FR-CRM-006)
+- [x] `INT` WhatsApp broadcast campaigns: segments, scheduling, delivered/read/click metrics (FR-WAP-011)
+- [x] `BE/FE` WhatsApp checkout mode ("Pending (WhatsApp)" orders) (FR-WAP-003)
 
 ## Sprint 16
 
