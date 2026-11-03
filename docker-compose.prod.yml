@@ -67,6 +67,8 @@ services:
       WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-mock_wa_token}
       WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-mock_wa_phone_id}
       SMS_GATEWAY_KEY: ${SMS_GATEWAY_KEY:-mock_sms_key}
+    ports:
+      - '4000:4000'
     depends_on:
       postgres:
         condition: service_healthy
