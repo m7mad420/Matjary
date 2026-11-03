@@ -14,7 +14,8 @@ import {
   ProductOptionDefinitionSchema,
 } from '@matjary/schemas';
 import { egpToPiasters, piastersToEgp } from '@matjary/money';
-import type { DbCategory, DbCollection, DbProduct, DbProductVariant } from '@matjary/database';
+import { normalizeEgyptianPhone } from '@matjary/eg-geo';
+import type { DbCategory, DbCollection, DbProduct, DbProductReview, DbProductVariant } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { validateWithZod } from '../core/types.js';
@@ -200,6 +201,10 @@ export class CatalogService {
         altText: img.altText,
         webpUrl: img.url.includes('format=webp') ? img.url : `${img.url}?format=webp`,
       })),
+      videoUrl: (rawInput as Record<string, unknown>)?.videoUrl as string | undefined,
+      badge: (rawInput as Record<string, unknown>)?.badge as 'featured' | 'new' | 'best_seller' | undefined,
+      relatedProductIds: (rawInput as Record<string, unknown>)?.relatedProductIds as string[] | undefined,
+      crossSellProductIds: (rawInput as Record<string, unknown>)?.crossSellProductIds as string[] | undefined,
       seoTitle: input.seoTitle ?? input.titleAr,
       seoDescription: input.seoDescription ?? input.descriptionAr?.slice(0, 160),
       variants,
@@ -277,6 +282,10 @@ export class CatalogService {
       product.categoryId = patch.categoryId;
     }
     if (patch.images !== undefined) product.images = patch.images;
+    if (patch.videoUrl !== undefined) product.videoUrl = patch.videoUrl;
+    if (patch.badge !== undefined) product.badge = patch.badge;
+    if (patch.relatedProductIds !== undefined) product.relatedProductIds = patch.relatedProductIds;
+    if (patch.crossSellProductIds !== undefined) product.crossSellProductIds = patch.crossSellProductIds;
     if (patch.seoTitle !== undefined) product.seoTitle = patch.seoTitle;
     if (patch.seoDescription !== undefined) product.seoDescription = patch.seoDescription;
     product.updatedAt = new Date().toISOString();
@@ -411,26 +420,44 @@ export class CatalogService {
   createCollection(
     storeId: string,
     actorId: string,
-    input: { titleAr: string; titleEn?: string; slug: string; productIds?: string[] },
+    input: {
+      titleAr: string;
+      titleEn?: string;
+      slug: string;
+      type?: 'manual' | 'smart';
+      productIds?: string[];
+      rules?: Array<{
+        field: 'price' | 'tag' | 'category' | 'stock';
+        operator: 'equals' | 'greater_than' | 'less_than' | 'contains';
+        value: string | number;
+      }>;
+    },
   ): DbCollection {
     this.database.getStoreOrThrow(storeId);
     if (!input.titleAr || !input.slug) {
       throw new BadRequestException('Collection titleAr and slug are required');
     }
 
+    const type = input.type ?? (input.rules && input.rules.length > 0 ? 'smart' : 'manual');
     const productIds = input.productIds ?? [];
-    for (const pid of productIds) {
-      this.getProduct(storeId, pid);
+    if (type === 'manual') {
+      for (const pid of productIds) {
+        this.getProduct(storeId, pid);
+      }
     }
 
+    const now = new Date().toISOString();
     const collection: DbCollection = {
       id: randomUUID(),
       storeId,
       titleAr: input.titleAr,
       titleEn: input.titleEn,
       slug: input.slug,
+      type,
       productIds: Array.from(new Set(productIds)),
-      createdAt: new Date().toISOString(),
+      rules: input.rules,
+      createdAt: now,
+      updatedAt: now,
     };
     this.database.db.collections.set(collection.id, collection);
 
@@ -441,9 +468,48 @@ export class CatalogService {
       action: 'catalog.collection.created',
       entity: 'collection',
       entityId: collection.id,
+      after: { type, rulesCount: input.rules?.length ?? 0 },
     });
 
     return collection;
+  }
+
+  /**
+   * Retrieves products belonging to a collection, evaluating dynamic rules for smart collections (FR-CAT-006).
+   */
+  getCollectionProducts(storeId: string, collectionId: string): DbProduct[] {
+    const col = this.database.db.assertTenant(storeId, this.database.db.collections.get(collectionId));
+    const allProducts = this.database.db
+      .filterByTenant(storeId, this.database.db.products.values())
+      .filter((p) => p.status === 'active');
+
+    if (col.type === 'smart' && col.rules && col.rules.length > 0) {
+      return allProducts.filter((product) => {
+        return col.rules!.every((rule) => {
+          if (rule.field === 'tag') {
+            const hasTag = product.tags.includes(String(rule.value));
+            return rule.operator === 'equals' || rule.operator === 'contains' ? hasTag : !hasTag;
+          }
+          if (rule.field === 'category') {
+            return product.categoryId === String(rule.value);
+          }
+          if (rule.field === 'price') {
+            const minPrice = Math.min(...product.variants.map((v) => v.pricePiasters));
+            const target = Number(rule.value);
+            if (rule.operator === 'greater_than') return minPrice > target;
+            if (rule.operator === 'less_than') return minPrice < target;
+            return minPrice === target;
+          }
+          if (rule.field === 'stock') {
+            const inStock = product.variants.some((v) => v.stockQty > 0);
+            return rule.value === 'in_stock' || String(rule.value) === 'true' ? inStock : !inStock;
+          }
+          return true;
+        });
+      });
+    }
+
+    return allProducts.filter((p) => col.productIds.includes(p.id));
   }
 
   listCollections(storeId: string): DbCollection[] {
@@ -868,6 +934,167 @@ export class CatalogService {
       }
       throw new BadRequestException(msg);
     }
+  }
+
+  // ========================================================
+  // Phase 2 Sprint 16: Reviews, Recommendations & Quick View
+  // ========================================================
+
+  /**
+   * Submits a customer product review with verified purchase detection (FR-CAT-015).
+   */
+  submitProductReview(
+    storeId: string,
+    input: {
+      productId: string;
+      customerName: string;
+      customerPhone?: string;
+      rating: number;
+      reviewText: string;
+    },
+  ): DbProductReview {
+    this.getProduct(storeId, input.productId);
+    if (input.rating < 1 || input.rating > 5) {
+      throw new BadRequestException('Rating must be between 1 and 5 stars');
+    }
+    if (!input.customerName || !input.reviewText) {
+      throw new BadRequestException('Customer name and review text are required');
+    }
+
+    let verifiedPurchase = false;
+    if (input.customerPhone) {
+      const normPhone = normalizeEgyptianPhone(input.customerPhone);
+      const orders = this.database.db.filterByTenant(storeId, this.database.db.orders.values());
+      verifiedPurchase = orders.some(
+        (o) =>
+          o.customerPhone === (normPhone ?? input.customerPhone) &&
+          (o.status === 'delivered' || o.status === 'completed') &&
+          o.items.some((item) => item.productId === input.productId),
+      );
+    }
+
+    const review: DbProductReview = {
+      id: randomUUID(),
+      storeId,
+      productId: input.productId,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone,
+      rating: Math.round(input.rating),
+      reviewText: input.reviewText.trim(),
+      verifiedPurchase,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.productReviews.set(review.id, review);
+    return review;
+  }
+
+  listProductReviews(
+    storeId: string,
+    productId: string,
+    options?: { includeAllStatuses?: boolean },
+  ): DbProductReview[] {
+    this.getProduct(storeId, productId);
+    let reviews = this.database.db
+      .filterByTenant(storeId, this.database.db.productReviews.values())
+      .filter((r) => r.productId === productId);
+    if (!options?.includeAllStatuses) {
+      reviews = reviews.filter((r) => r.status === 'approved');
+    }
+    return reviews.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  moderateProductReview(
+    storeId: string,
+    actorId: string,
+    reviewId: string,
+    decision: 'approved' | 'rejected',
+  ): DbProductReview {
+    const review = this.database.db.assertTenant(storeId, this.database.db.productReviews.get(reviewId));
+    review.status = decision;
+    review.moderatedAt = new Date().toISOString();
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: `catalog.review.${decision}`,
+      entity: 'product_review',
+      entityId: review.id,
+      after: { status: review.status },
+    });
+
+    return review;
+  }
+
+  /**
+   * Related, upsell, and cross-sell product recommendations (FR-CAT-014).
+   */
+  getProductRecommendations(storeId: string, productId: string) {
+    const product = this.getProduct(storeId, productId);
+    const allProducts = this.database.db
+      .filterByTenant(storeId, this.database.db.products.values())
+      .filter((p) => p.id !== productId && p.status === 'active');
+
+    let related: DbProduct[] = [];
+    if (product.relatedProductIds && product.relatedProductIds.length > 0) {
+      related = allProducts.filter((p) => product.relatedProductIds!.includes(p.id));
+    }
+    if (related.length === 0 && product.categoryId) {
+      related = allProducts.filter((p) => p.categoryId === product.categoryId).slice(0, 4);
+    }
+
+    let crossSells: DbProduct[] = [];
+    if (product.crossSellProductIds && product.crossSellProductIds.length > 0) {
+      crossSells = allProducts.filter((p) => product.crossSellProductIds!.includes(p.id));
+    }
+    if (crossSells.length === 0) {
+      crossSells = allProducts.filter((p) => p.tags.some((t) => product.tags.includes(t))).slice(0, 4);
+    }
+
+    const basePrice = Math.min(...product.variants.map((v) => v.pricePiasters));
+    const upsells = allProducts
+      .filter((p) => Math.min(...p.variants.map((v) => v.pricePiasters)) > basePrice)
+      .slice(0, 4);
+
+    return { related, crossSells, upsells };
+  }
+
+  /**
+   * Quick View payload for modal and mobile sticky cart (FR-STF-012).
+   */
+  getQuickView(storeId: string, productIdOrSlug: string) {
+    const all = this.database.db.filterByTenant(storeId, this.database.db.products.values());
+    const prod = all.find((p) => p.id === productIdOrSlug || p.slug === productIdOrSlug);
+    if (!prod) {
+      throw new NotFoundException(`Product '${productIdOrSlug}' not found`);
+    }
+
+    const minPricePiasters = Math.min(...prod.variants.map((v) => v.pricePiasters));
+    const maxPricePiasters = Math.max(...prod.variants.map((v) => v.pricePiasters));
+    const inStock = prod.variants.some((v) => v.stockQty > 0);
+
+    return {
+      id: prod.id,
+      titleAr: prod.titleAr,
+      titleEn: prod.titleEn,
+      slug: prod.slug,
+      badge: prod.badge,
+      videoUrl: prod.videoUrl,
+      images: prod.images,
+      minPricePiasters,
+      maxPricePiasters,
+      inStock,
+      optionDefinitions: prod.optionDefinitions,
+      variants: prod.variants.map((v) => ({
+        id: v.id,
+        sku: v.sku,
+        pricePiasters: v.pricePiasters,
+        stockQty: v.stockQty,
+        options: v.options,
+      })),
+    };
   }
 
   private parseCsvRow(line: string): string[] {

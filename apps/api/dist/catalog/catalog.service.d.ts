@@ -1,4 +1,4 @@
-import type { DbCategory, DbCollection, DbProduct } from '@matjary/database';
+import type { DbCategory, DbCollection, DbProduct, DbProductReview } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 export interface CsvImportReport {
@@ -69,8 +69,18 @@ export declare class CatalogService {
         titleAr: string;
         titleEn?: string;
         slug: string;
+        type?: 'manual' | 'smart';
         productIds?: string[];
+        rules?: Array<{
+            field: 'price' | 'tag' | 'category' | 'stock';
+            operator: 'equals' | 'greater_than' | 'less_than' | 'contains';
+            value: string | number;
+        }>;
     }): DbCollection;
+    /**
+     * Retrieves products belonging to a collection, evaluating dynamic rules for smart collections (FR-CAT-006).
+     */
+    getCollectionProducts(storeId: string, collectionId: string): DbProduct[];
     listCollections(storeId: string): DbCollection[];
     /**
      * Generates schema.org/Product structured JSON-LD (FR-CAT-007).
@@ -123,6 +133,58 @@ export declare class CatalogService {
         cdnWebpUrl: string;
         cdnAvifUrl: string;
         responsiveSizes: Record<"thumb" | "medium" | "large", string>;
+    };
+    /**
+     * Submits a customer product review with verified purchase detection (FR-CAT-015).
+     */
+    submitProductReview(storeId: string, input: {
+        productId: string;
+        customerName: string;
+        customerPhone?: string;
+        rating: number;
+        reviewText: string;
+    }): DbProductReview;
+    listProductReviews(storeId: string, productId: string, options?: {
+        includeAllStatuses?: boolean;
+    }): DbProductReview[];
+    moderateProductReview(storeId: string, actorId: string, reviewId: string, decision: 'approved' | 'rejected'): DbProductReview;
+    /**
+     * Related, upsell, and cross-sell product recommendations (FR-CAT-014).
+     */
+    getProductRecommendations(storeId: string, productId: string): {
+        related: DbProduct[];
+        crossSells: DbProduct[];
+        upsells: DbProduct[];
+    };
+    /**
+     * Quick View payload for modal and mobile sticky cart (FR-STF-012).
+     */
+    getQuickView(storeId: string, productIdOrSlug: string): {
+        id: string;
+        titleAr: string;
+        titleEn: string | undefined;
+        slug: string;
+        badge: "featured" | "new" | "best_seller" | undefined;
+        videoUrl: string | undefined;
+        images: {
+            url: string;
+            altText?: string;
+            webpUrl?: string;
+        }[];
+        minPricePiasters: number;
+        maxPricePiasters: number;
+        inStock: boolean;
+        optionDefinitions: {
+            name: string;
+            values: string[];
+        }[];
+        variants: {
+            id: string;
+            sku: string;
+            pricePiasters: number;
+            stockQty: number;
+            options: Record<string, string>;
+        }[];
     };
     private parseCsvRow;
     private escapeCsv;

@@ -80,6 +80,21 @@ if [ "$PKG_MGR" = "dnf" ] || [ "$PKG_MGR" = "yum" ]; then
     ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/bin/docker-compose || true
   fi
 
+  # Ensure docker buildx plugin is installed
+  if ! docker buildx version &> /dev/null; then
+    echo -e "${YELLOW}Installing Docker Buildx CLI plugin...${NC}"
+    ARCH=$(uname -m)
+    if [ "$ARCH" = "x86_64" ]; then
+      BUILDX_ARCH="linux-amd64"
+    else
+      BUILDX_ARCH="linux-arm64"
+    fi
+    mkdir -p /usr/local/lib/docker/cli-plugins /usr/lib/docker/cli-plugins
+    curl -fsSL "https://github.com/docker/buildx/releases/download/v0.21.1/buildx-v0.21.1.${BUILDX_ARCH}" -o /usr/local/lib/docker/cli-plugins/docker-buildx
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+    ln -sf /usr/local/lib/docker/cli-plugins/docker-buildx /usr/lib/docker/cli-plugins/docker-buildx || true
+  fi
+
   # Add ec2-user or current user to docker group
   if [ -n "${SUDO_USER:-}" ]; then
     usermod -aG docker "$SUDO_USER" || true

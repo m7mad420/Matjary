@@ -46,6 +46,27 @@ let CustomersController = class CustomersController {
     processDsr(req, body) {
         return this.customers.handleDataSubjectRequest(req.storeId, req.user.id, body);
     }
+    requestOtp(req, body) {
+        return this.customers.requestCustomerOtp(req.storeId, body.phone);
+    }
+    verifyOtp(req, body) {
+        return this.customers.verifyCustomerOtp(req.storeId, body.phone, body.code);
+    }
+    addWishlist(req, id, productId) {
+        return this.customers.addToWishlist(req.storeId, id, productId);
+    }
+    removeWishlist(req, id, productId) {
+        return this.customers.removeFromWishlist(req.storeId, id, productId);
+    }
+    getWishlist(req, id) {
+        return { wishlist: this.customers.getWishlist(req.storeId, id) };
+    }
+    addAddress(req, id, body) {
+        return this.customers.addSavedAddress(req.storeId, id, body.address);
+    }
+    listAddresses(req, id) {
+        return this.customers.listSavedAddresses(req.storeId, id);
+    }
 };
 exports.CustomersController = CustomersController;
 __decorate([
@@ -120,6 +141,79 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], CustomersController.prototype, "processDsr", null);
+__decorate([
+    (0, common_1.Post)('auth/otp/request'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Request customer mobile OTP for storefront passwordless login (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "requestOtp", null);
+__decorate([
+    (0, common_1.Post)('auth/otp/verify'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Verify customer mobile OTP and get session token (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "verifyOtp", null);
+__decorate([
+    (0, common_1.Post)(':id/wishlist/:productId'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Add product to customer wishlist (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Param)('productId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "addWishlist", null);
+__decorate([
+    (0, common_1.Delete)(':id/wishlist/:productId'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Remove product from customer wishlist (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Param)('productId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "removeWishlist", null);
+__decorate([
+    (0, common_1.Get)(':id/wishlist'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Get customer wishlist product IDs (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "getWishlist", null);
+__decorate([
+    (0, common_1.Post)(':id/addresses'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Add saved customer shipping address (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "addAddress", null);
+__decorate([
+    (0, common_1.Get)(':id/addresses'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List customer saved shipping addresses (FR-STF-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CustomersController.prototype, "listAddresses", null);
 exports.CustomersController = CustomersController = __decorate([
     (0, swagger_1.ApiTags)('Customer Management (CRM & PDPL)'),
     (0, swagger_1.ApiBearerAuth)(),

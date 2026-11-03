@@ -435,4 +435,135 @@ export class CustomersService {
 
     return { dsr, anonymized: true, customerId: customer.id };
   }
+
+  // ========================================================
+  // Phase 2 Sprint 16: Customer Accounts, OTP & Wishlist (FR-STF-009)
+  // ========================================================
+
+  /**
+   * Request customer mobile OTP for passwordless login on storefront (FR-STF-009).
+   */
+  async requestCustomerOtp(storeId: string, rawPhone: string): Promise<{ sent: true; phone: string }> {
+    this.database.getStoreOrThrow(storeId);
+    const phone = normalizeEgyptianPhone(rawPhone);
+    if (!phone) {
+      throw new BadRequestException('Invalid Egyptian mobile number');
+    }
+
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    const now = Date.now();
+    this.database.db.otps.set(`${storeId}:customer:${phone}`, {
+      code,
+      expiresAt: now + 5 * 60 * 1000,
+      attempts: 0,
+      windowStart: now,
+    });
+
+    await this.database.adapters.sms.sendMessage({
+      storeId,
+      recipientPhone: phone,
+      messageText: `رمز التحقق الخاص بك لمتجر متجري هو: ${code}`,
+    });
+
+    return { sent: true, phone };
+  }
+
+  /**
+   * Verify customer OTP and issue authenticated session (FR-STF-009).
+   */
+  verifyCustomerOtp(storeId: string, rawPhone: string, code: string): { customer: DbCustomer; token: string } {
+    this.database.getStoreOrThrow(storeId);
+    const phone = normalizeEgyptianPhone(rawPhone);
+    if (!phone) {
+      throw new BadRequestException('Invalid Egyptian mobile number');
+    }
+
+    const otpKey = `${storeId}:customer:${phone}`;
+    const otp = this.database.db.otps.get(otpKey);
+    if (!otp) {
+      throw new BadRequestException('No OTP was requested for this phone number');
+    }
+    if (Date.now() > otp.expiresAt) {
+      this.database.db.otps.delete(otpKey);
+      throw new BadRequestException('OTP has expired');
+    }
+    otp.attempts++;
+    if (otp.attempts > 5) {
+      this.database.db.otps.delete(otpKey);
+      throw new BadRequestException('Too many invalid attempts');
+    }
+    if (otp.code !== code.trim()) {
+      throw new BadRequestException('Invalid OTP code');
+    }
+    this.database.db.otps.delete(otpKey);
+
+    let customer = this.findByPhone(storeId, phone);
+    if (!customer) {
+      const now = new Date().toISOString();
+      customer = {
+        id: randomUUID(),
+        storeId,
+        name: 'عميل متجر',
+        phone,
+        tags: [],
+        addresses: [],
+        savedAddresses: [],
+        wishlistProductIds: [],
+        isBlocked: false,
+        marketingConsent: true,
+        consentTimestamp: now,
+        whatsappOptedOut: false,
+        totalOrders: 0,
+        totalSpentPiasters: 0,
+        createdAt: now,
+      };
+      this.database.db.customers.set(customer.id, customer);
+    }
+
+    const token = `cust_${customer.id}_${randomUUID().replace(/-/g, '')}`;
+    return { customer, token };
+  }
+
+  /**
+   * Manage customer wishlist (FR-STF-009).
+   */
+  addToWishlist(storeId: string, customerId: string, productId: string): string[] {
+    const customer = this.getCustomer(storeId, customerId);
+    customer.wishlistProductIds = customer.wishlistProductIds ?? [];
+    if (!customer.wishlistProductIds.includes(productId)) {
+      customer.wishlistProductIds.push(productId);
+    }
+    return customer.wishlistProductIds;
+  }
+
+  removeFromWishlist(storeId: string, customerId: string, productId: string): string[] {
+    const customer = this.getCustomer(storeId, customerId);
+    customer.wishlistProductIds = customer.wishlistProductIds ?? [];
+    customer.wishlistProductIds = customer.wishlistProductIds.filter((id) => id !== productId);
+    return customer.wishlistProductIds;
+  }
+
+  getWishlist(storeId: string, customerId: string): string[] {
+    const customer = this.getCustomer(storeId, customerId);
+    return customer.wishlistProductIds ?? [];
+  }
+
+  /**
+   * Manage saved shipping addresses (FR-STF-009).
+   */
+  addSavedAddress(
+    storeId: string,
+    customerId: string,
+    address: Record<string, unknown>,
+  ): Array<Record<string, unknown>> {
+    const customer = this.getCustomer(storeId, customerId);
+    customer.savedAddresses = customer.savedAddresses ?? [];
+    customer.savedAddresses.push(structuredClone(address));
+    return customer.savedAddresses;
+  }
+
+  listSavedAddresses(storeId: string, customerId: string): Array<Record<string, unknown>> {
+    const customer = this.getCustomer(storeId, customerId);
+    return customer.savedAddresses ?? [];
+  }
 }

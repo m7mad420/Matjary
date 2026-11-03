@@ -82,6 +82,7 @@ class MatjaryDatabase {
     categories = new Map();
     collections = new Map();
     products = new Map();
+    productReviews = new Map();
     variants = new Map();
     stockMovements = [];
     customers = new Map();

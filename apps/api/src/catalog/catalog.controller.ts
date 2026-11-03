@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { DbProduct } from '@matjary/database';
-import { RequirePermissions } from '../core/auth.decorators.js';
+import { OwnerOrAdminOnly, Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
 import type { ApiRequest } from '../core/types.js';
 import { CatalogService } from './catalog.service.js';
@@ -125,6 +125,66 @@ export class CatalogController {
     @Body() body: { titleAr: string; titleEn?: string; slug: string; productIds?: string[] },
   ) {
     return this.catalog.createCollection(req.storeId!, req.user!.id, body);
+  }
+
+  @Get('collections/:id/products')
+  @Public()
+  @ApiOperation({ summary: 'Get products in collection, evaluating smart rules if automated (FR-CAT-006)' })
+  getCollectionProducts(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.catalog.getCollectionProducts(req.storeId!, id);
+  }
+
+  @Post('reviews')
+  @Public()
+  @ApiOperation({ summary: 'Submit product review with verified purchase detection (FR-CAT-015)' })
+  submitReview(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      productId: string;
+      customerName: string;
+      customerPhone?: string;
+      rating: number;
+      reviewText: string;
+    },
+  ) {
+    return this.catalog.submitProductReview(req.storeId!, body);
+  }
+
+  @Get('products/:id/reviews')
+  @Public()
+  @ApiOperation({ summary: 'List approved customer reviews for a product (FR-CAT-015)' })
+  listReviews(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Query('all') all?: string,
+  ) {
+    return this.catalog.listProductReviews(req.storeId!, id, { includeAllStatuses: all === 'true' });
+  }
+
+  @Put('reviews/:id/moderate')
+  @RequirePermissions('products:edit')
+  @ApiOperation({ summary: 'Moderate customer product review (approve or reject) (FR-CAT-015)' })
+  moderateReview(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body() body: { decision: 'approved' | 'rejected' },
+  ) {
+    return this.catalog.moderateProductReview(req.storeId!, req.user!.id, id, body.decision);
+  }
+
+  @Get('products/:id/recommendations')
+  @Public()
+  @ApiOperation({ summary: 'Get related, cross-sell, and upsell product recommendations (FR-CAT-014)' })
+  getRecommendations(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.catalog.getProductRecommendations(req.storeId!, id);
+  }
+
+  @Get('products/:idOrSlug/quick-view')
+  @Public()
+  @ApiOperation({ summary: 'Get compact quick view payload for modal or mobile sticky cart (FR-STF-012)' })
+  getQuickView(@Req() req: ApiRequest, @Param('idOrSlug') idOrSlug: string) {
+    return this.catalog.getQuickView(req.storeId!, idOrSlug);
   }
 
   @Post('media/presign')

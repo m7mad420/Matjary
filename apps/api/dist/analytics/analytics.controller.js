@@ -32,6 +32,21 @@ let AnalyticsController = class AnalyticsController {
     getProductsInventory(req) {
         return this.analytics.getProductsAndInventoryReports(req.storeId);
     }
+    getFunnel(req, periodDays) {
+        return this.analytics.getConversionFunnel(req.storeId, periodDays ? Number(periodDays) : 30);
+    }
+    getCodDetailed(req) {
+        return this.analytics.getDetailedCodPerformanceReport(req.storeId);
+    }
+    getCustomerReport(req) {
+        return this.analytics.getCustomerAnalyticsReport(req.storeId);
+    }
+    getProfitMargin(req) {
+        return this.analytics.getProfitAndMarginReport(req.storeId);
+    }
+    getTrafficSources(req) {
+        return this.analytics.getTrafficSourceAnalytics(req.storeId);
+    }
     exportCsv(req, type = 'sales_by_day') {
         return {
             reportType: type,
@@ -69,6 +84,52 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], AnalyticsController.prototype, "getProductsInventory", null);
+__decorate([
+    (0, common_1.Get)('funnel'),
+    (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Conversion Funnel: sessions -> views -> cart -> checkout -> purchase (FR-ANL-003)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('periodDays')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], AnalyticsController.prototype, "getFunnel", null);
+__decorate([
+    (0, common_1.Get)('cod-detailed'),
+    (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Detailed COD performance report by governorate and courier (FR-ANL-004)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AnalyticsController.prototype, "getCodDetailed", null);
+__decorate([
+    (0, common_1.Get)('customers-report'),
+    (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Customer analytics: new vs returning, top spenders, 30/60/90-day retention (FR-ANL-006)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AnalyticsController.prototype, "getCustomerReport", null);
+__decorate([
+    (0, common_1.Get)('profit-margin'),
+    (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Profit reports using cost price (gross profit & margin %) (FR-ANL-007)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AnalyticsController.prototype, "getProfitMargin", null);
+__decorate([
+    (0, common_1.Get)('traffic-sources'),
+    (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Traffic source & UTM campaign attribution analytics (FR-ANL-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AnalyticsController.prototype, "getTrafficSources", null);
 __decorate([
     (0, common_1.Get)('export/csv'),
     (0, auth_decorators_js_1.RequirePermissions)('analytics:view'),

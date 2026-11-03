@@ -68,6 +68,24 @@ let CatalogController = class CatalogController {
     createCollection(req, body) {
         return this.catalog.createCollection(req.storeId, req.user.id, body);
     }
+    getCollectionProducts(req, id) {
+        return this.catalog.getCollectionProducts(req.storeId, id);
+    }
+    submitReview(req, body) {
+        return this.catalog.submitProductReview(req.storeId, body);
+    }
+    listReviews(req, id, all) {
+        return this.catalog.listProductReviews(req.storeId, id, { includeAllStatuses: all === 'true' });
+    }
+    moderateReview(req, id, body) {
+        return this.catalog.moderateProductReview(req.storeId, req.user.id, id, body.decision);
+    }
+    getRecommendations(req, id) {
+        return this.catalog.getProductRecommendations(req.storeId, id);
+    }
+    getQuickView(req, idOrSlug) {
+        return this.catalog.getQuickView(req.storeId, idOrSlug);
+    }
     presignUpload(req, body) {
         return this.catalog.createSignedMediaUpload(req.storeId, body);
     }
@@ -222,6 +240,68 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], CatalogController.prototype, "createCollection", null);
+__decorate([
+    (0, common_1.Get)('collections/:id/products'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Get products in collection, evaluating smart rules if automated (FR-CAT-006)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "getCollectionProducts", null);
+__decorate([
+    (0, common_1.Post)('reviews'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Submit product review with verified purchase detection (FR-CAT-015)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "submitReview", null);
+__decorate([
+    (0, common_1.Get)('products/:id/reviews'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List approved customer reviews for a product (FR-CAT-015)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Query)('all')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "listReviews", null);
+__decorate([
+    (0, common_1.Put)('reviews/:id/moderate'),
+    (0, auth_decorators_js_1.RequirePermissions)('products:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Moderate customer product review (approve or reject) (FR-CAT-015)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "moderateReview", null);
+__decorate([
+    (0, common_1.Get)('products/:id/recommendations'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Get related, cross-sell, and upsell product recommendations (FR-CAT-014)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "getRecommendations", null);
+__decorate([
+    (0, common_1.Get)('products/:idOrSlug/quick-view'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Get compact quick view payload for modal or mobile sticky cart (FR-STF-012)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('idOrSlug')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "getQuickView", null);
 __decorate([
     (0, common_1.Post)('media/presign'),
     (0, auth_decorators_js_1.RequirePermissions)('products:create'),

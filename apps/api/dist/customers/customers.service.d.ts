@@ -39,6 +39,8 @@ export declare class CustomersService {
         totalSpentPiasters: number;
         refusedDeliveriesCount?: number;
         lastOrderAt?: string;
+        savedAddresses?: Array<Record<string, unknown>>;
+        wishlistProductIds?: string[];
         createdAt: string;
     };
     /**
@@ -129,5 +131,30 @@ export declare class CustomersService {
         whatsappMessagesCount?: undefined;
         customer?: undefined;
     };
+    /**
+     * Request customer mobile OTP for passwordless login on storefront (FR-STF-009).
+     */
+    requestCustomerOtp(storeId: string, rawPhone: string): Promise<{
+        sent: true;
+        phone: string;
+    }>;
+    /**
+     * Verify customer OTP and issue authenticated session (FR-STF-009).
+     */
+    verifyCustomerOtp(storeId: string, rawPhone: string, code: string): {
+        customer: DbCustomer;
+        token: string;
+    };
+    /**
+     * Manage customer wishlist (FR-STF-009).
+     */
+    addToWishlist(storeId: string, customerId: string, productId: string): string[];
+    removeFromWishlist(storeId: string, customerId: string, productId: string): string[];
+    getWishlist(storeId: string, customerId: string): string[];
+    /**
+     * Manage saved shipping addresses (FR-STF-009).
+     */
+    addSavedAddress(storeId: string, customerId: string, address: Record<string, unknown>): Array<Record<string, unknown>>;
+    listSavedAddresses(storeId: string, customerId: string): Array<Record<string, unknown>>;
 }
 //# sourceMappingURL=customers.service.d.ts.map

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '../core/auth.decorators.js';
+import { Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
 import type { ApiRequest } from '../core/types.js';
 import { CustomersService } from './customers.service.js';
@@ -81,5 +81,66 @@ export class CustomersController {
     },
   ) {
     return this.customers.handleDataSubjectRequest(req.storeId!, req.user!.id, body);
+  }
+
+  @Post('auth/otp/request')
+  @Public()
+  @ApiOperation({ summary: 'Request customer mobile OTP for storefront passwordless login (FR-STF-009)' })
+  requestOtp(@Req() req: ApiRequest, @Body() body: { phone: string }) {
+    return this.customers.requestCustomerOtp(req.storeId!, body.phone);
+  }
+
+  @Post('auth/otp/verify')
+  @Public()
+  @ApiOperation({ summary: 'Verify customer mobile OTP and get session token (FR-STF-009)' })
+  verifyOtp(@Req() req: ApiRequest, @Body() body: { phone: string; code: string }) {
+    return this.customers.verifyCustomerOtp(req.storeId!, body.phone, body.code);
+  }
+
+  @Post(':id/wishlist/:productId')
+  @Public()
+  @ApiOperation({ summary: 'Add product to customer wishlist (FR-STF-009)' })
+  addWishlist(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Param('productId') productId: string,
+  ) {
+    return this.customers.addToWishlist(req.storeId!, id, productId);
+  }
+
+  @Delete(':id/wishlist/:productId')
+  @Public()
+  @ApiOperation({ summary: 'Remove product from customer wishlist (FR-STF-009)' })
+  removeWishlist(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Param('productId') productId: string,
+  ) {
+    return this.customers.removeFromWishlist(req.storeId!, id, productId);
+  }
+
+  @Get(':id/wishlist')
+  @Public()
+  @ApiOperation({ summary: 'Get customer wishlist product IDs (FR-STF-009)' })
+  getWishlist(@Req() req: ApiRequest, @Param('id') id: string) {
+    return { wishlist: this.customers.getWishlist(req.storeId!, id) };
+  }
+
+  @Post(':id/addresses')
+  @Public()
+  @ApiOperation({ summary: 'Add saved customer shipping address (FR-STF-009)' })
+  addAddress(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body() body: { address: Record<string, unknown> },
+  ) {
+    return this.customers.addSavedAddress(req.storeId!, id, body.address);
+  }
+
+  @Get(':id/addresses')
+  @Public()
+  @ApiOperation({ summary: 'List customer saved shipping addresses (FR-STF-009)' })
+  listAddresses(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.customers.listSavedAddresses(req.storeId!, id);
   }
 }

@@ -34,6 +34,8 @@ export declare class CustomersController {
         totalSpentPiasters: number;
         refusedDeliveriesCount?: number;
         lastOrderAt?: string;
+        savedAddresses?: Array<Record<string, unknown>>;
+        wishlistProductIds?: string[];
         createdAt: string;
     };
     updateCustomer(req: ApiRequest, id: string, body: {
@@ -101,5 +103,27 @@ export declare class CustomersController {
         whatsappMessagesCount?: undefined;
         customer?: undefined;
     };
+    requestOtp(req: ApiRequest, body: {
+        phone: string;
+    }): Promise<{
+        sent: true;
+        phone: string;
+    }>;
+    verifyOtp(req: ApiRequest, body: {
+        phone: string;
+        code: string;
+    }): {
+        customer: import("@matjary/database").DbCustomer;
+        token: string;
+    };
+    addWishlist(req: ApiRequest, id: string, productId: string): string[];
+    removeWishlist(req: ApiRequest, id: string, productId: string): string[];
+    getWishlist(req: ApiRequest, id: string): {
+        wishlist: string[];
+    };
+    addAddress(req: ApiRequest, id: string, body: {
+        address: Record<string, unknown>;
+    }): Record<string, unknown>[];
+    listAddresses(req: ApiRequest, id: string): Record<string, unknown>[];
 }
 //# sourceMappingURL=customers.controller.d.ts.map

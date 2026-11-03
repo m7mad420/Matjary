@@ -171,8 +171,15 @@ export interface DbCollection {
     titleAr: string;
     titleEn?: string;
     slug: string;
+    type?: 'manual' | 'smart';
     productIds: string[];
+    rules?: Array<{
+        field: 'price' | 'tag' | 'category' | 'stock';
+        operator: 'equals' | 'greater_than' | 'less_than' | 'contains';
+        value: string | number;
+    }>;
     createdAt: string;
+    updatedAt?: string;
 }
 export interface DbProductVariant {
     id: string;
@@ -211,6 +218,10 @@ export interface DbProduct {
         altText?: string;
         webpUrl?: string;
     }>;
+    videoUrl?: string;
+    badge?: 'featured' | 'new' | 'best_seller';
+    relatedProductIds?: string[];
+    crossSellProductIds?: string[];
     seoTitle?: string;
     seoDescription?: string;
     variants: DbProductVariant[];
@@ -245,6 +256,8 @@ export interface DbCustomer {
     totalSpentPiasters: number;
     refusedDeliveriesCount?: number;
     lastOrderAt?: string;
+    savedAddresses?: Array<Record<string, unknown>>;
+    wishlistProductIds?: string[];
     createdAt: string;
 }
 export interface DbShippingZone {
@@ -359,6 +372,9 @@ export interface DbOrder {
     };
     customerCancellationRequested?: boolean;
     customerCancellationReason?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
     items: DbOrderItem[];
     events: DbOrderEvent[];
     createdAt: string;
@@ -696,6 +712,19 @@ export interface DbWaBroadcastCampaign {
     createdAt: string;
     updatedAt: string;
 }
+export interface DbProductReview {
+    id: string;
+    storeId: string;
+    productId: string;
+    customerName: string;
+    customerPhone?: string;
+    rating: number;
+    reviewText: string;
+    verifiedPurchase: boolean;
+    status: 'pending' | 'approved' | 'rejected';
+    createdAt: string;
+    moderatedAt?: string;
+}
 export interface EncryptedVaultRecord {
     storeId: string;
     provider: string;
@@ -739,6 +768,7 @@ export declare class MatjaryDatabase {
     readonly categories: Map<string, DbCategory>;
     readonly collections: Map<string, DbCollection>;
     readonly products: Map<string, DbProduct>;
+    readonly productReviews: Map<string, DbProductReview>;
     readonly variants: Map<string, DbProductVariant>;
     readonly stockMovements: DbStockMovement[];
     readonly customers: Map<string, DbCustomer>;

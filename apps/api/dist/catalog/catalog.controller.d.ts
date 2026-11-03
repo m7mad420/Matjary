@@ -56,6 +56,50 @@ export declare class CatalogController {
         slug: string;
         productIds?: string[];
     }): import("@matjary/database").DbCollection;
+    getCollectionProducts(req: ApiRequest, id: string): DbProduct[];
+    submitReview(req: ApiRequest, body: {
+        productId: string;
+        customerName: string;
+        customerPhone?: string;
+        rating: number;
+        reviewText: string;
+    }): import("@matjary/database").DbProductReview;
+    listReviews(req: ApiRequest, id: string, all?: string): import("@matjary/database").DbProductReview[];
+    moderateReview(req: ApiRequest, id: string, body: {
+        decision: 'approved' | 'rejected';
+    }): import("@matjary/database").DbProductReview;
+    getRecommendations(req: ApiRequest, id: string): {
+        related: DbProduct[];
+        crossSells: DbProduct[];
+        upsells: DbProduct[];
+    };
+    getQuickView(req: ApiRequest, idOrSlug: string): {
+        id: string;
+        titleAr: string;
+        titleEn: string | undefined;
+        slug: string;
+        badge: "featured" | "new" | "best_seller" | undefined;
+        videoUrl: string | undefined;
+        images: {
+            url: string;
+            altText?: string;
+            webpUrl?: string;
+        }[];
+        minPricePiasters: number;
+        maxPricePiasters: number;
+        inStock: boolean;
+        optionDefinitions: {
+            name: string;
+            values: string[];
+        }[];
+        variants: {
+            id: string;
+            sku: string;
+            pricePiasters: number;
+            stockQty: number;
+            options: Record<string, string>;
+        }[];
+    };
     presignUpload(req: ApiRequest, body: {
         filename: string;
         mimeType: string;

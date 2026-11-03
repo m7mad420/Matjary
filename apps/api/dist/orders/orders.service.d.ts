@@ -158,7 +158,7 @@ export declare class OrdersService {
         status?: undefined;
     } | {
         updatedCount: number;
-        status: "cancelled" | "refunded" | "delivered" | "returned" | "pending_payment" | "pending_confirmation" | "completed" | "returned_to_sender" | "failed_attempt" | "new" | "out_for_delivery" | "confirmed" | "processing" | "ready_to_ship" | "shipped" | "return_requested";
+        status: "cancelled" | "refunded" | "delivered" | "returned" | "pending_payment" | "pending_confirmation" | "completed" | "returned_to_sender" | "failed_attempt" | "confirmed" | "new" | "out_for_delivery" | "processing" | "ready_to_ship" | "shipped" | "return_requested";
         format?: undefined;
         invoices?: undefined;
     }>;

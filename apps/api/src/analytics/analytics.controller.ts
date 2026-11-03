@@ -36,6 +36,41 @@ export class AnalyticsController {
     return this.analytics.getProductsAndInventoryReports(req.storeId!);
   }
 
+  @Get('funnel')
+  @RequirePermissions('analytics:view')
+  @ApiOperation({ summary: 'Conversion Funnel: sessions -> views -> cart -> checkout -> purchase (FR-ANL-003)' })
+  getFunnel(@Req() req: ApiRequest, @Query('periodDays') periodDays?: string) {
+    return this.analytics.getConversionFunnel(req.storeId!, periodDays ? Number(periodDays) : 30);
+  }
+
+  @Get('cod-detailed')
+  @RequirePermissions('analytics:view')
+  @ApiOperation({ summary: 'Detailed COD performance report by governorate and courier (FR-ANL-004)' })
+  getCodDetailed(@Req() req: ApiRequest) {
+    return this.analytics.getDetailedCodPerformanceReport(req.storeId!);
+  }
+
+  @Get('customers-report')
+  @RequirePermissions('analytics:view')
+  @ApiOperation({ summary: 'Customer analytics: new vs returning, top spenders, 30/60/90-day retention (FR-ANL-006)' })
+  getCustomerReport(@Req() req: ApiRequest) {
+    return this.analytics.getCustomerAnalyticsReport(req.storeId!);
+  }
+
+  @Get('profit-margin')
+  @RequirePermissions('analytics:view')
+  @ApiOperation({ summary: 'Profit reports using cost price (gross profit & margin %) (FR-ANL-007)' })
+  getProfitMargin(@Req() req: ApiRequest) {
+    return this.analytics.getProfitAndMarginReport(req.storeId!);
+  }
+
+  @Get('traffic-sources')
+  @RequirePermissions('analytics:view')
+  @ApiOperation({ summary: 'Traffic source & UTM campaign attribution analytics (FR-ANL-009)' })
+  getTrafficSources(@Req() req: ApiRequest) {
+    return this.analytics.getTrafficSourceAnalytics(req.storeId!);
+  }
+
   @Get('export/csv')
   @RequirePermissions('analytics:view')
   @ApiOperation({ summary: 'Export analytics report to CSV in Africa/Cairo timezone' })

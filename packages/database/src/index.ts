@@ -163,8 +163,15 @@ export interface DbCollection {
   titleAr: string;
   titleEn?: string;
   slug: string;
+  type?: 'manual' | 'smart';
   productIds: string[];
+  rules?: Array<{
+    field: 'price' | 'tag' | 'category' | 'stock';
+    operator: 'equals' | 'greater_than' | 'less_than' | 'contains';
+    value: string | number;
+  }>;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface DbProductVariant {
@@ -198,6 +205,10 @@ export interface DbProduct {
   categoryId?: string;
   optionDefinitions: Array<{ name: string; values: string[] }>;
   images: Array<{ url: string; altText?: string; webpUrl?: string }>;
+  videoUrl?: string;
+  badge?: 'featured' | 'new' | 'best_seller';
+  relatedProductIds?: string[];
+  crossSellProductIds?: string[];
   seoTitle?: string;
   seoDescription?: string;
   variants: DbProductVariant[];
@@ -234,6 +245,8 @@ export interface DbCustomer {
   totalSpentPiasters: number;
   refusedDeliveriesCount?: number;
   lastOrderAt?: string;
+  savedAddresses?: Array<Record<string, unknown>>;
+  wishlistProductIds?: string[];
   createdAt: string;
 }
 
@@ -350,6 +363,9 @@ export interface DbOrder {
   };
   customerCancellationRequested?: boolean;
   customerCancellationReason?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
   items: DbOrderItem[];
   events: DbOrderEvent[];
   createdAt: string;
@@ -690,6 +706,20 @@ export interface DbWaBroadcastCampaign {
   updatedAt: string;
 }
 
+export interface DbProductReview {
+  id: string;
+  storeId: string;
+  productId: string;
+  customerName: string;
+  customerPhone?: string;
+  rating: number; // 1 to 5
+  reviewText: string;
+  verifiedPurchase: boolean;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  moderatedAt?: string;
+}
+
 export interface EncryptedVaultRecord {
   storeId: string;
   provider: string;
@@ -771,6 +801,7 @@ export class MatjaryDatabase {
   readonly categories = new Map<string, DbCategory>();
   readonly collections = new Map<string, DbCollection>();
   readonly products = new Map<string, DbProduct>();
+  readonly productReviews = new Map<string, DbProductReview>();
   readonly variants = new Map<string, DbProductVariant>();
   readonly stockMovements: DbStockMovement[] = [];
   readonly customers = new Map<string, DbCustomer>();
