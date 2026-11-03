@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  output: process.env.VERCEL ? undefined : 'standalone',
   reactStrictMode: true,
   transpilePackages: ['@matjary/ui', '@matjary/i18n', '@matjary/money', '@matjary/schemas', '@matjary/themes', '@matjary/eg-geo'],
   images: {

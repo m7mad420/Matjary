@@ -5,3 +5,4 @@
   "buildCommand": "pnpm run build:packages && pnpm --filter @matjary/storefront build",
   "outputDirectory": "apps/storefront/.next"
 }
+
