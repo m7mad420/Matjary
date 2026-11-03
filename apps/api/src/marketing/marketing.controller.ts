@@ -106,4 +106,52 @@ export class MarketingController {
   exportStoreData(@Req() req: ApiRequest) {
     return this.marketing.exportFullStoreData(req.storeId!, req.user!.id);
   }
+
+  // ============================================================================
+  // Phase 2 — Growth Release: Abandoned Cart Recovery (FR-MKT-003, FR-WAP-010)
+  // ============================================================================
+
+  @Public()
+  @Post('abandoned/track')
+  @ApiOperation({ summary: 'Track abandoned checkout session (FR-MKT-003)' })
+  trackAbandoned(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      customerPhone: string;
+      customerName?: string;
+      customerEmail?: string;
+      marketingConsent?: boolean;
+      items: Array<{ productId: string; variantId: string; title: string; pricePiasters: number; quantity: number }>;
+      subtotalPiasters: number;
+      recoveryDiscountCode?: string;
+    },
+  ) {
+    return this.marketing.recordAbandonedCheckout(req.storeId!, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('abandoned')
+  @RequirePermissions('marketing:view')
+  @ApiOperation({ summary: 'List abandoned checkout sessions' })
+  listAbandoned(@Req() req: ApiRequest, @Query('status') status?: string) {
+    return this.marketing.listAbandonedCheckouts(req.storeId!, status);
+  }
+
+  @ApiBearerAuth()
+  @Post('abandoned/:id/recover')
+  @RequirePermissions('marketing:create')
+  @ApiOperation({ summary: 'Trigger automated abandoned cart recovery via WhatsApp or Email (FR-WAP-010)' })
+  recoverAbandoned(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body() body?: { channel?: 'whatsapp' | 'email'; discountCode?: string },
+  ) {
+    return this.marketing.triggerAbandonedCartRecovery(
+      req.storeId!,
+      id,
+      body?.channel ?? 'whatsapp',
+      body?.discountCode,
+    );
+  }
 }
