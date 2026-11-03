@@ -13,9 +13,9 @@ import { KashierGatewayAdapter, FawryOutletAdapter, BnplProviderAdapter } from '
 test('Matjary Phase 2 Growth Release — Sprints 10–11 Test Suite', async (t) => {
   const dbService = new DatabaseService();
   const entitlements = new EntitlementsService(dbService);
-  const inventory = new InventoryService(dbService);
-  const customers = new CustomersService(dbService);
   const notifications = new NotificationsService(dbService);
+  const inventory = new InventoryService(dbService, notifications);
+  const customers = new CustomersService(dbService);
   const marketing = new MarketingService(dbService);
   const whatsapp = new WhatsappService(dbService, entitlements, customers, inventory, notifications);
   const payments = new PaymentsService(dbService, entitlements, whatsapp, notifications, marketing);
