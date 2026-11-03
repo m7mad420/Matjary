@@ -437,9 +437,15 @@ let WhatsappService = class WhatsappService {
                 const customerPhone = (0, eg_geo_1.normalizeEgyptianPhone)(inbound.from) ?? inbound.from;
                 const rawText = (inbound.buttonReply?.title ?? inbound.text ?? '').trim();
                 const buttonId = inbound.buttonReply?.id ?? '';
+                const conversation = this.getOrCreateConversation(storeId, customerPhone);
+                conversation.lastMessageSnippet = (rawText || buttonId).slice(0, 80);
+                conversation.lastMessageAt = new Date().toISOString();
+                conversation.unreadCount += 1;
+                conversation.updatedAt = conversation.lastMessageAt;
                 this.database.db.waMessages.push({
                     id: (0, node_crypto_1.randomUUID)(),
                     storeId,
+                    conversationId: conversation.id,
                     customerPhone,
                     direction: 'inbound',
                     content: rawText || buttonId,
@@ -578,6 +584,183 @@ let WhatsappService = class WhatsappService {
     listMessages(storeId, orderId) {
         const msgs = this.database.db.filterByTenant(storeId, this.database.db.waMessages);
         return orderId ? msgs.filter((m) => m.orderId === orderId) : msgs;
+    }
+    // ============================================================================
+    // Phase 2 — Growth Release: WhatsApp Shared Team Inbox & Merchant Alerts (FR-WAP-009, 017)
+    // ============================================================================
+    /**
+     * Retrieves or initializes a two-way WhatsApp conversation thread with a customer (FR-WAP-009).
+     */
+    getOrCreateConversation(storeId, customerPhone, customerName, customerId) {
+        const cleanPhone = customerPhone.replace(/\D/g, '');
+        for (const conv of this.database.db.waConversations.values()) {
+            if (conv.storeId === storeId && conv.customerPhone.replace(/\D/g, '') === cleanPhone) {
+                if (customerName && !conv.customerName)
+                    conv.customerName = customerName;
+                if (customerId && !conv.customerId)
+                    conv.customerId = customerId;
+                return conv;
+            }
+        }
+        const conv = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            customerPhone,
+            customerName: customerName || 'زبون متجر',
+            customerId,
+            status: 'open',
+            lastMessageSnippet: '',
+            lastMessageAt: new Date().toISOString(),
+            unreadCount: 0,
+            tags: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        this.database.db.waConversations.set(conv.id, conv);
+        return conv;
+    }
+    /**
+     * Lists customer WhatsApp conversations in the merchant shared team inbox (FR-WAP-009).
+     */
+    listConversations(storeId, filters) {
+        return this.database.db
+            .filterByTenant(storeId, this.database.db.waConversations.values())
+            .filter((c) => {
+            if (filters?.status && c.status !== filters.status)
+                return false;
+            if (filters?.assignedStaffId && c.assignedStaffId !== filters.assignedStaffId)
+                return false;
+            return true;
+        })
+            .sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
+    }
+    /**
+     * Gets single conversation details along with linked customer & recent orders.
+     */
+    getConversationDetails(storeId, conversationId) {
+        const conv = this.database.db.assertTenant(storeId, this.database.db.waConversations.get(conversationId));
+        const messages = this.database.db
+            .filterByTenant(storeId, this.database.db.waMessages)
+            .filter((m) => m.conversationId === conversationId || m.customerPhone === conv.customerPhone)
+            .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+        const orders = this.database.db
+            .filterByTenant(storeId, this.database.db.orders.values())
+            .filter((o) => o.customerPhone === conv.customerPhone)
+            .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+            .slice(0, 5);
+        return { conversation: conv, messages, recentOrders: orders };
+    }
+    /**
+     * Sends a team member reply to the customer on WhatsApp from the Shared Inbox (FR-WAP-009).
+     */
+    async sendTeamInboxReply(storeId, conversationId, text, staffUser, mediaUrl) {
+        const conv = this.database.db.assertTenant(storeId, this.database.db.waConversations.get(conversationId));
+        const conn = this.database.db.waConnections.get(storeId);
+        if (!conn) {
+            throw new common_1.BadRequestException('WhatsApp account not connected for this store');
+        }
+        const overage = this.meterWhatsappMessage(storeId, conn, 'UTILITY');
+        const waResult = await this.database.adapters.whatsapp.sendTextMessage(conv.customerPhone, text);
+        const msg = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            conversationId,
+            customerPhone: conv.customerPhone,
+            direction: 'outbound',
+            content: text,
+            mediaUrl,
+            waMessageId: waResult.messageId,
+            status: 'delivered',
+            costPiasters: overage,
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.waMessages.push(msg);
+        conv.lastMessageSnippet = text.slice(0, 80);
+        conv.lastMessageAt = msg.createdAt;
+        conv.updatedAt = msg.createdAt;
+        if (conv.status === 'pending') {
+            conv.status = 'open';
+        }
+        return { success: true, message: msg };
+    }
+    /**
+     * Assigns an inbox conversation to a staff member (FR-WAP-009).
+     */
+    assignConversation(storeId, conversationId, staffId, staffName) {
+        const conv = this.database.db.assertTenant(storeId, this.database.db.waConversations.get(conversationId));
+        conv.assignedStaffId = staffId;
+        conv.assignedStaffName = staffName;
+        conv.updatedAt = new Date().toISOString();
+        return conv;
+    }
+    /**
+     * Updates conversation triage status (open, pending, resolved).
+     */
+    updateConversationStatus(storeId, conversationId, status) {
+        const conv = this.database.db.assertTenant(storeId, this.database.db.waConversations.get(conversationId));
+        conv.status = status;
+        conv.updatedAt = new Date().toISOString();
+        return conv;
+    }
+    /**
+     * Returns store quick replies or default Egyptian Arabic templates.
+     */
+    getQuickReplies(storeId) {
+        const store = this.database.getStoreOrThrow(storeId);
+        if (store.settings.quickReplies && store.settings.quickReplies.length > 0) {
+            return store.settings.quickReplies;
+        }
+        return [
+            {
+                id: 'qr-1',
+                shortcut: '/welcome',
+                title: 'ترحيب بالعميل',
+                textAr: 'أهلاً بك في متجرنا! يسعدنا تواصلك معنا، كيف يمكننا مساعدتك اليوم؟ 😊',
+            },
+            {
+                id: 'qr-2',
+                shortcut: '/instapay',
+                title: 'بيانات الدفع عبر إنستاباي',
+                textAr: `بيانات التحويل عبر إنستاباي الخاصة بنا: ${store.settings.instapayAddress || 'matjary@instapay'}، برجاء إرسال صورة الإيصال بعد التحويل للتأكيد.`,
+            },
+            {
+                id: 'qr-3',
+                shortcut: '/shipping',
+                title: 'مدة وتكلفة الشحن',
+                textAr: 'التوصيل متاح لجميع محافظات مصر خلال 2-4 أيام عمل عبر شركة بوسطة، والدفع عند الاستلام متاح.',
+            },
+            {
+                id: 'qr-4',
+                shortcut: '/returns',
+                title: 'سياسة الاستبدال والاسترجاع',
+                textAr: 'الاسترجاع والاستبدال متاح خلال 14 يوماً من استلام الطلب بشرط سلامة المنتج وغلافه الأصلي.',
+            },
+        ];
+    }
+    /**
+     * Configures merchant alerts sent to their own WhatsApp for new orders & low stock (FR-WAP-017).
+     */
+    async notifyMerchantAlert(storeId, alertType, payload) {
+        const store = this.database.getStoreOrThrow(storeId);
+        const config = store.settings.merchantAlertsWhatsapp;
+        if (!config?.enabled || !config.phone) {
+            return { sent: false, reason: 'alerts_disabled' };
+        }
+        let alertText = '';
+        if (alertType === 'new_order' && config.notifyOnNewOrder) {
+            alertText = `🔔 *طلب جديد #${payload.orderNumber}!*\nالعميل: ${payload.customerName}\nالإجمالي: ${payload.totalEgp} ج.م.\nيمكنك مراجعة الطلب الآن من لوحة التحكم.`;
+        }
+        else if (alertType === 'low_stock' && config.notifyOnLowStock) {
+            alertText = `⚠️ *تنبيه نفاد كمية!*\nالمنتج: ${payload.productName}\nالمخزون المتبقي: ${payload.currentStock} قطعة فقط!`;
+        }
+        else if (alertType === 'cancellation' && config.notifyOnCancellation) {
+            alertText = `❌ *إلغاء طلب #${payload.orderNumber}*\nقام العميل ${payload.customerName} بإلغاء الطلب عبر واتساب.`;
+        }
+        if (!alertText) {
+            return { sent: false, reason: 'event_toggle_off' };
+        }
+        const res = await this.database.adapters.whatsapp.sendTextMessage(config.phone, alertText);
+        return { sent: true, recipient: config.phone, messageId: res.messageId };
     }
     meterWhatsappMessage(storeId, conn, category) {
         const plan = this.entitlements.getActivePlan(storeId);

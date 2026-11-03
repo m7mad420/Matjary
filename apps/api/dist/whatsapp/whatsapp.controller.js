@@ -59,6 +59,30 @@ let WhatsappController = class WhatsappController {
     sweepTimeouts(req) {
         return this.whatsapp.sweepUnconfirmedCodOrders(Date.now(), req.storeId);
     }
+    // ============================================================================
+    // Phase 2 — Growth Release: Shared Team Inbox & Alerts (FR-WAP-009, 017)
+    // ============================================================================
+    listConversations(req, status, assignedStaffId) {
+        return this.whatsapp.listConversations(req.storeId, { status, assignedStaffId });
+    }
+    getConversation(req, id) {
+        return this.whatsapp.getConversationDetails(req.storeId, id);
+    }
+    replyConversation(req, id, body) {
+        return this.whatsapp.sendTeamInboxReply(req.storeId, id, body.text, req.user ? { id: req.user.id, name: req.user.name } : undefined, body.mediaUrl);
+    }
+    assignConversation(req, id, body) {
+        return this.whatsapp.assignConversation(req.storeId, id, body.staffId, body.staffName);
+    }
+    updateStatus(req, id, body) {
+        return this.whatsapp.updateConversationStatus(req.storeId, id, body.status);
+    }
+    getQuickReplies(req) {
+        return this.whatsapp.getQuickReplies(req.storeId);
+    }
+    testAlert(req, body) {
+        return this.whatsapp.notifyMerchantAlert(req.storeId, body.alertType, body);
+    }
 };
 exports.WhatsappController = WhatsappController;
 __decorate([
@@ -166,6 +190,86 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], WhatsappController.prototype, "sweepTimeouts", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('inbox/conversations'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List customer WhatsApp conversations in Shared Team Inbox (FR-WAP-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('status')),
+    __param(2, (0, common_1.Query)('assignedStaffId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "listConversations", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('inbox/conversations/:id'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get WhatsApp conversation thread and customer order history (FR-WAP-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "getConversation", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('inbox/conversations/:id/reply'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Send staff reply to customer on WhatsApp from Shared Inbox (FR-WAP-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "replyConversation", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('inbox/conversations/:id/assign'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Assign conversation to a store staff member (FR-WAP-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "assignConversation", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('inbox/conversations/:id/status'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Update conversation status (open, pending, resolved)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "updateStatus", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('quick-replies'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get store WhatsApp quick-reply templates' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "getQuickReplies", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('alerts/test'),
+    (0, auth_decorators_js_1.RequirePermissions)('whatsapp:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Send test merchant notification alert to own WhatsApp (FR-WAP-017)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "testAlert", null);
 exports.WhatsappController = WhatsappController = __decorate([
     (0, swagger_1.ApiTags)('WhatsApp Cloud API & COD Automation'),
     (0, common_1.Controller)('whatsapp'),

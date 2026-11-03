@@ -58,5 +58,47 @@ export declare class WhatsappController {
     sweepTimeouts(req: ApiRequest): Promise<{
         flaggedCount: number;
     }>;
+    listConversations(req: ApiRequest, status?: 'open' | 'pending' | 'resolved', assignedStaffId?: string): import("@matjary/database").DbWaConversation[];
+    getConversation(req: ApiRequest, id: string): {
+        conversation: import("@matjary/database").DbWaConversation;
+        messages: import("@matjary/database").DbWaMessage[];
+        recentOrders: import("@matjary/database").DbOrder[];
+    };
+    replyConversation(req: ApiRequest, id: string, body: {
+        text: string;
+        mediaUrl?: string;
+    }): Promise<{
+        success: boolean;
+        message: import("@matjary/database").DbWaMessage;
+    }>;
+    assignConversation(req: ApiRequest, id: string, body: {
+        staffId: string;
+        staffName: string;
+    }): import("@matjary/database").DbWaConversation;
+    updateStatus(req: ApiRequest, id: string, body: {
+        status: 'open' | 'pending' | 'resolved';
+    }): import("@matjary/database").DbWaConversation;
+    getQuickReplies(req: ApiRequest): {
+        id: string;
+        shortcut: string;
+        title: string;
+        textAr: string;
+        textEn?: string;
+    }[];
+    testAlert(req: ApiRequest, body: {
+        alertType: 'new_order' | 'low_stock' | 'cancellation';
+        orderNumber?: number;
+        totalEgp?: number;
+    }): Promise<{
+        sent: boolean;
+        reason: string;
+        recipient?: undefined;
+        messageId?: undefined;
+    } | {
+        sent: boolean;
+        recipient: string;
+        messageId: string;
+        reason?: undefined;
+    }>;
 }
 //# sourceMappingURL=whatsapp.controller.d.ts.map

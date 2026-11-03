@@ -89,5 +89,68 @@ export declare class PaymentsService {
     listPayments(storeId: string): DbPayment[];
     private findPaymentByProviderRef;
     private resolvePaymobHmacSecret;
+    /**
+     * Connects merchant's Kashier payment gateway credentials (FR-PAY-005 ext).
+     */
+    connectKashier(storeId: string, actorId: string, input: {
+        merchantId: string;
+        apiKey: string;
+        secretKey: string;
+    }): Promise<{
+        connected: boolean;
+        provider: string;
+        merchantId: string;
+    }>;
+    /**
+     * Generates a 10-digit Fawry pay-at-outlet reference code with expiry (FR-PAY-007).
+     */
+    createFawryReference(storeId: string, orderId: string, expiryHours?: number): Promise<import("@matjary/integrations-contracts").FawryReferenceResult>;
+    /**
+     * Calculates BNPL installment plans for valU, Sympl, and Souhoola (FR-PAY-009).
+     */
+    calculateBnplTenure(amountPiasters: number, provider?: 'valu' | 'sympl' | 'souhoola'): import("@matjary/integrations-contracts").BnplTenureOption[];
+    /**
+     * Confirms a BNPL installment checkout transaction (FR-PAY-009).
+     */
+    checkoutBnpl(storeId: string, orderId: string, input: {
+        provider: 'valu' | 'sympl' | 'souhoola';
+        tenureMonths: number;
+        phone: string;
+        otp: string;
+    }): Promise<{
+        success: boolean;
+        transactionRef: string;
+        bnplPlan: {
+            provider: "valu" | "sympl" | "souhoola";
+            tenureMonths: number;
+            monthlyInstallmentPiasters: number;
+            downPaymentPiasters: number;
+        };
+        status: string;
+    }>;
+    /**
+     * Calculates COD partial deposit requirement for an order (FR-PAY-013).
+     */
+    calculateCodPartialDeposit(storeId: string, totalPiasters: number): {
+        required: boolean;
+        depositPiasters: number;
+        balanceDuePiasters: number;
+    };
+    /**
+     * Requests a 4-digit OTP for COD checkout verification (FR-PAY-016).
+     */
+    requestCodCheckoutOtp(storeId: string, phone: string): Promise<{
+        required: boolean;
+        sent: boolean;
+        phone?: undefined;
+    } | {
+        required: boolean;
+        sent: boolean;
+        phone: string;
+    }>;
+    /**
+     * Verifies a COD checkout OTP (FR-PAY-016).
+     */
+    verifyCodCheckoutOtp(storeId: string, phone: string, code: string): boolean;
 }
 //# sourceMappingURL=payments.service.d.ts.map

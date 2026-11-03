@@ -1,4 +1,4 @@
-import type { DbOrder, DbWaConnection, DbWaMessage, DbWaTemplate } from '@matjary/database';
+import type { DbOrder, DbWaConnection, DbWaConversation, DbWaMessage, DbWaTemplate } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -82,6 +82,73 @@ export declare class WhatsappService {
         extraCostPiastersMonth: number;
     };
     listMessages(storeId: string, orderId?: string): DbWaMessage[];
+    /**
+     * Retrieves or initializes a two-way WhatsApp conversation thread with a customer (FR-WAP-009).
+     */
+    getOrCreateConversation(storeId: string, customerPhone: string, customerName?: string, customerId?: string): DbWaConversation;
+    /**
+     * Lists customer WhatsApp conversations in the merchant shared team inbox (FR-WAP-009).
+     */
+    listConversations(storeId: string, filters?: {
+        status?: 'open' | 'pending' | 'resolved';
+        assignedStaffId?: string;
+    }): DbWaConversation[];
+    /**
+     * Gets single conversation details along with linked customer & recent orders.
+     */
+    getConversationDetails(storeId: string, conversationId: string): {
+        conversation: DbWaConversation;
+        messages: DbWaMessage[];
+        recentOrders: DbOrder[];
+    };
+    /**
+     * Sends a team member reply to the customer on WhatsApp from the Shared Inbox (FR-WAP-009).
+     */
+    sendTeamInboxReply(storeId: string, conversationId: string, text: string, staffUser?: {
+        id: string;
+        name: string;
+    }, mediaUrl?: string): Promise<{
+        success: boolean;
+        message: DbWaMessage;
+    }>;
+    /**
+     * Assigns an inbox conversation to a staff member (FR-WAP-009).
+     */
+    assignConversation(storeId: string, conversationId: string, staffId: string, staffName: string): DbWaConversation;
+    /**
+     * Updates conversation triage status (open, pending, resolved).
+     */
+    updateConversationStatus(storeId: string, conversationId: string, status: 'open' | 'pending' | 'resolved'): DbWaConversation;
+    /**
+     * Returns store quick replies or default Egyptian Arabic templates.
+     */
+    getQuickReplies(storeId: string): {
+        id: string;
+        shortcut: string;
+        title: string;
+        textAr: string;
+        textEn?: string;
+    }[];
+    /**
+     * Configures merchant alerts sent to their own WhatsApp for new orders & low stock (FR-WAP-017).
+     */
+    notifyMerchantAlert(storeId: string, alertType: 'new_order' | 'low_stock' | 'cancellation', payload: {
+        orderNumber?: number;
+        totalEgp?: number;
+        customerName?: string;
+        productName?: string;
+        currentStock?: number;
+    }): Promise<{
+        sent: boolean;
+        reason: string;
+        recipient?: undefined;
+        messageId?: undefined;
+    } | {
+        sent: boolean;
+        recipient: string;
+        messageId: string;
+        reason?: undefined;
+    }>;
     private meterWhatsappMessage;
     private resolveStoreIdFromWebhook;
     private findPendingCodOrder;

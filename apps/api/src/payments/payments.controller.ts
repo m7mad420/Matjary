@@ -96,4 +96,82 @@ export class PaymentsController {
       body?.reason,
     );
   }
+
+  // ============================================================================
+  // Phase 2 — Growth Release Endpoints
+  // ============================================================================
+
+  @ApiBearerAuth()
+  @Post('kashier/connect')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Connect merchant Kashier gateway credentials (FR-PAY-005 ext)' })
+  connectKashier(
+    @Req() req: ApiRequest,
+    @Body() body: { merchantId: string; apiKey: string; secretKey: string },
+  ) {
+    return this.payments.connectKashier(req.storeId!, req.user!.id, body);
+  }
+
+  @Public()
+  @Post('fawry/:orderId/reference')
+  @ApiOperation({ summary: 'Generate Fawry pay-at-outlet reference code with expiry (FR-PAY-007)' })
+  fawryReference(
+    @Req() req: ApiRequest,
+    @Param('orderId') orderId: string,
+    @Body() body?: { expiryHours?: number },
+  ) {
+    return this.payments.createFawryReference(req.storeId!, orderId, body?.expiryHours);
+  }
+
+  @Public()
+  @Get('bnpl/tenure')
+  @ApiOperation({ summary: 'Calculate BNPL installment options (valU, Sympl, Souhoola) (FR-PAY-009)' })
+  bnplTenure(
+    @Query('amount') amount: string,
+    @Query('provider') provider?: 'valu' | 'sympl' | 'souhoola',
+  ) {
+    return this.payments.calculateBnplTenure(parseInt(amount || '0', 10), provider);
+  }
+
+  @Public()
+  @Post('bnpl/:orderId/checkout')
+  @ApiOperation({ summary: 'Complete BNPL installment checkout (FR-PAY-009)' })
+  bnplCheckout(
+    @Req() req: ApiRequest,
+    @Param('orderId') orderId: string,
+    @Body() body: { provider: 'valu' | 'sympl' | 'souhoola'; tenureMonths: number; phone: string; otp: string },
+  ) {
+    return this.payments.checkoutBnpl(req.storeId!, orderId, body);
+  }
+
+  @Public()
+  @Get('cod/deposit-calc')
+  @ApiOperation({ summary: 'Calculate COD partial deposit requirements (FR-PAY-013)' })
+  codDepositCalc(
+    @Req() req: ApiRequest,
+    @Query('amount') amount: string,
+  ) {
+    return this.payments.calculateCodPartialDeposit(req.storeId!, parseInt(amount || '0', 10));
+  }
+
+  @Public()
+  @Post('cod/otp/request')
+  @ApiOperation({ summary: 'Request 4-digit OTP for COD checkout verification (FR-PAY-016)' })
+  requestCodOtp(
+    @Req() req: ApiRequest,
+    @Body() body: { phone: string },
+  ) {
+    return this.payments.requestCodCheckoutOtp(req.storeId!, body.phone);
+  }
+
+  @Public()
+  @Post('cod/otp/verify')
+  @ApiOperation({ summary: 'Verify COD checkout OTP (FR-PAY-016)' })
+  verifyCodOtp(
+    @Req() req: ApiRequest,
+    @Body() body: { phone: string; code: string },
+  ) {
+    const valid = this.payments.verifyCodCheckoutOtp(req.storeId!, body.phone, body.code);
+    return { valid };
+  }
 }

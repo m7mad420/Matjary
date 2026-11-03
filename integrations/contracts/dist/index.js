@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ProviderAdapterRegistry = exports.CloudflareCustomDomainAdapter = exports.S3MediaPipelineAdapter = exports.SesEmailAdapter = exports.EgyptianSmsOtpAdapter = exports.WhatsAppCloudAdapter = exports.BostaCourierAdapter = exports.PaymobGatewayAdapter = void 0;
+exports.ProviderAdapterRegistry = exports.CloudflareCustomDomainAdapter = exports.S3MediaPipelineAdapter = exports.SesEmailAdapter = exports.EgyptianSmsOtpAdapter = exports.WhatsAppCloudAdapter = exports.BostaCourierAdapter = exports.BnplProviderAdapter = exports.FawryOutletAdapter = exports.KashierGatewayAdapter = exports.PaymobGatewayAdapter = void 0;
 const node_crypto_1 = require("node:crypto");
 class PaymobGatewayAdapter {
     providerName = 'paymob';
@@ -63,6 +63,143 @@ class PaymobGatewayAdapter {
     }
 }
 exports.PaymobGatewayAdapter = PaymobGatewayAdapter;
+class KashierGatewayAdapter {
+    providerName = 'kashier';
+    simulateOutage = false;
+    setOutageMode(outage) {
+        this.simulateOutage = outage;
+    }
+    async validateCredentials(mid, apiKey) {
+        return mid.trim().length >= 4 && apiKey.trim().length >= 8;
+    }
+    async createPaymentIntent(req) {
+        if (this.simulateOutage) {
+            throw new Error('KASHIER_UPSTREAM_UNAVAILABLE');
+        }
+        const providerRef = `kashier_order_${(0, node_crypto_1.randomUUID)().slice(0, 10)}`;
+        const hash = (0, node_crypto_1.createHmac)('sha256', 'kashier_secret_key')
+            .update(`mid=MID-1234&orderId=${req.orderId}&amount=${req.amountPiasters}&currency=EGP`)
+            .digest('hex');
+        return {
+            paymentId: (0, node_crypto_1.randomUUID)(),
+            providerRef,
+            checkoutUrl: `https://checkout.kashier.io/?merchantId=MID-1234&orderId=${req.orderId}&amount=${req.amountPiasters}&currency=EGP&hash=${hash}`,
+            iframeUrl: `https://checkout.kashier.io/embed/?merchantId=MID-1234&orderId=${req.orderId}&hash=${hash}`,
+            threeDSecureRequired: req.method === 'card',
+        };
+    }
+    async chargeSavedCardToken(token, amountPiasters, _reference) {
+        if (this.simulateOutage || token === 'tok_fail' || amountPiasters <= 0) {
+            return { providerRef: `kashier_fail_${Date.now()}`, status: 'failed' };
+        }
+        return { providerRef: `kashier_rec_${(0, node_crypto_1.randomUUID)().slice(0, 10)}`, status: 'paid' };
+    }
+    verifyWebhookSignature(rawPayload, signature, apiKey) {
+        const computed = (0, node_crypto_1.createHmac)('sha256', apiKey).update(rawPayload).digest('hex');
+        const a = Buffer.from(computed, 'utf8');
+        const b = Buffer.from(signature, 'utf8');
+        return a.length === b.length && (0, node_crypto_1.timingSafeEqual)(a, b);
+    }
+    async refundPayment(providerRef, amountPiasters) {
+        if (this.simulateOutage || amountPiasters <= 0) {
+            throw new Error('KASHIER_REFUND_FAILED');
+        }
+        return {
+            success: true,
+            refundId: `rfnd_kashier_${providerRef}_${(0, node_crypto_1.randomUUID)().slice(0, 6)}`,
+        };
+    }
+}
+exports.KashierGatewayAdapter = KashierGatewayAdapter;
+class FawryOutletAdapter {
+    createReferenceCode(req) {
+        const hours = req.expiryHours && req.expiryHours > 0 ? req.expiryHours : 48;
+        const expiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+        // 10-digit Egyptian Fawry reference code starting with 988 or 999
+        const referenceCode = `988${Math.floor(1000000 + Math.random() * 8999999)}`;
+        return {
+            referenceCode,
+            expiresAt,
+            amountPiasters: req.amountPiasters,
+        };
+    }
+    verifyCallbackSignature(fawryRef, amountPiasters, securityKey, signature) {
+        const payload = `${fawryRef}${amountPiasters}${securityKey}`;
+        const computed = (0, node_crypto_1.createHmac)('sha256', securityKey).update(payload).digest('hex');
+        const a = Buffer.from(computed, 'utf8');
+        const b = Buffer.from(signature, 'utf8');
+        return a.length === b.length && (0, node_crypto_1.timingSafeEqual)(a, b);
+    }
+}
+exports.FawryOutletAdapter = FawryOutletAdapter;
+class BnplProviderAdapter {
+    calculateTenureOptions(amountPiasters, provider) {
+        const options = [];
+        if (!amountPiasters || amountPiasters < 50000) {
+            // Minimum BNPL amount: 500 EGP (50,000 piasters)
+            return options;
+        }
+        if (!provider || provider === 'valu') {
+            // valU: 6, 9, 12, 24 months, 1.5% monthly interest
+            [6, 9, 12, 24].forEach((months) => {
+                const totalWithInterest = Math.round(amountPiasters * (1 + 0.015 * months));
+                options.push({
+                    provider: 'valu',
+                    tenureMonths: months,
+                    downPaymentPiasters: 0,
+                    monthlyInstallmentPiasters: Math.round(totalWithInterest / months),
+                    adminFeePiasters: 5000, // 50 EGP admin fee
+                    interestRatePercent: 1.5 * months,
+                });
+            });
+        }
+        if (!provider || provider === 'sympl') {
+            // Sympl: 3, 4, 5 interest-free split payments (0% interest, pay on delivery / weekly / monthly)
+            [3, 4, 5].forEach((months) => {
+                options.push({
+                    provider: 'sympl',
+                    tenureMonths: months,
+                    downPaymentPiasters: Math.round(amountPiasters / months),
+                    monthlyInstallmentPiasters: Math.round(amountPiasters / months),
+                    adminFeePiasters: 3000, // 30 EGP
+                    interestRatePercent: 0,
+                });
+            });
+        }
+        if (!provider || provider === 'souhoola') {
+            // Souhoola: 6, 12, 18 months, 1.8% monthly interest
+            [6, 12, 18].forEach((months) => {
+                const totalWithInterest = Math.round(amountPiasters * (1 + 0.018 * months));
+                options.push({
+                    provider: 'souhoola',
+                    tenureMonths: months,
+                    downPaymentPiasters: 0,
+                    monthlyInstallmentPiasters: Math.round(totalWithInterest / months),
+                    adminFeePiasters: 4000,
+                    interestRatePercent: 1.8 * months,
+                });
+            });
+        }
+        return options;
+    }
+    async verifyCustomerEligibility(phone, _provider) {
+        const isMockBlocked = phone.endsWith('000');
+        return {
+            eligible: !isMockBlocked,
+            creditLimitPiasters: isMockBlocked ? 0 : 5000000, // 50,000 EGP limit
+        };
+    }
+    async confirmBnplInstallment(phone, otp, tenureMonths, orderId) {
+        if (otp !== '1234' && otp.length !== 4) {
+            throw new Error('INVALID_BNPL_OTP');
+        }
+        return {
+            success: true,
+            transactionRef: `bnpl_tx_${(0, node_crypto_1.randomUUID)().slice(0, 10)}`,
+        };
+    }
+}
+exports.BnplProviderAdapter = BnplProviderAdapter;
 class BostaCourierAdapter {
     carrierName = 'bosta';
     simulateOutage = false;
@@ -122,6 +259,13 @@ class WhatsAppCloudAdapter {
             providerUsed: 'meta_whatsapp_cloud',
         };
     }
+    async sendTextMessage(recipientPhone, text, storeId = 'system') {
+        return this.sendMessage({
+            storeId,
+            recipientPhone,
+            messageText: text,
+        });
+    }
 }
 exports.WhatsAppCloudAdapter = WhatsAppCloudAdapter;
 class EgyptianSmsOtpAdapter {
@@ -143,6 +287,13 @@ class EgyptianSmsOtpAdapter {
             status: 'sent',
             providerUsed: 'global_sms_fallback',
         };
+    }
+    async sendOtpSms(recipientPhone, code, storeId = 'system') {
+        return this.sendMessage({
+            storeId,
+            recipientPhone,
+            messageText: `رمز التحقق الخاص بك هو: ${code}. لا تشارك هذا الرمز مع أحد.`,
+        });
     }
 }
 exports.EgyptianSmsOtpAdapter = EgyptianSmsOtpAdapter;
@@ -214,6 +365,8 @@ exports.CloudflareCustomDomainAdapter = CloudflareCustomDomainAdapter;
 class ProviderAdapterRegistry {
     payments = new Map();
     couriers = new Map();
+    fawry = new FawryOutletAdapter();
+    bnpl = new BnplProviderAdapter();
     whatsapp = new WhatsAppCloudAdapter();
     sms = new EgyptianSmsOtpAdapter();
     email = new SesEmailAdapter();
@@ -221,6 +374,7 @@ class ProviderAdapterRegistry {
     cloudflare = new CloudflareCustomDomainAdapter();
     constructor() {
         this.registerPaymentGateway(new PaymobGatewayAdapter());
+        this.registerPaymentGateway(new KashierGatewayAdapter());
         this.registerCourier(new BostaCourierAdapter());
     }
     registerPaymentGateway(adapter) {

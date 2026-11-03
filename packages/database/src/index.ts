@@ -50,6 +50,23 @@ export interface DbStore {
     instapayAddress?: string;
     hideOutOfStock: boolean;
     lowStockThreshold: number;
+    kashierEnabled?: boolean;
+    fawryEnabled?: boolean;
+    fawryExpiryHours?: number;
+    bnplEnabled?: boolean;
+    bnplProviders?: Array<'valu' | 'sympl' | 'souhoola'>;
+    codPartialDepositEnabled?: boolean;
+    codPartialDepositType?: 'fixed' | 'percentage';
+    codPartialDepositValue?: number;
+    codOtpVerificationEnabled?: boolean;
+    merchantAlertsWhatsapp?: {
+      enabled: boolean;
+      phone?: string;
+      notifyOnNewOrder: boolean;
+      notifyOnLowStock: boolean;
+      notifyOnCancellation: boolean;
+    };
+    quickReplies?: Array<{ id: string; shortcut: string; title: string; textAr: string; textEn?: string }>;
   };
   taxSettings: {
     taxEnabled: boolean;
@@ -303,6 +320,34 @@ export interface DbOrder {
   unconfirmedFlagged: boolean;
   stockReserved: boolean;
   reservationExpiresAt?: number;
+  depositRequiredPiasters?: number;
+  depositPaidPiasters?: number;
+  codBalanceDuePiasters?: number;
+  fawryReferenceCode?: string;
+  fawryExpiresAt?: string;
+  bnplPlan?: {
+    provider: 'valu' | 'sympl' | 'souhoola';
+    tenureMonths: number;
+    monthlyInstallmentPiasters: number;
+    downPaymentPiasters: number;
+  };
+  riskScore?: number;
+  riskFlags?: string[];
+  tags?: string[];
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  codOtpVerified?: boolean;
+  returnRequest?: {
+    id: string;
+    status: 'requested' | 'approved' | 'rejected' | 'completed';
+    reason: string;
+    items: Array<{ sku: string; quantity: number }>;
+    refundPiasters: number;
+    requestedAt: string;
+    resolvedAt?: string;
+  };
+  customerCancellationRequested?: boolean;
+  customerCancellationReason?: string;
   items: DbOrderItem[];
   events: DbOrderEvent[];
   createdAt: string;
@@ -390,14 +435,33 @@ export interface DbWaTemplate {
   metaStatus: 'pending' | 'approved' | 'rejected';
 }
 
+export interface DbWaConversation {
+  id: string;
+  storeId: string;
+  customerPhone: string;
+  customerName?: string;
+  customerId?: string;
+  status: 'open' | 'pending' | 'resolved';
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  lastMessageSnippet: string;
+  lastMessageAt: string;
+  unreadCount: number;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DbWaMessage {
   id: string;
   storeId: string;
+  conversationId?: string;
   orderId?: string;
   customerPhone: string;
   direction: 'outbound' | 'inbound';
   templateName?: string;
   content: string;
+  mediaUrl?: string;
   waMessageId: string;
   status: 'sent' | 'delivered' | 'read' | 'failed';
   costPiasters: number;
@@ -610,6 +674,7 @@ export class MatjaryDatabase {
   readonly pages = new Map<string, DbStorePage>();
   readonly waConnections = new Map<string, DbWaConnection>();
   readonly waTemplates = new Map<string, DbWaTemplate>();
+  readonly waConversations = new Map<string, DbWaConversation>();
   readonly waMessages: DbWaMessage[] = [];
   readonly subscriptions = new Map<string, DbSubscription>();
   readonly subscriptionInvoices = new Map<string, DbSubscriptionInvoice>();

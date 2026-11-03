@@ -95,6 +95,7 @@ class MatjaryDatabase {
     pages = new Map();
     waConnections = new Map();
     waTemplates = new Map();
+    waConversations = new Map();
     waMessages = [];
     subscriptions = new Map();
     subscriptionInvoices = new Map();

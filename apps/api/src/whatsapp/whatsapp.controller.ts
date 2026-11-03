@@ -121,4 +121,89 @@ export class WhatsappController {
   sweepTimeouts(@Req() req: ApiRequest) {
     return this.whatsapp.sweepUnconfirmedCodOrders(Date.now(), req.storeId!);
   }
+
+  // ============================================================================
+  // Phase 2 — Growth Release: Shared Team Inbox & Alerts (FR-WAP-009, 017)
+  // ============================================================================
+
+  @ApiBearerAuth()
+  @Get('inbox/conversations')
+  @RequirePermissions('whatsapp:view')
+  @ApiOperation({ summary: 'List customer WhatsApp conversations in Shared Team Inbox (FR-WAP-009)' })
+  listConversations(
+    @Req() req: ApiRequest,
+    @Query('status') status?: 'open' | 'pending' | 'resolved',
+    @Query('assignedStaffId') assignedStaffId?: string,
+  ) {
+    return this.whatsapp.listConversations(req.storeId!, { status, assignedStaffId });
+  }
+
+  @ApiBearerAuth()
+  @Get('inbox/conversations/:id')
+  @RequirePermissions('whatsapp:view')
+  @ApiOperation({ summary: 'Get WhatsApp conversation thread and customer order history (FR-WAP-009)' })
+  getConversation(@Req() req: ApiRequest, @Query('id') id: string) {
+    return this.whatsapp.getConversationDetails(req.storeId!, id);
+  }
+
+  @ApiBearerAuth()
+  @Post('inbox/conversations/:id/reply')
+  @RequirePermissions('whatsapp:create')
+  @ApiOperation({ summary: 'Send staff reply to customer on WhatsApp from Shared Inbox (FR-WAP-009)' })
+  replyConversation(
+    @Req() req: ApiRequest,
+    @Query('id') id: string,
+    @Body() body: { text: string; mediaUrl?: string },
+  ) {
+    return this.whatsapp.sendTeamInboxReply(
+      req.storeId!,
+      id,
+      body.text,
+      req.user ? { id: req.user.id, name: req.user.name } : undefined,
+      body.mediaUrl,
+    );
+  }
+
+  @ApiBearerAuth()
+  @Post('inbox/conversations/:id/assign')
+  @RequirePermissions('whatsapp:edit')
+  @ApiOperation({ summary: 'Assign conversation to a store staff member (FR-WAP-009)' })
+  assignConversation(
+    @Req() req: ApiRequest,
+    @Query('id') id: string,
+    @Body() body: { staffId: string; staffName: string },
+  ) {
+    return this.whatsapp.assignConversation(req.storeId!, id, body.staffId, body.staffName);
+  }
+
+  @ApiBearerAuth()
+  @Post('inbox/conversations/:id/status')
+  @RequirePermissions('whatsapp:edit')
+  @ApiOperation({ summary: 'Update conversation status (open, pending, resolved)' })
+  updateStatus(
+    @Req() req: ApiRequest,
+    @Query('id') id: string,
+    @Body() body: { status: 'open' | 'pending' | 'resolved' },
+  ) {
+    return this.whatsapp.updateConversationStatus(req.storeId!, id, body.status);
+  }
+
+  @ApiBearerAuth()
+  @Get('quick-replies')
+  @RequirePermissions('whatsapp:view')
+  @ApiOperation({ summary: 'Get store WhatsApp quick-reply templates' })
+  getQuickReplies(@Req() req: ApiRequest) {
+    return this.whatsapp.getQuickReplies(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Post('alerts/test')
+  @RequirePermissions('whatsapp:create')
+  @ApiOperation({ summary: 'Send test merchant notification alert to own WhatsApp (FR-WAP-017)' })
+  testAlert(
+    @Req() req: ApiRequest,
+    @Body() body: { alertType: 'new_order' | 'low_stock' | 'cancellation'; orderNumber?: number; totalEgp?: number },
+  ) {
+    return this.whatsapp.notifyMerchantAlert(req.storeId!, body.alertType, body);
+  }
 }

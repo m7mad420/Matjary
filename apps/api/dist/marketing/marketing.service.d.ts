@@ -72,6 +72,29 @@ export declare class MarketingService {
             instapayAddress?: string;
             hideOutOfStock: boolean;
             lowStockThreshold: number;
+            kashierEnabled?: boolean;
+            fawryEnabled?: boolean;
+            fawryExpiryHours?: number;
+            bnplEnabled?: boolean;
+            bnplProviders?: Array<"valu" | "sympl" | "souhoola">;
+            codPartialDepositEnabled?: boolean;
+            codPartialDepositType?: "fixed" | "percentage";
+            codPartialDepositValue?: number;
+            codOtpVerificationEnabled?: boolean;
+            merchantAlertsWhatsapp?: {
+                enabled: boolean;
+                phone?: string;
+                notifyOnNewOrder: boolean;
+                notifyOnLowStock: boolean;
+                notifyOnCancellation: boolean;
+            };
+            quickReplies?: Array<{
+                id: string;
+                shortcut: string;
+                title: string;
+                textAr: string;
+                textEn?: string;
+            }>;
         };
         taxSettings: {
             taxEnabled: boolean;
@@ -114,6 +137,29 @@ export declare class MarketingService {
             instapayAddress?: string;
             hideOutOfStock: boolean;
             lowStockThreshold: number;
+            kashierEnabled?: boolean;
+            fawryEnabled?: boolean;
+            fawryExpiryHours?: number;
+            bnplEnabled?: boolean;
+            bnplProviders?: Array<"valu" | "sympl" | "souhoola">;
+            codPartialDepositEnabled?: boolean;
+            codPartialDepositType?: "fixed" | "percentage";
+            codPartialDepositValue?: number;
+            codOtpVerificationEnabled?: boolean;
+            merchantAlertsWhatsapp?: {
+                enabled: boolean;
+                phone?: string;
+                notifyOnNewOrder: boolean;
+                notifyOnLowStock: boolean;
+                notifyOnCancellation: boolean;
+            };
+            quickReplies?: Array<{
+                id: string;
+                shortcut: string;
+                title: string;
+                textAr: string;
+                textEn?: string;
+            }>;
         };
         taxSettings: {
             taxEnabled: boolean;
@@ -158,6 +204,29 @@ export declare class MarketingService {
                 instapayAddress?: string;
                 hideOutOfStock: boolean;
                 lowStockThreshold: number;
+                kashierEnabled?: boolean;
+                fawryEnabled?: boolean;
+                fawryExpiryHours?: number;
+                bnplEnabled?: boolean;
+                bnplProviders?: Array<"valu" | "sympl" | "souhoola">;
+                codPartialDepositEnabled?: boolean;
+                codPartialDepositType?: "fixed" | "percentage";
+                codPartialDepositValue?: number;
+                codOtpVerificationEnabled?: boolean;
+                merchantAlertsWhatsapp?: {
+                    enabled: boolean;
+                    phone?: string;
+                    notifyOnNewOrder: boolean;
+                    notifyOnLowStock: boolean;
+                    notifyOnCancellation: boolean;
+                };
+                quickReplies?: Array<{
+                    id: string;
+                    shortcut: string;
+                    title: string;
+                    textAr: string;
+                    textEn?: string;
+                }>;
             };
             taxSettings: {
                 taxEnabled: boolean;

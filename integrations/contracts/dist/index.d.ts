@@ -49,6 +49,59 @@ export declare class PaymobGatewayAdapter implements IPaymentGatewayAdapter {
         refundId: string;
     }>;
 }
+export declare class KashierGatewayAdapter implements IPaymentGatewayAdapter {
+    readonly providerName = "kashier";
+    private simulateOutage;
+    setOutageMode(outage: boolean): void;
+    validateCredentials(mid: string, apiKey: string): Promise<boolean>;
+    createPaymentIntent(req: PaymentIntentRequest): Promise<PaymentIntentResult>;
+    chargeSavedCardToken(token: string, amountPiasters: number, _reference: string): Promise<{
+        providerRef: string;
+        status: 'paid' | 'failed';
+    }>;
+    verifyWebhookSignature(rawPayload: string, signature: string, apiKey: string): boolean;
+    refundPayment(providerRef: string, amountPiasters: number): Promise<{
+        success: boolean;
+        refundId: string;
+    }>;
+}
+export interface FawryReferenceRequest {
+    storeId: string;
+    orderId: string;
+    orderNumber: number;
+    customerPhone: string;
+    customerName: string;
+    amountPiasters: number;
+    expiryHours?: number;
+}
+export interface FawryReferenceResult {
+    referenceCode: string;
+    expiresAt: string;
+    amountPiasters: number;
+}
+export declare class FawryOutletAdapter {
+    createReferenceCode(req: FawryReferenceRequest): FawryReferenceResult;
+    verifyCallbackSignature(fawryRef: string, amountPiasters: number, securityKey: string, signature: string): boolean;
+}
+export interface BnplTenureOption {
+    provider: 'valu' | 'sympl' | 'souhoola';
+    tenureMonths: number;
+    downPaymentPiasters: number;
+    monthlyInstallmentPiasters: number;
+    adminFeePiasters: number;
+    interestRatePercent: number;
+}
+export declare class BnplProviderAdapter {
+    calculateTenureOptions(amountPiasters: number, provider?: 'valu' | 'sympl' | 'souhoola'): BnplTenureOption[];
+    verifyCustomerEligibility(phone: string, _provider: 'valu' | 'sympl' | 'souhoola'): Promise<{
+        eligible: boolean;
+        creditLimitPiasters: number;
+    }>;
+    confirmBnplInstallment(phone: string, otp: string, tenureMonths: number, orderId: string): Promise<{
+        success: boolean;
+        transactionRef: string;
+    }>;
+}
 export interface CreateShipmentRequest {
     storeId: string;
     orderNumber: string;
@@ -120,11 +173,13 @@ export declare class WhatsAppCloudAdapter implements IMessagingAdapter {
     setOutageMode(outage: boolean): void;
     verifyWebhookSignature(rawPayload: string, signatureHeader: string, appSecret: string): boolean;
     sendMessage(req: SendMessageRequest): Promise<SendMessageResult>;
+    sendTextMessage(recipientPhone: string, text: string, storeId?: string): Promise<SendMessageResult>;
 }
 export declare class EgyptianSmsOtpAdapter implements IMessagingAdapter {
     private primaryDown;
     setPrimaryOutage(down: boolean): void;
     sendMessage(req: SendMessageRequest): Promise<SendMessageResult>;
+    sendOtpSms(recipientPhone: string, code: string, storeId?: string): Promise<SendMessageResult>;
 }
 export declare class SesEmailAdapter {
     sendTransactionalEmail(params: {
@@ -167,6 +222,8 @@ export declare class CloudflareCustomDomainAdapter {
 export declare class ProviderAdapterRegistry {
     private readonly payments;
     private readonly couriers;
+    readonly fawry: FawryOutletAdapter;
+    readonly bnpl: BnplProviderAdapter;
     readonly whatsapp: WhatsAppCloudAdapter;
     readonly sms: EgyptianSmsOtpAdapter;
     readonly email: SesEmailAdapter;

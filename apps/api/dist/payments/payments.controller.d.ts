@@ -52,5 +52,56 @@ export declare class PaymentsController {
         totalRefundedPiasters: number;
         status: "refunded" | "partially_refunded";
     }>;
+    connectKashier(req: ApiRequest, body: {
+        merchantId: string;
+        apiKey: string;
+        secretKey: string;
+    }): Promise<{
+        connected: boolean;
+        provider: string;
+        merchantId: string;
+    }>;
+    fawryReference(req: ApiRequest, orderId: string, body?: {
+        expiryHours?: number;
+    }): Promise<import("@matjary/integrations-contracts").FawryReferenceResult>;
+    bnplTenure(amount: string, provider?: 'valu' | 'sympl' | 'souhoola'): import("@matjary/integrations-contracts").BnplTenureOption[];
+    bnplCheckout(req: ApiRequest, orderId: string, body: {
+        provider: 'valu' | 'sympl' | 'souhoola';
+        tenureMonths: number;
+        phone: string;
+        otp: string;
+    }): Promise<{
+        success: boolean;
+        transactionRef: string;
+        bnplPlan: {
+            provider: "valu" | "sympl" | "souhoola";
+            tenureMonths: number;
+            monthlyInstallmentPiasters: number;
+            downPaymentPiasters: number;
+        };
+        status: string;
+    }>;
+    codDepositCalc(req: ApiRequest, amount: string): {
+        required: boolean;
+        depositPiasters: number;
+        balanceDuePiasters: number;
+    };
+    requestCodOtp(req: ApiRequest, body: {
+        phone: string;
+    }): Promise<{
+        required: boolean;
+        sent: boolean;
+        phone?: undefined;
+    } | {
+        required: boolean;
+        sent: boolean;
+        phone: string;
+    }>;
+    verifyCodOtp(req: ApiRequest, body: {
+        phone: string;
+        code: string;
+    }): {
+        valid: boolean;
+    };
 }
 //# sourceMappingURL=payments.controller.d.ts.map
