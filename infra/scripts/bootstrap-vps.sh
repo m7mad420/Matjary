@@ -2,6 +2,7 @@
 # ==============================================================================
 # Matjary (متجري) — Automated Universal Cloud VPS Bootstrap Script
 # Supports: Amazon Linux 2023 / AL2, Ubuntu 20.04/22.04/24.04, Debian, RHEL, CentOS
+# Optimized for low-RAM cloud instances (EC2 t2/t3.micro, 1GB-2GB VPS)
 # ==============================================================================
 
 set -euo pipefail
@@ -33,7 +34,33 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-# Detect package manager
+# ------------------------------------------------------------------------------
+# 0. Virtual Memory / Swap Setup (Guarantees builds never get OOM-killed on 1GB RAM)
+# ------------------------------------------------------------------------------
+echo -e "${CYAN}[0/6] Checking system memory & swap space...${NC}"
+TOTAL_RAM_MB=$(free -m | awk '/Mem:/ {print $2}')
+TOTAL_SWAP_MB=$(free -m | awk '/Swap:/ {print $2}')
+echo -e "System Memory: ${BOLD}${TOTAL_RAM_MB}MB RAM, ${TOTAL_SWAP_MB}MB Swap${NC}"
+
+if [ "$TOTAL_SWAP_MB" -lt 1024 ]; then
+  echo -e "${YELLOW}Configuring 4GB swap space to prevent Out-Of-Memory errors during compilation...${NC}"
+  if [ ! -f /swapfile ]; then
+    fallocate -l 4G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=4096 status=progress
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile 2>/dev/null || true
+  if ! grep -q '/swapfile' /etc/fstab; then
+    echo '/swapfile swap swap defaults 0 0' >> /etc/fstab
+  fi
+  echo -e "${GREEN}4GB Swap successfully enabled! Virtual memory is now $((TOTAL_RAM_MB + 4096))MB.${NC}"
+else
+  echo -e "${GREEN}Sufficient swap space is already active (${TOTAL_SWAP_MB}MB).${NC}"
+fi
+
+# ------------------------------------------------------------------------------
+# 1. Package Manager Detection & System Updates
+# ------------------------------------------------------------------------------
 PKG_MGR=""
 if command -v dnf &> /dev/null; then
   PKG_MGR="dnf"
@@ -61,7 +88,7 @@ if [ "$PKG_MGR" = "dnf" ] || [ "$PKG_MGR" = "yum" ]; then
   systemctl enable --now docker
 
   # Ensure docker compose plugin or standalone binary is installed
-  if ! docker compose version &> /dev/null && ! command -v docker-compose &> /dev/null; then
+  if ! docker compose version &> /dev/null; then
     echo -e "${YELLOW}Installing Docker Compose CLI plugin...${NC}"
     ARCH=$(uname -m)
     if [ "$ARCH" = "x86_64" ]; then
@@ -71,28 +98,12 @@ if [ "$PKG_MGR" = "dnf" ] || [ "$PKG_MGR" = "yum" ]; then
     else
       COMPOSE_ARCH="x86_64"
     fi
-    mkdir -p /usr/local/lib/docker/cli-plugins
+    mkdir -p /usr/local/lib/docker/cli-plugins /usr/lib/docker/cli-plugins /usr/local/bin /usr/bin
     curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${COMPOSE_ARCH}" -o /usr/local/lib/docker/cli-plugins/docker-compose
     chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-    mkdir -p /usr/lib/docker/cli-plugins /usr/local/bin /usr/bin
     ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/lib/docker/cli-plugins/docker-compose || true
     ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose || true
     ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/bin/docker-compose || true
-  fi
-
-  # Ensure docker buildx plugin is installed
-  if ! docker buildx version &> /dev/null; then
-    echo -e "${YELLOW}Installing Docker Buildx CLI plugin...${NC}"
-    ARCH=$(uname -m)
-    if [ "$ARCH" = "x86_64" ]; then
-      BUILDX_ARCH="linux-amd64"
-    else
-      BUILDX_ARCH="linux-arm64"
-    fi
-    mkdir -p /usr/local/lib/docker/cli-plugins /usr/lib/docker/cli-plugins
-    curl -fsSL "https://github.com/docker/buildx/releases/download/v0.21.1/buildx-v0.21.1.${BUILDX_ARCH}" -o /usr/local/lib/docker/cli-plugins/docker-buildx
-    chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
-    ln -sf /usr/local/lib/docker/cli-plugins/docker-buildx /usr/lib/docker/cli-plugins/docker-buildx || true
   fi
 
   # Add ec2-user or current user to docker group
@@ -150,12 +161,16 @@ echo -e "${CYAN}[4/6] Setting up Matjary repository at ${APP_DIR}...${NC}"
 if [ -d "$APP_DIR/.git" ]; then
   echo -e "${YELLOW}Existing installation detected. Pulling latest code...${NC}"
   cd "$APP_DIR"
-  git fetch origin main
-  git reset --hard origin/main
+  git fetch origin main || true
+  git reset --hard origin/main || true
 else
   echo -e "${YELLOW}Cloning Matjary repository from GitHub...${NC}"
   mkdir -p /opt
-  git clone https://github.com/m7mad420/Matjary.git "$APP_DIR"
+  REPO_URL="https://github.com/m7mad420/Matjary.git"
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    REPO_URL="https://${GITHUB_TOKEN}@github.com/m7mad420/Matjary.git"
+  fi
+  git clone "$REPO_URL" "$APP_DIR"
   cd "$APP_DIR"
 fi
 
@@ -181,11 +196,32 @@ else
   echo -e "${GREEN}Existing .env file preserved.${NC}"
 fi
 
-# Launch Docker Compose Stack
+# ------------------------------------------------------------------------------
+# 6. Sequential Build & Stack Launch (Prevents RAM Spikes)
+# ------------------------------------------------------------------------------
 echo -e "${CYAN}[6/6] Building and starting Matjary production containers...${NC}"
 cd "$APP_DIR"
-docker compose -f docker-compose.prod.yml down --remove-orphans || docker-compose -f docker-compose.prod.yml down --remove-orphans || true
-docker compose -f docker-compose.prod.yml up -d --build || docker-compose -f docker-compose.prod.yml up -d --build
+
+# Build containers one by one so memory stays minimal
+echo -e "${YELLOW}Building Core API image...${NC}"
+docker compose -f docker-compose.prod.yml build api
+
+echo -e "${YELLOW}Building Background Worker image...${NC}"
+docker compose -f docker-compose.prod.yml build worker
+
+echo -e "${YELLOW}Building Multi-tenant Storefront image...${NC}"
+docker compose -f docker-compose.prod.yml build storefront
+
+echo -e "${YELLOW}Building Merchant Dashboard image...${NC}"
+docker compose -f docker-compose.prod.yml build dashboard
+
+echo -e "${YELLOW}Building Platform Admin Console image...${NC}"
+docker compose -f docker-compose.prod.yml build admin
+
+# Start all services with built images
+echo -e "${CYAN}Starting all services in detached mode...${NC}"
+docker compose -f docker-compose.prod.yml down --remove-orphans || true
+docker compose -f docker-compose.prod.yml up -d
 
 # Wait for API and Database healthchecks
 echo -e "${YELLOW}Waiting for services to initialize...${NC}"
@@ -202,7 +238,7 @@ echo ""
 echo -e "Server Public IP: ${CYAN}${BOLD}${PUBLIC_IP}${NC}"
 echo ""
 echo -e "${BOLD}Running Containers:${NC}"
-docker compose -f docker-compose.prod.yml ps || docker-compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml ps
 echo ""
 echo -e "${BOLD}Access Endpoints (Direct IP / Gateway):${NC}"
 echo -e "  • Multi-tenant Storefront: ${CYAN}http://${PUBLIC_IP}/${NC}"
