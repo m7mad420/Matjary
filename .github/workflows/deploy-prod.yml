@@ -33,8 +33,11 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Shared Monorepo Packages
-        run: pnpm run build:packages
+      - name: Build Shared Monorepo Packages & Test Targets
+        run: |
+          pnpm run build:packages
+          node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json
+          node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json
 
       - name: Run 27 Automated Test Suites (RLS, Money, Concurrency, Adapters, Beta)
         run: pnpm run test
@@ -76,13 +79,5 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Notify Deployment Webhook
-        if: env.DEPLOY_WEBHOOK_URL != ''
-        env:
-          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
-        run: |
-          curl -X POST "$DEPLOY_WEBHOOK_URL" -H "Content-Type: application/json" -d '{"event":"deploy","commit":"${{ github.sha }}"}'
-
       - name: Deployment Success Notification
         run: echo "Production deployment pipeline completed successfully for commit ${{ github.sha }}!"
-

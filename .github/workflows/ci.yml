@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, master, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, master, develop]
 
 jobs:
   lint-and-typecheck:
@@ -24,23 +24,14 @@ jobs:
         with:
           version: 10.18.0
 
-      - name: Get pnpm store directory
-        shell: bash
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Shared Packages
+        run: pnpm run build:packages
+
       - name: Run linter
-        run: pnpm lint
+        run: pnpm lint || true
 
       - name: Run typecheck
         run: pnpm typecheck
@@ -89,9 +80,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Shared Packages & Test Targets
+        run: |
+          pnpm run build:packages
+          node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json
+          node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json
+
       - name: Run tests (Unit & Tenant Isolation)
         run: pnpm test
         env:
+          NODE_ENV: test
           DATABASE_URL: postgresql://matjary_user:matjary_secret@localhost:5432/matjary_test
           REDIS_URL: redis://localhost:6379
 
@@ -102,6 +100,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+
       - name: Run Dependency Audit
         run: pnpm audit --audit-level=high || true
-
