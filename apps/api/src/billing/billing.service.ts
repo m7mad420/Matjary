@@ -7,7 +7,7 @@ import {
   formatEgp,
 } from '@matjary/money';
 import type { PlanDefinition } from '@matjary/schemas';
-import type { DbSubscriptionInvoice } from '@matjary/database';
+import type { DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
