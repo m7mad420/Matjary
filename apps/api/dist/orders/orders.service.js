@@ -894,7 +894,7 @@ let OrdersService = class OrdersService {
         }
         // Customer history risk (refusal or cancellation rate)
         const customer = this.customers.findByPhone(storeId, params.phone);
-        if (customer && customer.ordersCount > 0) {
+        if (customer && customer.totalOrders > 0) {
             if (customer.refusedDeliveriesCount && customer.refusedDeliveriesCount > 0) {
                 score += 40;
                 flags.push('history_of_refused_delivery');
@@ -914,7 +914,7 @@ let OrdersService = class OrdersService {
         }
         score = Math.min(100, Math.max(0, score));
         const riskTier = score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
-        return { riskScore: score, riskTier, flags };
+        return { riskScore: score, riskTier, riskFlags: flags };
     }
     /**
      * Submits a return or exchange request for an order (FR-ORD-010).
@@ -935,8 +935,8 @@ let OrdersService = class OrdersService {
             refundPiasters += itemRefund;
             returnItems.push({
                 variantId: item.variantId,
-                sku: orderItem.sku,
-                title: orderItem.titleAr,
+                sku: orderItem.skuSnapshot,
+                title: orderItem.titleSnapshot,
                 quantity: item.quantity,
                 refundPiasters: itemRefund,
             });

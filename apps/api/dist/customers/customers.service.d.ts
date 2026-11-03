@@ -37,6 +37,7 @@ export declare class CustomersService {
         whatsappOptedOut: boolean;
         totalOrders: number;
         totalSpentPiasters: number;
+        refusedDeliveriesCount?: number;
         lastOrderAt?: string;
         createdAt: string;
     };

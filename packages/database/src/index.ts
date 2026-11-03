@@ -232,6 +232,7 @@ export interface DbCustomer {
   whatsappOptedOut: boolean;
   totalOrders: number;
   totalSpentPiasters: number;
+  refusedDeliveriesCount?: number;
   lastOrderAt?: string;
   createdAt: string;
 }
@@ -339,7 +340,7 @@ export interface DbOrder {
   codOtpVerified?: boolean;
   returnRequest?: {
     id: string;
-    status: 'requested' | 'approved' | 'rejected' | 'completed';
+    status: 'requested' | 'approved' | 'rejected' | 'received' | 'completed';
     reason: string;
     items: Array<{ sku: string; quantity: number }>;
     refundPiasters: number;

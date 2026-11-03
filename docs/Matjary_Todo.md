@@ -11,7 +11,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
 | Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
-| Phase 2 — Growth Release | Months 6–9 | 14 | 72 | 🚀 In Progress (Setup & Sprints 10–11 Done) |
+| Phase 2 — Growth Release | Months 6–9 | 24 | 72 | 🚀 In Progress (Sprints 10–13 Done) |
 
 ---
 

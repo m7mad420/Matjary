@@ -450,11 +450,11 @@ export class MarketingService {
     if (channel === 'whatsapp') {
       await this.database.adapters.whatsapp.sendTextMessage(record.customerPhone, bodyText, storeId);
     } else if (record.customerEmail) {
-      await this.database.adapters.email.sendTransactionEmail({
-        storeId,
-        recipientEmail: record.customerEmail,
+      await this.database.adapters.email.sendTransactionalEmail({
+        to: record.customerEmail,
         subject: `أكمل طلبك من ${store.name}!`,
         bodyHtml: `<p>${bodyText}</p>`,
+        locale: 'ar',
       });
     }
 
