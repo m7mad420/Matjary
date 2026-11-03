@@ -154,4 +154,119 @@ export class OrdersController {
   ) {
     return this.orders.generatePrintableInvoice(req.storeId!, id, format ?? 'a4', locale);
   }
+
+  // ============================================================================
+  // Phase 2 — Growth Release Endpoints (FR-ORD-010, 012, 013, 015, 016)
+  // ============================================================================
+
+  @ApiBearerAuth()
+  @Post(':id/returns/request')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Submit return or exchange request for order items (FR-ORD-010)' })
+  requestReturn(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      type: 'return' | 'exchange';
+      items: Array<{ variantId: string; quantity: number }>;
+      reason: string;
+      exchangeDetails?: string;
+    },
+  ) {
+    return this.orders.requestReturn(req.storeId!, id, body);
+  }
+
+  @ApiBearerAuth()
+  @Post(':id/returns/:returnId/resolve')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Resolve return request: approve, reject, or receive and restock (FR-ORD-010)' })
+  resolveReturn(
+    @Req() req: ApiRequest,
+    @Param('returnId') returnId: string,
+    @Body() body: { action: 'approve' | 'reject' | 'receive_and_restock'; notes?: string },
+  ) {
+    return this.orders.resolveReturn(req.storeId!, returnId, req.user!.id, body.action, body.notes);
+  }
+
+  @ApiBearerAuth()
+  @Get('returns/list')
+  @RequirePermissions('orders:view')
+  @ApiOperation({ summary: 'List store return and exchange requests (FR-ORD-010)' })
+  listReturns(@Req() req: ApiRequest, @Query('status') status?: string) {
+    return this.orders.listReturns(req.storeId!, status);
+  }
+
+  @ApiBearerAuth()
+  @Post(':id/cod/status')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Update COD courier collection and settlement status (FR-ORD-012)' })
+  updateCodStatus(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body() body: { status: 'pending_collection' | 'collected_by_courier' | 'settled_to_merchant' | 'disputed'; notes?: string },
+  ) {
+    return this.orders.updateCodCollectionStatus(req.storeId!, id, body.status, body.notes);
+  }
+
+  @ApiBearerAuth()
+  @Post('cod/settlements')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Create COD payout settlement batch (FR-ORD-012)' })
+  createSettlement(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      carrier: string;
+      orderIds: string[];
+      courierFeesPiasters?: number;
+      bankAccountOrWallet?: string;
+    },
+  ) {
+    return this.orders.createCodSettlementBatch(
+      req.storeId!,
+      body.carrier,
+      body.orderIds,
+      body.courierFeesPiasters,
+      body.bankAccountOrWallet,
+    );
+  }
+
+  @ApiBearerAuth()
+  @Get('cod/settlements')
+  @RequirePermissions('orders:view')
+  @ApiOperation({ summary: 'List COD courier settlement batches (FR-ORD-012)' })
+  listSettlements(@Req() req: ApiRequest) {
+    return this.orders.listCodSettlements(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @Put(':id/tags')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Update customizable order tags (FR-ORD-015)' })
+  updateTags(@Req() req: ApiRequest, @Param('id') id: string, @Body() body: { tags: string[] }) {
+    return this.orders.updateOrderTags(req.storeId!, id, body.tags ?? []);
+  }
+
+  @ApiBearerAuth()
+  @Post(':id/assign')
+  @RequirePermissions('orders:edit')
+  @ApiOperation({ summary: 'Assign order to a staff member (FR-ORD-015)' })
+  assignStaff(
+    @Req() req: ApiRequest,
+    @Param('id') id: string,
+    @Body() body: { staffId: string; staffName: string },
+  ) {
+    return this.orders.assignOrderStaff(req.storeId!, id, body.staffId, body.staffName);
+  }
+
+  @Public()
+  @Post('public/cancel')
+  @ApiOperation({ summary: 'Customer cancellation request directly from order tracking page (FR-ORD-016)' })
+  cancelFromTracking(
+    @Req() req: ApiRequest,
+    @Body() body: { orderId: string; phone: string; reason: string },
+  ) {
+    return this.orders.requestCustomerCancellation(req.storeId!, body.orderId, body.phone, body.reason);
+  }
 }

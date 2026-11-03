@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Subject, filter, map, type Observable } from 'rxjs';
-import type { DbNotification } from '@matjary/database';
+import type { DbNotification, DbNotificationTemplate } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 
 export interface RealtimeStoreEvent {

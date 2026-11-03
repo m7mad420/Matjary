@@ -577,6 +577,82 @@ export interface DbBetaParticipant {
         csatScore: number;
     };
 }
+export interface DbReturnRequest {
+    id: string;
+    storeId: string;
+    orderId: string;
+    orderNumber: number;
+    customerPhone: string;
+    customerName: string;
+    type: 'return' | 'exchange';
+    status: 'requested' | 'approved' | 'rejected' | 'received' | 'completed';
+    items: Array<{
+        variantId: string;
+        sku: string;
+        title: string;
+        quantity: number;
+        refundPiasters: number;
+    }>;
+    reason: string;
+    exchangeDetails?: string;
+    refundPiasters: number;
+    refundMethod?: string;
+    restocked: boolean;
+    staffNotes?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbCodSettlement {
+    id: string;
+    storeId: string;
+    carrier: string;
+    settlementRef: string;
+    status: 'pending_collection' | 'collected_by_courier' | 'settled_to_merchant' | 'disputed';
+    orderIds: string[];
+    totalCodPiasters: number;
+    courierFeesPiasters: number;
+    netPayoutPiasters: number;
+    payoutDate?: string;
+    bankAccountOrWallet?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbAbandonedCheckout {
+    id: string;
+    storeId: string;
+    customerPhone: string;
+    customerName?: string;
+    customerEmail?: string;
+    marketingConsent: boolean;
+    items: Array<{
+        productId: string;
+        variantId: string;
+        title: string;
+        pricePiasters: number;
+        quantity: number;
+    }>;
+    subtotalPiasters: number;
+    recoveryUrl: string;
+    recoveryDiscountCode?: string;
+    recoveryStatus: 'abandoned' | 'recovery_sent' | 'recovered' | 'expired';
+    recoverySentAt?: string;
+    recoveredAt?: string;
+    recoveredOrderId?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface DbNotificationTemplate {
+    id: string;
+    storeId: string;
+    event: string;
+    channel: 'email' | 'sms' | 'whatsapp';
+    titleAr: string;
+    titleEn?: string;
+    bodyAr: string;
+    bodyEn?: string;
+    enabled: boolean;
+    variables: string[];
+}
 export interface EncryptedVaultRecord {
     storeId: string;
     provider: string;
@@ -636,6 +712,10 @@ export declare class MatjaryDatabase {
     readonly orders: Map<string, DbOrder>;
     readonly payments: Map<string, DbPayment>;
     readonly shipments: Map<string, DbShipment>;
+    readonly returnRequests: Map<string, DbReturnRequest>;
+    readonly codSettlements: Map<string, DbCodSettlement>;
+    readonly abandonedCheckouts: Map<string, DbAbandonedCheckout>;
+    readonly customNotificationTemplates: Map<string, DbNotificationTemplate>;
     readonly domains: Map<string, DbCustomDomain>;
     readonly pages: Map<string, DbStorePage>;
     readonly waConnections: Map<string, DbWaConnection>;

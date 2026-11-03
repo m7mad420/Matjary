@@ -91,6 +91,10 @@ class MatjaryDatabase {
     orders = new Map();
     payments = new Map();
     shipments = new Map();
+    returnRequests = new Map();
+    codSettlements = new Map();
+    abandonedCheckouts = new Map();
+    customNotificationTemplates = new Map();
     domains = new Map();
     pages = new Map();
     waConnections = new Map();

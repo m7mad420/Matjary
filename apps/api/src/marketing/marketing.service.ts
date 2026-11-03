@@ -7,7 +7,7 @@ import {
   TrackingPixelsConfigSchema,
 } from '@matjary/schemas';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
-import type { DbDiscountCode, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbDiscountCode, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { validateWithZod } from '../core/types.js';
 
@@ -377,5 +377,103 @@ export class MarketingService {
     const d = this.database.db.discountCodes.get(discountId);
     if (!d) throw new NotFoundException('Discount not found');
     return this.database.db.assertTenant(storeId, d);
+  }
+
+  // ============================================================================
+  // Phase 2 — Growth Release: Abandoned Checkout Tracking & Recovery (FR-MKT-003, FR-WAP-010)
+  // ============================================================================
+
+  /**
+   * Records an abandoned checkout session (FR-MKT-003).
+   */
+  recordAbandonedCheckout(
+    storeId: string,
+    input: {
+      customerPhone: string;
+      customerName?: string;
+      customerEmail?: string;
+      marketingConsent?: boolean;
+      items: Array<{ productId: string; variantId: string; title: string; pricePiasters: number; quantity: number }>;
+      subtotalPiasters: number;
+      recoveryDiscountCode?: string;
+    },
+  ): DbAbandonedCheckout {
+    const cleanPhone = normalizeEgyptianPhone(input.customerPhone) ?? input.customerPhone;
+    const store = this.database.getStoreOrThrow(storeId);
+
+    const record: DbAbandonedCheckout = {
+      id: randomUUID(),
+      storeId,
+      customerPhone: cleanPhone,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      marketingConsent: input.marketingConsent ?? true,
+      items: input.items,
+      subtotalPiasters: input.subtotalPiasters,
+      recoveryUrl: `https://${store.subdomain}.matjary.com/cart?recover=${randomUUID().slice(0, 8)}`,
+      recoveryDiscountCode: input.recoveryDiscountCode,
+      recoveryStatus: 'abandoned',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.database.db.abandonedCheckouts.set(record.id, record);
+    return record;
+  }
+
+  /**
+   * Lists abandoned checkouts for a store with optional status filtering.
+   */
+  listAbandonedCheckouts(storeId: string, status?: string): DbAbandonedCheckout[] {
+    const list = this.database.db.filterByTenant(storeId, this.database.db.abandonedCheckouts.values());
+    return status ? list.filter((a) => a.recoveryStatus === status) : list;
+  }
+
+  /**
+   * Dispatches automated, consent-based abandoned cart recovery message via WhatsApp or Email (FR-WAP-010).
+   */
+  async triggerAbandonedCartRecovery(
+    storeId: string,
+    abandonedId: string,
+    channel: 'whatsapp' | 'email' = 'whatsapp',
+    discountCode?: string,
+  ): Promise<{ sent: boolean; channel: string; recoveryUrl: string }> {
+    const record = this.database.db.assertTenant(storeId, this.database.db.abandonedCheckouts.get(abandonedId));
+    if (!record.marketingConsent) {
+      throw new BadRequestException('Cannot send recovery message: customer has not provided marketing consent (PDPL)');
+    }
+
+    const store = this.database.getStoreOrThrow(storeId);
+    const code = discountCode ?? record.recoveryDiscountCode;
+    const discountText = code ? ` واستخدم كود الخصم: ${code}` : '';
+    const bodyText = `مرحباً ${record.customerName || 'عزيزنا العميل'}! لاحظنا أنك تركت بعض المنتجات في سلتك في متجر ${store.name}. يمكنك إتمام طلبك الآن عبر هذا الرابط:${discountText}\n${record.recoveryUrl}`;
+
+    if (channel === 'whatsapp') {
+      await this.database.adapters.whatsapp.sendTextMessage(record.customerPhone, bodyText, storeId);
+    } else if (record.customerEmail) {
+      await this.database.adapters.email.sendTransactionEmail({
+        storeId,
+        recipientEmail: record.customerEmail,
+        subject: `أكمل طلبك من ${store.name}!`,
+        bodyHtml: `<p>${bodyText}</p>`,
+      });
+    }
+
+    record.recoveryStatus = 'recovery_sent';
+    record.recoverySentAt = new Date().toISOString();
+    record.updatedAt = record.recoverySentAt;
+
+    return { sent: true, channel, recoveryUrl: record.recoveryUrl };
+  }
+
+  /**
+   * Marks an abandoned checkout as successfully recovered when converted into an order (FR-MKT-003).
+   */
+  markAbandonedCartRecovered(storeId: string, abandonedId: string, orderId: string): DbAbandonedCheckout {
+    const record = this.database.db.assertTenant(storeId, this.database.db.abandonedCheckouts.get(abandonedId));
+    record.recoveryStatus = 'recovered';
+    record.recoveredOrderId = orderId;
+    record.recoveredAt = new Date().toISOString();
+    record.updatedAt = record.recoveredAt;
+    return record;
   }
 }
