@@ -226,5 +226,29 @@ export declare class MarketingController {
         discountCodes: import("@matjary/database").DbDiscountCode[];
         pages: import("@matjary/database").DbStorePage[];
     };
+    trackAbandoned(req: ApiRequest, body: {
+        customerPhone: string;
+        customerName?: string;
+        customerEmail?: string;
+        marketingConsent?: boolean;
+        items: Array<{
+            productId: string;
+            variantId: string;
+            title: string;
+            pricePiasters: number;
+            quantity: number;
+        }>;
+        subtotalPiasters: number;
+        recoveryDiscountCode?: string;
+    }): import("@matjary/database").DbAbandonedCheckout;
+    listAbandoned(req: ApiRequest, status?: string): import("@matjary/database").DbAbandonedCheckout[];
+    recoverAbandoned(req: ApiRequest, id: string, body?: {
+        channel?: 'whatsapp' | 'email';
+        discountCode?: string;
+    }): Promise<{
+        sent: boolean;
+        channel: string;
+        recoveryUrl: string;
+    }>;
 }
 //# sourceMappingURL=marketing.controller.d.ts.map

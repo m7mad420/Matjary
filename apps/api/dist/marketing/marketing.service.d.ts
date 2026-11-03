@@ -1,4 +1,4 @@
-import type { DbDiscountCode, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbDiscountCode, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export declare class MarketingService {
     private readonly database;
@@ -244,5 +244,39 @@ export declare class MarketingService {
         pages: import("@matjary/database").DbStorePage[];
     };
     getDiscount(storeId: string, discountId: string): DbDiscountCode;
+    /**
+     * Records an abandoned checkout session (FR-MKT-003).
+     */
+    recordAbandonedCheckout(storeId: string, input: {
+        customerPhone: string;
+        customerName?: string;
+        customerEmail?: string;
+        marketingConsent?: boolean;
+        items: Array<{
+            productId: string;
+            variantId: string;
+            title: string;
+            pricePiasters: number;
+            quantity: number;
+        }>;
+        subtotalPiasters: number;
+        recoveryDiscountCode?: string;
+    }): DbAbandonedCheckout;
+    /**
+     * Lists abandoned checkouts for a store with optional status filtering.
+     */
+    listAbandonedCheckouts(storeId: string, status?: string): DbAbandonedCheckout[];
+    /**
+     * Dispatches automated, consent-based abandoned cart recovery message via WhatsApp or Email (FR-WAP-010).
+     */
+    triggerAbandonedCartRecovery(storeId: string, abandonedId: string, channel?: 'whatsapp' | 'email', discountCode?: string): Promise<{
+        sent: boolean;
+        channel: string;
+        recoveryUrl: string;
+    }>;
+    /**
+     * Marks an abandoned checkout as successfully recovered when converted into an order (FR-MKT-003).
+     */
+    markAbandonedCartRecovered(storeId: string, abandonedId: string, orderId: string): DbAbandonedCheckout;
 }
 //# sourceMappingURL=marketing.service.d.ts.map

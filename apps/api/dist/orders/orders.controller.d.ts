@@ -169,5 +169,49 @@ export declare class OrdersController {
         totalPiasters: number;
         html: string;
     };
+    requestReturn(req: ApiRequest, id: string, body: {
+        type: 'return' | 'exchange';
+        items: Array<{
+            variantId: string;
+            quantity: number;
+        }>;
+        reason: string;
+        exchangeDetails?: string;
+    }): Promise<import("@matjary/database").DbReturnRequest>;
+    resolveReturn(req: ApiRequest, returnId: string, body: {
+        action: 'approve' | 'reject' | 'receive_and_restock';
+        notes?: string;
+    }): Promise<import("@matjary/database").DbReturnRequest>;
+    listReturns(req: ApiRequest, status?: string): import("@matjary/database").DbReturnRequest[];
+    updateCodStatus(req: ApiRequest, id: string, body: {
+        status: 'pending_collection' | 'collected_by_courier' | 'settled_to_merchant' | 'disputed';
+        notes?: string;
+    }): {
+        orderId: string;
+        codCollectionStatus: "pending_collection" | "collected_by_courier" | "settled_to_merchant" | "disputed";
+    };
+    createSettlement(req: ApiRequest, body: {
+        carrier: string;
+        orderIds: string[];
+        courierFeesPiasters?: number;
+        bankAccountOrWallet?: string;
+    }): import("@matjary/database").DbCodSettlement;
+    listSettlements(req: ApiRequest): import("@matjary/database").DbCodSettlement[];
+    updateTags(req: ApiRequest, id: string, body: {
+        tags: string[];
+    }): import("@matjary/database").DbOrder;
+    assignStaff(req: ApiRequest, id: string, body: {
+        staffId: string;
+        staffName: string;
+    }): import("@matjary/database").DbOrder;
+    cancelFromTracking(req: ApiRequest, body: {
+        orderId: string;
+        phone: string;
+        reason: string;
+    }): Promise<{
+        cancelled: boolean;
+        status: string;
+        reason: string;
+    }>;
 }
 //# sourceMappingURL=orders.controller.d.ts.map

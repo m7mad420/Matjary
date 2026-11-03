@@ -50,6 +50,18 @@ let MarketingController = class MarketingController {
     exportStoreData(req) {
         return this.marketing.exportFullStoreData(req.storeId, req.user.id);
     }
+    // ============================================================================
+    // Phase 2 — Growth Release: Abandoned Cart Recovery (FR-MKT-003, FR-WAP-010)
+    // ============================================================================
+    trackAbandoned(req, body) {
+        return this.marketing.recordAbandonedCheckout(req.storeId, body);
+    }
+    listAbandoned(req, status) {
+        return this.marketing.listAbandonedCheckouts(req.storeId, status);
+    }
+    recoverAbandoned(req, id, body) {
+        return this.marketing.triggerAbandonedCartRecovery(req.storeId, id, body?.channel ?? 'whatsapp', body?.discountCode);
+    }
 };
 exports.MarketingController = MarketingController;
 __decorate([
@@ -148,6 +160,39 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], MarketingController.prototype, "exportStoreData", null);
+__decorate([
+    (0, auth_decorators_js_1.Public)(),
+    (0, common_1.Post)('abandoned/track'),
+    (0, swagger_1.ApiOperation)({ summary: 'Track abandoned checkout session (FR-MKT-003)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "trackAbandoned", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('abandoned'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List abandoned checkout sessions' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, Query('status')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "listAbandoned", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('abandoned/:id/recover'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Trigger automated abandoned cart recovery via WhatsApp or Email (FR-WAP-010)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "recoverAbandoned", null);
 exports.MarketingController = MarketingController = __decorate([
     (0, swagger_1.ApiTags)('Marketing, Pixels & Store Settings'),
     (0, common_1.Controller)('marketing'),

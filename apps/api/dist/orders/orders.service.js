@@ -877,6 +877,270 @@ let OrdersService = class OrdersService {
         recent.push(now);
         this.checkoutVelocity.set(key, recent);
     }
+    // ============================================================================
+    // Phase 2 — Growth Release: Sprints 12–13 Squad A Commerce Core (FR-ORD-010, 012, 013, 015, 016)
+    // ============================================================================
+    /**
+     * Computes risk score (0-100) and flags high-risk Egyptian COD orders (FR-ORD-013).
+     */
+    computeOrderRiskScore(storeId, params) {
+        let score = 10;
+        const flags = [];
+        // High basket value risk
+        if (params.totalPiasters > 200000) {
+            // > 2,000 EGP
+            score += 25;
+            flags.push('high_value_order');
+        }
+        // Customer history risk (refusal or cancellation rate)
+        const customer = this.customers.findByPhone(storeId, params.phone);
+        if (customer && customer.ordersCount > 0) {
+            if (customer.refusedDeliveriesCount && customer.refusedDeliveriesCount > 0) {
+                score += 40;
+                flags.push('history_of_refused_delivery');
+            }
+        }
+        else {
+            score += 15;
+            flags.push('new_unverified_customer');
+        }
+        // Velocity check
+        const now = Date.now();
+        const key = `${storeId}:${params.phone}:ip`;
+        const recent = (this.checkoutVelocity.get(key) ?? []).filter((ts) => now - ts < VELOCITY_WINDOW_MS);
+        if (recent.length >= 2) {
+            score += 30;
+            flags.push('high_checkout_velocity');
+        }
+        score = Math.min(100, Math.max(0, score));
+        const riskTier = score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
+        return { riskScore: score, riskTier, flags };
+    }
+    /**
+     * Submits a return or exchange request for an order (FR-ORD-010).
+     */
+    async requestReturn(storeId, orderId, input) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        if (['cancelled'].includes(order.status)) {
+            throw new common_1.BadRequestException('Cannot return an already cancelled order');
+        }
+        let refundPiasters = 0;
+        const returnItems = [];
+        for (const item of input.items) {
+            const orderItem = order.items.find((i) => i.variantId === item.variantId);
+            if (!orderItem || orderItem.quantity < item.quantity) {
+                throw new common_1.BadRequestException(`Invalid return quantity for item ${item.variantId}`);
+            }
+            const itemRefund = orderItem.unitPricePiasters * item.quantity;
+            refundPiasters += itemRefund;
+            returnItems.push({
+                variantId: item.variantId,
+                sku: orderItem.sku,
+                title: orderItem.titleAr,
+                quantity: item.quantity,
+                refundPiasters: itemRefund,
+            });
+        }
+        const returnReq = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            orderId,
+            orderNumber: order.orderNumber,
+            customerPhone: order.customerPhone,
+            customerName: order.customerName,
+            type: input.type,
+            status: 'requested',
+            items: returnItems,
+            reason: input.reason,
+            exchangeDetails: input.exchangeDetails,
+            refundPiasters,
+            restocked: false,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        this.database.db.returnRequests.set(returnReq.id, returnReq);
+        order.returnRequest = {
+            id: returnReq.id,
+            status: 'requested',
+            reason: input.reason,
+            items: returnItems.map((i) => ({ sku: i.sku, quantity: i.quantity })),
+            refundPiasters,
+            requestedAt: returnReq.createdAt,
+        };
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: order.status,
+            toStatus: order.status,
+            actorType: 'customer',
+            notes: `Customer requested ${input.type} for ${returnItems.length} items (${(refundPiasters / 100).toFixed(2)} EGP): ${input.reason}`,
+            createdAt: returnReq.createdAt,
+        });
+        return returnReq;
+    }
+    /**
+     * Resolves a return request (approve, reject, receive and restock inventory) (FR-ORD-010).
+     */
+    async resolveReturn(storeId, returnId, actorId, action, notes) {
+        const ret = this.database.db.assertTenant(storeId, this.database.db.returnRequests.get(returnId));
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(ret.orderId));
+        if (action === 'approve') {
+            ret.status = 'approved';
+        }
+        else if (action === 'reject') {
+            ret.status = 'rejected';
+        }
+        else if (action === 'receive_and_restock') {
+            ret.status = 'completed';
+            if (!ret.restocked) {
+                // Restock inventory in catalog
+                this.inventory.restoreOrderStock(storeId, ret.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), 'customer_return', order.id, actorId);
+                ret.restocked = true;
+            }
+        }
+        ret.staffNotes = notes;
+        ret.updatedAt = new Date().toISOString();
+        if (order.returnRequest && order.returnRequest.id === returnId) {
+            order.returnRequest.status = ret.status;
+            order.returnRequest.resolvedAt = ret.updatedAt;
+        }
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: order.status,
+            toStatus: order.status,
+            actorType: 'staff',
+            actorId,
+            notes: `Return ${action} (${ret.status})${notes ? `: ${notes}` : ''}`,
+            createdAt: ret.updatedAt,
+        });
+        return ret;
+    }
+    /**
+     * Lists return and exchange requests for store.
+     */
+    listReturns(storeId, status) {
+        const list = this.database.db.filterByTenant(storeId, this.database.db.returnRequests.values());
+        return status ? list.filter((r) => r.status === status) : list;
+    }
+    /**
+     * Updates COD collection and remittance status for an order (FR-ORD-012).
+     */
+    updateCodCollectionStatus(storeId, orderId, status, notes) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        order.paymentStatus = status === 'settled_to_merchant' ? 'paid' : order.paymentStatus;
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: order.status,
+            toStatus: order.status,
+            actorType: 'courier_webhook',
+            notes: `COD collection status: ${status}${notes ? `: ${notes}` : ''}`,
+            createdAt: new Date().toISOString(),
+        });
+        order.updatedAt = new Date().toISOString();
+        return { orderId, codCollectionStatus: status };
+    }
+    /**
+     * Creates a COD courier settlement payout batch (FR-ORD-012).
+     */
+    createCodSettlementBatch(storeId, carrier, orderIds, courierFeesPiasters = 0, bankAccountOrWallet) {
+        let totalCodPiasters = 0;
+        for (const oid of orderIds) {
+            const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(oid));
+            totalCodPiasters += order.codBalanceDuePiasters ?? order.totalPiasters;
+            order.paymentStatus = 'paid';
+        }
+        const netPayoutPiasters = Math.max(0, totalCodPiasters - courierFeesPiasters);
+        const settlement = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            carrier,
+            settlementRef: `SETTL-${carrier.toUpperCase()}-${Date.now().toString().slice(-6)}`,
+            status: 'settled_to_merchant',
+            orderIds,
+            totalCodPiasters,
+            courierFeesPiasters,
+            netPayoutPiasters,
+            payoutDate: new Date().toISOString(),
+            bankAccountOrWallet,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        this.database.db.codSettlements.set(settlement.id, settlement);
+        return settlement;
+    }
+    /**
+     * Lists COD settlements.
+     */
+    listCodSettlements(storeId) {
+        return this.database.db.filterByTenant(storeId, this.database.db.codSettlements.values());
+    }
+    /**
+     * Updates customizable tags on an order (FR-ORD-015).
+     */
+    updateOrderTags(storeId, orderId, tags) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        order.tags = tags;
+        order.updatedAt = new Date().toISOString();
+        return order;
+    }
+    /**
+     * Assigns an order to a staff member (FR-ORD-015).
+     */
+    assignOrderStaff(storeId, orderId, staffId, staffName) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        order.assignedStaffId = staffId;
+        order.assignedStaffName = staffName;
+        order.updatedAt = new Date().toISOString();
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: order.status,
+            toStatus: order.status,
+            actorType: 'staff',
+            notes: `Order assigned to staff member ${staffName}`,
+            createdAt: order.updatedAt,
+        });
+        return order;
+    }
+    /**
+     * Processes customer cancellation request from tracking page (FR-ORD-016).
+     */
+    async requestCustomerCancellation(storeId, orderId, phone, reason) {
+        const order = this.database.db.assertTenant(storeId, this.database.db.orders.get(orderId));
+        const cleanPhone = (0, eg_geo_1.normalizeEgyptianPhone)(phone) ?? phone;
+        if (order.customerPhone !== cleanPhone) {
+            throw new common_1.BadRequestException('Phone number does not match order customer phone');
+        }
+        if (!['pending_confirmation', 'placed', 'confirmed', 'preparing'].includes(order.status)) {
+            throw new common_1.BadRequestException(`Order is already in '${order.status}' status and cannot be cancelled automatically. Please contact merchant support.`);
+        }
+        // Pre-shipment cancellation: cancel and release inventory
+        const prevStatus = order.status;
+        order.status = 'cancelled';
+        order.customerCancellationRequested = true;
+        order.customerCancellationReason = reason;
+        order.updatedAt = new Date().toISOString();
+        if (order.stockReserved) {
+            this.inventory.restoreOrderStock(storeId, order.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), 'customer_cancellation_tracking_page', order.id, 'customer');
+            order.stockReserved = false;
+        }
+        order.events.push({
+            id: (0, node_crypto_1.randomUUID)(),
+            fromStatus: prevStatus,
+            toStatus: 'cancelled',
+            actorType: 'customer',
+            notes: `Customer cancelled order from tracking page: ${reason}`,
+            createdAt: order.updatedAt,
+        });
+        await this.notifications.notifyMerchant({
+            storeId,
+            event: 'order_cancelled',
+            titleAr: `إلغاء الطلب #${order.orderNumber} من صفحة التتبع`,
+            titleEn: `Order #${order.orderNumber} cancelled from tracking page`,
+            bodyAr: `قام العميل ${order.customerName} بإلغاء الطلب: ${reason}`,
+            bodyEn: `Customer ${order.customerName} cancelled order: ${reason}`,
+            payload: { orderId: order.id, orderNumber: order.orderNumber },
+        });
+        return { cancelled: true, status: order.status, reason };
+    }
 };
 exports.OrdersService = OrdersService;
 exports.OrdersService = OrdersService = __decorate([

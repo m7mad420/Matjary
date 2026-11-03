@@ -1,5 +1,5 @@
 import { type OrderStatus } from '@matjary/schemas';
-import type { DbDiscountCode, DbOrder, DbOrderItem } from '@matjary/database';
+import type { DbDiscountCode, DbOrder, DbOrderItem, DbReturnRequest, DbCodSettlement } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -221,5 +221,68 @@ export declare class OrdersService {
         } | undefined;
     };
     private enforceCheckoutAntiFraud;
+    /**
+     * Computes risk score (0-100) and flags high-risk Egyptian COD orders (FR-ORD-013).
+     */
+    computeOrderRiskScore(storeId: string, params: {
+        phone: string;
+        totalPiasters: number;
+        customerId?: string;
+    }): {
+        riskScore: number;
+        riskTier: 'low' | 'medium' | 'high';
+        riskFlags: string[];
+    };
+    /**
+     * Submits a return or exchange request for an order (FR-ORD-010).
+     */
+    requestReturn(storeId: string, orderId: string, input: {
+        type: 'return' | 'exchange';
+        items: Array<{
+            variantId: string;
+            quantity: number;
+        }>;
+        reason: string;
+        exchangeDetails?: string;
+    }): Promise<DbReturnRequest>;
+    /**
+     * Resolves a return request (approve, reject, receive and restock inventory) (FR-ORD-010).
+     */
+    resolveReturn(storeId: string, returnId: string, actorId: string, action: 'approve' | 'reject' | 'receive_and_restock', notes?: string): Promise<DbReturnRequest>;
+    /**
+     * Lists return and exchange requests for store.
+     */
+    listReturns(storeId: string, status?: string): DbReturnRequest[];
+    /**
+     * Updates COD collection and remittance status for an order (FR-ORD-012).
+     */
+    updateCodCollectionStatus(storeId: string, orderId: string, status: 'pending_collection' | 'collected_by_courier' | 'settled_to_merchant' | 'disputed', notes?: string): {
+        orderId: string;
+        codCollectionStatus: "pending_collection" | "collected_by_courier" | "settled_to_merchant" | "disputed";
+    };
+    /**
+     * Creates a COD courier settlement payout batch (FR-ORD-012).
+     */
+    createCodSettlementBatch(storeId: string, carrier: string, orderIds: string[], courierFeesPiasters?: number, bankAccountOrWallet?: string): DbCodSettlement;
+    /**
+     * Lists COD settlements.
+     */
+    listCodSettlements(storeId: string): DbCodSettlement[];
+    /**
+     * Updates customizable tags on an order (FR-ORD-015).
+     */
+    updateOrderTags(storeId: string, orderId: string, tags: string[]): DbOrder;
+    /**
+     * Assigns an order to a staff member (FR-ORD-015).
+     */
+    assignOrderStaff(storeId: string, orderId: string, staffId: string, staffName: string): DbOrder;
+    /**
+     * Processes customer cancellation request from tracking page (FR-ORD-016).
+     */
+    requestCustomerCancellation(storeId: string, orderId: string, phone: string, reason: string): Promise<{
+        cancelled: boolean;
+        status: string;
+        reason: string;
+    }>;
 }
 //# sourceMappingURL=orders.service.d.ts.map
