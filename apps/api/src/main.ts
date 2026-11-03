@@ -26,8 +26,8 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT || 4000;
-  await app.listen(port);
-  console.log(`Matjary Core API listening on port ${port} (Swagger docs: http://localhost:${port}/api/docs)`);
+  await app.listen(port, '0.0.0.0');
+  console.log(`Matjary Core API listening on 0.0.0.0:${port} (Swagger docs: http://0.0.0.0:${port}/api/docs)`);
 }
 
 bootstrap();
