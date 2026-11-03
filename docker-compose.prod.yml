@@ -1,5 +1,4 @@
-version: '3.8'
-
+# Matjary Production Multi-Container Compose Stack
 services:
   # ----------------------------------------------------------------------------
   # 1. PostgreSQL 16 (Relational Database with Row-Level Security)
