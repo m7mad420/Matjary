@@ -87,6 +87,18 @@ let StorefrontController = class StorefrontController {
     verifyDomain(req, id, body) {
         return this.storefront.verifyCustomDomainDns(req.storeId, req.user.id, id, body);
     }
+    listThemeVersions(req) {
+        return this.storefront.listThemeVersions(req.storeId);
+    }
+    rollbackTheme(req, versionId) {
+        return this.storefront.rollbackThemeVersion(req.storeId, req.user.id, versionId);
+    }
+    updateAnnouncements(req, body) {
+        return this.storefront.updateAnnouncementsAndPopups(req.storeId, req.user.id, body);
+    }
+    getPublicAnnouncements(req) {
+        return this.storefront.getAnnouncementsAndPopups(req.storeId);
+    }
 };
 exports.StorefrontController = StorefrontController;
 __decorate([
@@ -262,6 +274,46 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], StorefrontController.prototype, "verifyDomain", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('builder/theme/versions'),
+    (0, auth_decorators_js_1.RequirePermissions)('storefront:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List theme versions history (last 10 versions) (FR-STB-010)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], StorefrontController.prototype, "listThemeVersions", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('builder/theme/rollback/:versionId'),
+    (0, auth_decorators_js_1.RequirePermissions)('storefront:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Rollback theme to past version (FR-STB-010)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('versionId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], StorefrontController.prototype, "rollbackTheme", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Put)('builder/announcements'),
+    (0, auth_decorators_js_1.RequirePermissions)('storefront:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Update announcement bar and promotion pop-ups (FR-STB-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], StorefrontController.prototype, "updateAnnouncements", null);
+__decorate([
+    (0, common_1.Get)('public/announcements'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get active storefront announcement bar and pop-ups' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], StorefrontController.prototype, "getPublicAnnouncements", null);
 exports.StorefrontController = StorefrontController = __decorate([
     (0, swagger_1.ApiTags)('Storefront Public API & Store Builder'),
     (0, common_1.Controller)('storefront'),

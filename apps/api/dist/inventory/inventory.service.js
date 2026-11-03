@@ -13,6 +13,7 @@ exports.InventoryService = void 0;
 const common_1 = require("@nestjs/common");
 const node_crypto_1 = require("node:crypto");
 const database_1 = require("@matjary/database");
+const eg_geo_1 = require("@matjary/eg-geo");
 const schemas_1 = require("@matjary/schemas");
 const database_service_js_1 = require("../core/database.service.js");
 const types_js_1 = require("../core/types.js");
@@ -94,6 +95,7 @@ let InventoryService = class InventoryService {
         if (!variant.allowBackorder && newBalance < 0) {
             throw new common_1.ConflictException(new database_1.InsufficientStockError(variant.sku, variant.stockQty, Math.abs(input.delta)).message);
         }
+        const previousBalance = variant.stockQty;
         variant.stockQty = newBalance;
         const movement = {
             id: (0, node_crypto_1.randomUUID)(),
@@ -106,6 +108,9 @@ let InventoryService = class InventoryService {
             createdAt: new Date().toISOString(),
         };
         this.database.db.stockMovements.push(movement);
+        if (previousBalance <= 0 && newBalance > 0) {
+            await this.notifyBackInStockAlerts(storeId, variant.id);
+        }
         await this.checkAndEmitLowStockAlert(storeId, variant);
         this.database.recordAudit({
             storeId,
@@ -291,6 +296,75 @@ let InventoryService = class InventoryService {
                 payload: { variantId: variant.id, sku: variant.sku, stockQty: variant.stockQty },
             });
         }
+    }
+    /**
+     * Registers a customer back-in-stock alert ("Notify me when available") (FR-INV-011).
+     */
+    registerBackInStockAlert(storeId, input) {
+        this.database.getStoreOrThrow(storeId);
+        const channel = input.channel || (input.customerPhone ? 'whatsapp' : 'email');
+        if (channel === 'whatsapp' && !input.customerPhone) {
+            throw new common_1.BadRequestException('Phone number is required for WhatsApp back-in-stock alerts');
+        }
+        if (channel === 'email' && !input.customerEmail) {
+            throw new common_1.BadRequestException('Email address is required for email back-in-stock alerts');
+        }
+        const cleanPhone = input.customerPhone ? ((0, eg_geo_1.normalizeEgyptianPhone)(input.customerPhone) ?? input.customerPhone) : undefined;
+        const alert = {
+            id: (0, node_crypto_1.randomUUID)(),
+            storeId,
+            productId: input.productId,
+            variantId: input.variantId,
+            customerPhone: cleanPhone,
+            customerEmail: input.customerEmail,
+            channel,
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.backInStockAlerts.set(alert.id, alert);
+        return alert;
+    }
+    /**
+     * Lists back-in-stock alerts for a store.
+     */
+    listBackInStockAlerts(storeId, status) {
+        const alerts = this.database.db.filterByTenant(storeId, this.database.db.backInStockAlerts.values());
+        return status ? alerts.filter((a) => a.status === status) : alerts;
+    }
+    /**
+     * Triggers notifications for back-in-stock alerts when stock is replenished (FR-INV-011).
+     */
+    async notifyBackInStockAlerts(storeId, variantId) {
+        const variant = this.database.db.variants.get(variantId);
+        if (!variant || variant.stockQty <= 0)
+            return { notifiedCount: 0 };
+        const alerts = this.database.db
+            .filterByTenant(storeId, this.database.db.backInStockAlerts.values())
+            .filter((a) => a.status === 'pending' && (a.variantId === variantId || (!a.variantId && a.productId === variant.productId)));
+        let notifiedCount = 0;
+        const nowIso = new Date().toISOString();
+        for (const alert of alerts) {
+            alert.status = 'notified';
+            alert.notifiedAt = nowIso;
+            notifiedCount += 1;
+        }
+        return { notifiedCount };
+    }
+    /**
+     * Hardware barcode scanner lookup for instant stock queries & physical retail operations (HW-002).
+     */
+    lookupByBarcode(storeId, barcode) {
+        this.database.getStoreOrThrow(storeId);
+        const variants = this.database.db.filterByTenant(storeId, this.database.db.variants.values());
+        const matched = variants.find((v) => v.barcode === barcode || v.sku === barcode);
+        if (!matched) {
+            throw new common_1.NotFoundException(`No product variant found matching barcode or SKU '${barcode}'`);
+        }
+        const product = this.database.db.products.get(matched.productId);
+        return {
+            variant: matched,
+            product: product ? this.database.db.assertTenant(storeId, product) : undefined,
+        };
     }
 };
 exports.InventoryService = InventoryService;

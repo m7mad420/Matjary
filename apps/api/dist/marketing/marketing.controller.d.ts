@@ -250,5 +250,38 @@ export declare class MarketingController {
         channel: string;
         recoveryUrl: string;
     }>;
+    createAutomaticDiscount(req: ApiRequest, body: any): import("@matjary/database").DbAutomaticDiscount;
+    listAutomaticDiscounts(req: ApiRequest): import("@matjary/database").DbAutomaticDiscount[];
+    evaluateAutomaticDiscounts(req: ApiRequest, body: {
+        items: any[];
+    }): {
+        discountPiasters: number;
+        appliedDiscounts: Array<{
+            id: string;
+            title: string;
+            discountPiasters: number;
+        }>;
+    };
+    subscribeNewsletter(req: ApiRequest, body: {
+        email: string;
+        phone?: string;
+        source?: any;
+    }): import("@matjary/database").DbNewsletterSubscriber;
+    listNewsletterSubscribers(req: ApiRequest): import("@matjary/database").DbNewsletterSubscriber[];
+    exportNewsletterSubscribers(req: ApiRequest): {
+        csv: string;
+    };
+    getSocialShareLinks(req: ApiRequest, id: string): {
+        productTitle: string;
+        productUrl: string;
+        shareText: string;
+        channels: {
+            whatsapp: string;
+            facebook: string;
+            twitter: string;
+            telegram: string;
+            pinterest: string;
+        };
+    };
 }
 //# sourceMappingURL=marketing.controller.d.ts.map

@@ -1,4 +1,4 @@
-import type { DbAbandonedCheckout, DbDiscountCode, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbAutomaticDiscount, DbDiscountCode, DbNewsletterSubscriber, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export declare class MarketingService {
     private readonly database;
@@ -278,5 +278,47 @@ export declare class MarketingService {
      * Marks an abandoned checkout as successfully recovered when converted into an order (FR-MKT-003).
      */
     markAbandonedCartRecovered(storeId: string, abandonedId: string, orderId: string): DbAbandonedCheckout;
+    createAutomaticDiscount(storeId: string, actorId: string, input: {
+        title: string;
+        type: 'bxgy' | 'tiered';
+        bxgyConfig?: DbAutomaticDiscount['bxgyConfig'];
+        tieredTiers?: DbAutomaticDiscount['tieredTiers'];
+        startsAt?: string;
+        expiresAt?: string;
+        active?: boolean;
+    }): DbAutomaticDiscount;
+    listAutomaticDiscounts(storeId: string): DbAutomaticDiscount[];
+    evaluateAutomaticDiscounts(storeId: string, cartItems: Array<{
+        productId: string;
+        variantId: string;
+        quantity: number;
+        unitPricePiasters: number;
+    }>): {
+        discountPiasters: number;
+        appliedDiscounts: Array<{
+            id: string;
+            title: string;
+            discountPiasters: number;
+        }>;
+    };
+    subscribeNewsletter(storeId: string, input: {
+        email: string;
+        phone?: string;
+        source?: 'popup' | 'footer' | 'checkout';
+    }): DbNewsletterSubscriber;
+    listNewsletterSubscribers(storeId: string): DbNewsletterSubscriber[];
+    exportNewsletterSubscribersCsv(storeId: string): string;
+    getSocialShareLinks(storeId: string, productId: string): {
+        productTitle: string;
+        productUrl: string;
+        shareText: string;
+        channels: {
+            whatsapp: string;
+            facebook: string;
+            twitter: string;
+            telegram: string;
+            pinterest: string;
+        };
+    };
 }
 //# sourceMappingURL=marketing.service.d.ts.map

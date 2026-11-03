@@ -1,5 +1,5 @@
 import type { PlanDefinition } from '@matjary/schemas';
-import type { DbSubscriptionInvoice } from '@matjary/database';
+import type { DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -79,5 +79,95 @@ export declare class BillingService {
         downloadablePdfHtml: string;
     };
     private getCyclePricePiasters;
+    createSubscriptionCoupon(input: {
+        code: string;
+        discountPercentage?: number;
+        discountPiasters?: number;
+        validUntil?: string;
+    }): DbSubscriptionCoupon;
+    applySubscriptionCoupon(code: string, rawNetPiasters: number): {
+        discountPiasters: number;
+        netAfterDiscountPiasters: number;
+    };
+    applyReferralCode(storeId: string, referralCode: string): {
+        bonusCreditsPiasters: number;
+        totalCreditsPiasters: number;
+    };
+    purchaseAddon(storeId: string, actorId: string, input: {
+        type: 'whatsapp_bundle' | 'staff_seats' | 'premium_theme';
+        quantity: number;
+    }): DbStoreAddon;
+    listStoreAddons(storeId: string): DbStoreAddon[];
+    submitInvoiceToEta(storeId: string, invoiceId: string): {
+        success: boolean;
+        etaUuid: string;
+        status: string;
+        receiptUrl: string | undefined;
+        submissionDate: string;
+        etaPayload: {
+            issuer: {
+                address: {
+                    branchID: string;
+                    country: string;
+                    governorate: string;
+                    regionCity: string;
+                    streetName: string;
+                    buildingNumber: string;
+                };
+                type: string;
+                id: string;
+                name: string;
+            };
+            receiver: {
+                address: {
+                    country: string;
+                    governorate: string;
+                    regionCity: string;
+                    streetName: string;
+                    buildingNumber: string;
+                };
+                type: string;
+                id: string;
+                name: string;
+            };
+            documentType: string;
+            documentTypeVersion: string;
+            dateTimeIssued: string;
+            taxpayerActivityCode: string;
+            internalID: string;
+            invoiceLines: {
+                description: string;
+                itemType: string;
+                itemCode: string;
+                unitType: string;
+                quantity: number;
+                unitValue: {
+                    currencySold: string;
+                    amountEGP: string;
+                };
+                salesTotal: string;
+                netTotal: string;
+                taxableItems: {
+                    taxType: string;
+                    amount: string;
+                    subType: string;
+                    rate: number;
+                }[];
+                total: string;
+            }[];
+            totalSalesAmount: string;
+            totalDiscountAmount: string;
+            netAmount: string;
+            taxTotals: {
+                taxType: string;
+                amount: string;
+            }[];
+            totalAmount: string;
+            signatures: {
+                signatureType: string;
+                value: string;
+            }[];
+        };
+    };
 }
 //# sourceMappingURL=billing.service.d.ts.map

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '../core/auth.decorators.js';
+import { Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
 import type { ApiRequest } from '../core/types.js';
 import { InventoryService } from './inventory.service.js';

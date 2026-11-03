@@ -11,6 +11,7 @@ export declare class OnboardingService {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -31,6 +32,7 @@ export declare class OnboardingService {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -52,6 +54,7 @@ export declare class OnboardingService {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -66,6 +69,7 @@ export declare class OnboardingService {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -95,6 +99,7 @@ export declare class OnboardingService {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         } | undefined;
     };
@@ -219,5 +224,66 @@ export declare class OnboardingService {
     private findUserByEmail;
     private findPrimaryStoreForUser;
     private sanitizeUser;
+    enable2FA(userId: string, type?: 'authenticator' | 'otp'): {
+        secret: string;
+        type: "authenticator" | "otp";
+        otpAuthUri: string;
+    };
+    verifyAndActivate2FA(userId: string, code: string): {
+        enabled: boolean;
+        userId: string;
+    };
+    disable2FA(userId: string, code: string): {
+        enabled: boolean;
+        userId: string;
+    };
+    submitBusinessVerification(storeId: string, actorId: string, input: {
+        commercialRegistrationUrl?: string;
+        taxCardUrl?: string;
+        nationalIdUrl?: string;
+    }): {
+        status: "unverified" | "pending" | "verified" | "rejected";
+        commercialRegistrationUrl?: string;
+        taxCardUrl?: string;
+        nationalIdUrl?: string;
+        verifiedAt?: string;
+        rejectionReason?: string;
+    };
+    getBusinessVerification(storeId: string): {
+        status: "unverified" | "pending" | "verified" | "rejected";
+        commercialRegistrationUrl?: string;
+        taxCardUrl?: string;
+        nationalIdUrl?: string;
+        verifiedAt?: string;
+        rejectionReason?: string;
+    };
+    transferStoreOwnership(storeId: string, currentOwnerUserId: string, targetEmailOrPhone: string): {
+        transferred: boolean;
+        previousOwnerId: string;
+        newOwnerId: string;
+        newOwnerName: string;
+    };
+    updateCheckoutSettings(storeId: string, actorId: string, settings: NonNullable<DbStore['checkoutSettings']>): {
+        orderNumberPrefix?: string;
+        fields?: {
+            email?: "required" | "optional" | "hidden";
+            lastName?: "required" | "optional" | "hidden";
+            addressLine2?: "required" | "optional" | "hidden";
+            postalCode?: "required" | "optional" | "hidden";
+            notes?: "required" | "optional" | "hidden";
+        };
+        numerals?: "western" | "eastern";
+    };
+    getCheckoutSettings(storeId: string): {
+        orderNumberPrefix?: string;
+        fields?: {
+            email?: "required" | "optional" | "hidden";
+            lastName?: "required" | "optional" | "hidden";
+            addressLine2?: "required" | "optional" | "hidden";
+            postalCode?: "required" | "optional" | "hidden";
+            notes?: "required" | "optional" | "hidden";
+        };
+        numerals?: "western" | "eastern";
+    };
 }
 //# sourceMappingURL=onboarding.service.d.ts.map

@@ -188,5 +188,14 @@ export declare class CatalogService {
     };
     private parseCsvRow;
     private escapeCsv;
+    /**
+     * Generates product feeds for external ad & marketplace platforms:
+     * Meta Catalog (CSV) and Google Merchant Center (RSS 2.0 XML) (FR-CAT-017).
+     */
+    generateProductFeed(storeId: string, format: 'meta' | 'google', baseUrl?: string): {
+        mimeType: string;
+        content: string;
+    };
+    private escapeXml;
 }
 //# sourceMappingURL=catalog.service.d.ts.map

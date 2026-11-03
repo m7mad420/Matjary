@@ -1,5 +1,5 @@
 import type { PlanDefinition } from '@matjary/schemas';
-import type { DbModerationFlag, DbSubscriptionInvoice } from '@matjary/database';
+import type { DbImpersonationSession, DbModerationFlag, DbPlatformAnnouncement, DbSubscriptionInvoice, DbSupportTicket } from '@matjary/database';
 import { DatabaseService, type PlatformGlobalConfig } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 export declare class AdminService {
@@ -101,6 +101,55 @@ export declare class AdminService {
         invoice: DbSubscriptionInvoice;
         audit: import("@matjary/database").DbAuditLog;
     };
+    createImpersonationSession(adminId: string, adminEmail: string, input: {
+        storeId: string;
+        reason: string;
+        durationMinutes?: number;
+    }): {
+        session: DbImpersonationSession;
+        dashboardUrl: string;
+        audit: import("@matjary/database").DbAuditLog;
+    };
+    getImpersonationSession(sessionId: string): DbImpersonationSession;
+    revokeImpersonationSession(adminId: string, sessionId: string): {
+        revoked: boolean;
+        session: DbImpersonationSession;
+    };
+    createSupportTicket(storeId: string, merchantUserId: string, merchantPhone: string, input: {
+        subject: string;
+        message: string;
+        priority?: DbSupportTicket['priority'];
+    }): DbSupportTicket;
+    listSupportTickets(status?: string): {
+        merchantContext: {
+            storeName: string | undefined;
+            subdomain: string | undefined;
+            planCode: "starter" | "growth" | "pro" | "free_trial" | undefined;
+            storeStatus: "active" | "trial" | "suspended" | "closed" | undefined;
+        };
+        id: string;
+        storeId: string;
+        merchantUserId: string;
+        merchantPhone: string;
+        subject: string;
+        message: string;
+        status: "open" | "in_progress" | "resolved" | "closed";
+        priority: "low" | "medium" | "high" | "urgent";
+        createdAt: string;
+        updatedAt: string;
+    }[];
+    updateSupportTicket(adminId: string, ticketId: string, status: DbSupportTicket['status']): DbSupportTicket;
+    createPlatformAnnouncement(adminId: string, input: {
+        titleAr: string;
+        titleEn?: string;
+        bodyAr: string;
+        bodyEn?: string;
+        target?: 'all' | 'trial' | 'active_subscribers';
+        type?: 'banner' | 'modal';
+        startsAt?: string;
+        expiresAt?: string;
+    }): DbPlatformAnnouncement;
+    listPlatformAnnouncements(activeOnly?: boolean): DbPlatformAnnouncement[];
     private assertMandatoryReason;
 }
 //# sourceMappingURL=admin.service.d.ts.map

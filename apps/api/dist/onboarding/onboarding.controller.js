@@ -76,6 +76,30 @@ let OnboardingController = class OnboardingController {
     requestClosure(req, body) {
         return this.onboarding.requestStoreClosure(req.storeId, req.user.id, body);
     }
+    enable2FA(req, body) {
+        return this.onboarding.enable2FA(req.user.id, body?.type);
+    }
+    verify2FA(req, body) {
+        return this.onboarding.verifyAndActivate2FA(req.user.id, body?.code);
+    }
+    disable2FA(req, body) {
+        return this.onboarding.disable2FA(req.user.id, body?.code);
+    }
+    submitVerification(req, body) {
+        return this.onboarding.submitBusinessVerification(req.storeId, req.user.id, body);
+    }
+    getVerification(req) {
+        return this.onboarding.getBusinessVerification(req.storeId);
+    }
+    transferOwnership(req, body) {
+        return this.onboarding.transferStoreOwnership(req.storeId, req.user.id, body?.targetEmailOrPhone);
+    }
+    updateCheckoutSettings(req, body) {
+        return this.onboarding.updateCheckoutSettings(req.storeId, req.user.id, body);
+    }
+    getCheckoutSettings(req) {
+        return this.onboarding.getCheckoutSettings(req.storeId);
+    }
 };
 exports.OnboardingController = OnboardingController;
 __decorate([
@@ -237,6 +261,86 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], OnboardingController.prototype, "requestClosure", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('2fa/enable'),
+    (0, swagger_1.ApiOperation)({ summary: 'Initiate 2FA setup for merchant account (FR-ONB-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "enable2FA", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('2fa/verify'),
+    (0, swagger_1.ApiOperation)({ summary: 'Verify and activate 2FA for merchant account (FR-ONB-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "verify2FA", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('2fa/disable'),
+    (0, swagger_1.ApiOperation)({ summary: 'Disable 2FA for merchant account' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "disable2FA", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('verification/business'),
+    (0, swagger_1.ApiOperation)({ summary: 'Submit CR, tax card, or ID for business verification (FR-ONB-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "submitVerification", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('verification/business'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get business verification status' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "getVerification", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, common_1.Post)('ownership/transfer'),
+    (0, swagger_1.ApiOperation)({ summary: 'Transfer store ownership to another user (FR-ACC-006)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "transferOwnership", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, common_1.Put)('settings/checkout'),
+    (0, swagger_1.ApiOperation)({ summary: 'Update configurable checkout fields and numerals preference (FR-SET-004, FR-SET-005)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "updateCheckoutSettings", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('settings/checkout'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get checkout settings and numerals preference' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], OnboardingController.prototype, "getCheckoutSettings", null);
 exports.OnboardingController = OnboardingController = __decorate([
     (0, swagger_1.ApiTags)('Onboarding & Auth'),
     (0, common_1.Controller)('onboarding'),

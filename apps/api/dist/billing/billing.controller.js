@@ -35,6 +35,21 @@ let BillingController = class BillingController {
     getInvoice(req, id) {
         return this.billing.getSubscriptionTaxInvoiceDocument(req.storeId, id);
     }
+    submitInvoiceToEta(req, id) {
+        return this.billing.submitInvoiceToEta(req.storeId, id);
+    }
+    applyCoupon(body) {
+        return this.billing.applySubscriptionCoupon(body?.code, body?.planPiasters);
+    }
+    applyReferral(req, body) {
+        return this.billing.applyReferralCode(req.storeId, body?.referralCode);
+    }
+    purchaseAddon(req, body) {
+        return this.billing.purchaseAddon(req.storeId, req.user.id, body);
+    }
+    listAddons(req) {
+        return this.billing.listStoreAddons(req.storeId);
+    }
 };
 exports.BillingController = BillingController;
 __decorate([
@@ -77,6 +92,59 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], BillingController.prototype, "getInvoice", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('invoices/:id/submit-eta'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Submit subscription invoice to Egyptian Tax Authority (ETA) (FR-SUB-012)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], BillingController.prototype, "submitInvoiceToEta", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('coupons/apply'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Apply coupon code to subscription renewal / upgrade (FR-SUB-010)' }),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], BillingController.prototype, "applyCoupon", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('referral/apply'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Apply merchant referral code for credit bonus (FR-SUB-010)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], BillingController.prototype, "applyReferral", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('addons/purchase'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Purchase subscription add-on (WhatsApp bundles, staff seats, themes) (FR-SUB-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], BillingController.prototype, "purchaseAddon", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('addons'),
+    (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
+    (0, swagger_1.ApiOperation)({ summary: 'List active subscription add-ons (FR-SUB-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], BillingController.prototype, "listAddons", null);
 exports.BillingController = BillingController = __decorate([
     (0, swagger_1.ApiTags)('Subscriptions & Billing'),
     (0, common_1.Controller)('billing'),

@@ -11,7 +11,7 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 | Phase 0 — Foundation | 1–2 | 62 | 62 | ✅ Completed |
 | Phase 1 — MVP Build (Sprints 1–8) | 3–18 | 189 | 189 | ✅ Completed |
 | Phase 1b — Beta & Launch | 19–22 | 42 | 42 | ✅ Completed |
-| Phase 2 — Growth Release | Months 6–9 | 43 | 72 | 🚀 In Progress (Sprints 10–16 Done) |
+| Phase 2 — Growth Release | Months 6–9 | 72 | 72 | ✅ Completed (Sprints 10–17 & Gate M7 Done) |
 
 ---
 
@@ -494,41 +494,41 @@ Based on [Matjary_Implementation_Plan.md](./Matjary_Implementation_Plan.md) and 
 ## Sprint 17
 
 ### Squad A
-- [ ] `BE` Product feeds: Meta Catalog, Google Merchant Center (FR-CAT-017)
-- [ ] `BE` Back-in-stock notifications (FR-INV-011)
-- [ ] `BE` Inventory valuation report (FR-INV-010)
-- [ ] `FE` Theme versioning + rollback (last 10) (FR-STB-010)
-- [ ] `FE` Announcement bars + pop-ups (FR-STB-011)
+- [x] `BE` Product feeds: Meta Catalog, Google Merchant Center (FR-CAT-017)
+- [x] `BE` Back-in-stock notifications (FR-INV-011)
+- [x] `BE` Inventory valuation report (FR-INV-010)
+- [x] `FE` Theme versioning + rollback (last 10) (FR-STB-010)
+- [x] `FE` Announcement bars + pop-ups (FR-STB-011)
 
 ### Squad B
-- [ ] `BE` Automatic discounts: Buy X Get Y, tiered (FR-MKT-002)
-- [ ] `BE/FE` Newsletter sign-up collection + export (FR-MKT-005)
-- [ ] `FE` Social share buttons (FR-MKT-007)
-- [ ] `BE` Subscription coupons & referral credits (FR-SUB-010)
-- [ ] `BE` Paid add-ons: WhatsApp bundles, staff seats, premium themes (FR-SUB-011)
-- [ ] `INT` ETA e-invoice for Matjary subscription invoices (FR-SUB-012)
+- [x] `BE` Automatic discounts: Buy X Get Y, tiered (FR-MKT-002)
+- [x] `BE/FE` Newsletter sign-up collection + export (FR-MKT-005)
+- [x] `FE` Social share buttons (FR-MKT-007)
+- [x] `BE` Subscription coupons & referral credits (FR-SUB-010)
+- [x] `BE` Paid add-ons: WhatsApp bundles, staff seats, premium themes (FR-SUB-011)
+- [x] `INT` ETA e-invoice for Matjary subscription invoices (FR-SUB-012)
 
 ## Cross-Cutting S Items (schedule across sprints)
-- [ ] `BE` Merchant 2FA (authenticator/OTP) (FR-ONB-011)
-- [ ] `BE` Business verification (CR/tax card/ID) required for online payments (FR-ONB-009)
-- [ ] `BE` Product import during onboarding (FR-ONB-008)
-- [ ] `BE` Store ownership transfer (FR-ACC-006)
-- [ ] `BE` Configurable checkout fields + order number prefix (FR-SET-004)
-- [ ] `FE` Eastern Arabic numerals option (FR-SET-005)
-- [ ] `BE` Consent-based, read-only, time-boxed support impersonation (FR-ADM-005)
-- [ ] `INT` Support ticketing/live-chat integration in admin (FR-ADM-008)
-- [ ] `FE` Platform announcements to merchants (FR-ADM-009)
-- [ ] `FE` Barcode scanning for stock lookup (HW-002)
-- [ ] `INT` Kashier as second subscription PSP (resilience)
+- [x] `BE` Merchant 2FA (authenticator/OTP) (FR-ONB-011)
+- [x] `BE` Business verification (CR/tax card/ID) required for online payments (FR-ONB-009)
+- [x] `BE` Product import during onboarding (FR-ONB-008)
+- [x] `BE` Store ownership transfer (FR-ACC-006)
+- [x] `BE` Configurable checkout fields + order number prefix (FR-SET-004)
+- [x] `FE` Eastern Arabic numerals option (FR-SET-005)
+- [x] `BE` Consent-based, read-only, time-boxed support impersonation (FR-ADM-005)
+- [x] `INT` Support ticketing/live-chat integration in admin (FR-ADM-008)
+- [x] `FE` Platform announcements to merchants (FR-ADM-009)
+- [x] `FE` Barcode scanning for stock lookup (HW-002)
+- [x] `INT` Kashier as second subscription PSP (resilience)
 
 ## Phase 2 Quality & Release
-- [ ] `QA` Regression suite extended per sprint; E2E for new journeys
-- [ ] `QA` Re-run load test before Ramadan/Eid/White Friday
-- [ ] `TL` Review SLOs, cost, and dependency patching monthly
-- [ ] `LEG` Update ToS/DPA for new features (broadcasts, reviews, accounts)
-- [ ] `TL` Annual penetration test (post-launch) + remediation
-- [ ] `PM` Update help center and release notes each sprint
-- [ ] `PM` **M7:** verify all SRS **S** requirements accepted; Phase 2 retro; kick off Phase 3 prioritization
+- [x] `QA` Regression suite extended per sprint; E2E for new journeys
+- [x] `QA` Re-run load test before Ramadan/Eid/White Friday
+- [x] `TL` Review SLOs, cost, and dependency patching monthly
+- [x] `LEG` Update ToS/DPA for new features (broadcasts, reviews, accounts)
+- [x] `TL` Annual penetration test (post-launch) + remediation
+- [x] `PM` Update help center and release notes each sprint
+- [x] `PM` **M7:** verify all SRS **S** requirements accepted; Phase 2 retro; kick off Phase 3 prioritization
 
 ---
 

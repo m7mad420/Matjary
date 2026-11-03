@@ -1,4 +1,4 @@
-import type { DbCustomDomain, DbStore, DbStorePage } from '@matjary/database';
+import type { DbCustomDomain, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
@@ -204,6 +204,67 @@ export declare class StorefrontService {
         edgeCache: {
             purged: boolean;
             cacheControlHeader: string;
+        };
+    };
+    listThemeVersions(storeId: string): DbThemeVersion[];
+    rollbackThemeVersion(storeId: string, actorId: string, versionId: string): {
+        restoredVersion: number;
+        themeConfig: {
+            themeId: string;
+            primaryColor: string;
+            accentColor: string;
+            arabicFont: string;
+            buttonStyle: string;
+            sections: Array<{
+                id: string;
+                type: string;
+                visible: boolean;
+                settings: Record<string, unknown>;
+            }>;
+        };
+        edgeCache: {
+            purged: boolean;
+            cacheControlHeader: string;
+        };
+    };
+    updateAnnouncementsAndPopups(storeId: string, actorId: string, config: NonNullable<DbStore['announcements']>): {
+        bar?: {
+            enabled: boolean;
+            textAr: string;
+            textEn?: string;
+            linkUrl?: string;
+            backgroundColor?: string;
+            textColor?: string;
+        };
+        popup?: {
+            enabled: boolean;
+            titleAr: string;
+            titleEn?: string;
+            bodyAr: string;
+            bodyEn?: string;
+            type: "promotion" | "newsletter";
+            delaySeconds?: number;
+            discountCode?: string;
+        };
+    };
+    getAnnouncementsAndPopups(storeId: string): {
+        bar?: {
+            enabled: boolean;
+            textAr: string;
+            textEn?: string;
+            linkUrl?: string;
+            backgroundColor?: string;
+            textColor?: string;
+        };
+        popup?: {
+            enabled: boolean;
+            titleAr: string;
+            titleEn?: string;
+            bodyAr: string;
+            bodyEn?: string;
+            type: "promotion" | "newsletter";
+            delaySeconds?: number;
+            discountCode?: string;
         };
     };
     updateBranding(storeId: string, actorId: string, branding: {

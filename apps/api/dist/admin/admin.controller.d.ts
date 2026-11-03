@@ -95,5 +95,43 @@ export declare class AdminController {
         invoice: DbSubscriptionInvoice;
         audit: import("@matjary/database").DbAuditLog;
     };
+    startImpersonation(req: ApiRequest, body: {
+        storeId: string;
+        reason: string;
+        durationMinutes?: number;
+    }): {
+        session: import("@matjary/database").DbImpersonationSession;
+        dashboardUrl: string;
+        audit: import("@matjary/database").DbAuditLog;
+    };
+    getImpersonation(sessionId: string): import("@matjary/database").DbImpersonationSession;
+    revokeImpersonation(req: ApiRequest, sessionId: string): {
+        revoked: boolean;
+        session: import("@matjary/database").DbImpersonationSession;
+    };
+    createTicket(req: ApiRequest, body: any): import("@matjary/database").DbSupportTicket;
+    listTickets(status?: string): {
+        merchantContext: {
+            storeName: string | undefined;
+            subdomain: string | undefined;
+            planCode: "starter" | "growth" | "pro" | "free_trial" | undefined;
+            storeStatus: "active" | "trial" | "suspended" | "closed" | undefined;
+        };
+        id: string;
+        storeId: string;
+        merchantUserId: string;
+        merchantPhone: string;
+        subject: string;
+        message: string;
+        status: "open" | "in_progress" | "resolved" | "closed";
+        priority: "low" | "medium" | "high" | "urgent";
+        createdAt: string;
+        updatedAt: string;
+    }[];
+    updateTicketStatus(req: ApiRequest, ticketId: string, body: {
+        status: any;
+    }): import("@matjary/database").DbSupportTicket;
+    createAnnouncement(req: ApiRequest, body: any): import("@matjary/database").DbPlatformAnnouncement;
+    listAnnouncements(activeOnly?: string): import("@matjary/database").DbPlatformAnnouncement[];
 }
 //# sourceMappingURL=admin.controller.d.ts.map

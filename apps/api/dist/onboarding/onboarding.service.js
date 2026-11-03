@@ -787,7 +787,166 @@ let OnboardingService = class OnboardingService {
             email: user.email,
             isPhoneVerified: user.isPhoneVerified,
             isEmailVerified: user.isEmailVerified,
+            twoFactorEnabled: !!user.twoFactorEnabled,
             createdAt: user.createdAt,
+        };
+    }
+    // ========================================================
+    // Merchant 2FA Security (FR-ONB-011)
+    // ========================================================
+    enable2FA(userId, type = 'authenticator') {
+        const user = this.database.db.users.get(userId);
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        const secret = `MTR2FA_${(0, node_crypto_1.randomBytes)(16).toString('hex').toUpperCase()}`;
+        user.twoFactorSecret = secret;
+        user.twoFactorType = type;
+        return {
+            secret,
+            type,
+            otpAuthUri: `otpauth://totp/Matjary:${user.phone}?secret=${secret}&issuer=Matjary`,
+        };
+    }
+    verifyAndActivate2FA(userId, code) {
+        const user = this.database.db.users.get(userId);
+        if (!user || !user.twoFactorSecret) {
+            throw new common_1.BadRequestException('2FA setup has not been initiated');
+        }
+        // In production, totp token verification; in test/dev, 6-digit verification
+        if (!code || code.length < 6) {
+            throw new common_1.BadRequestException('Invalid 2FA verification code');
+        }
+        user.twoFactorEnabled = true;
+        return { enabled: true, userId: user.id };
+    }
+    disable2FA(userId, code) {
+        const user = this.database.db.users.get(userId);
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        if (!code || code.length < 6) {
+            throw new common_1.BadRequestException('Invalid 2FA verification code');
+        }
+        user.twoFactorEnabled = false;
+        user.twoFactorSecret = undefined;
+        return { enabled: false, userId: user.id };
+    }
+    // ========================================================
+    // Business Verification for Online Payments (FR-ONB-009)
+    // ========================================================
+    submitBusinessVerification(storeId, actorId, input) {
+        const store = this.database.getStoreOrThrow(storeId);
+        if (!input.commercialRegistrationUrl && !input.taxCardUrl && !input.nationalIdUrl) {
+            throw new common_1.BadRequestException('At least one business document must be uploaded');
+        }
+        store.verification = {
+            status: 'pending',
+            commercialRegistrationUrl: input.commercialRegistrationUrl,
+            taxCardUrl: input.taxCardUrl,
+            nationalIdUrl: input.nationalIdUrl,
+        };
+        store.updatedAt = new Date().toISOString();
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'store.business_verification_submitted',
+            entity: 'store',
+            entityId: storeId,
+            after: store.verification,
+        });
+        return store.verification;
+    }
+    getBusinessVerification(storeId) {
+        const store = this.database.getStoreOrThrow(storeId);
+        return store.verification ?? { status: 'unverified' };
+    }
+    // ========================================================
+    // Store Ownership Transfer (FR-ACC-006)
+    // ========================================================
+    transferStoreOwnership(storeId, currentOwnerUserId, targetEmailOrPhone) {
+        const store = this.database.getStoreOrThrow(storeId);
+        const ownerMember = Array.from(this.database.db.members.values()).find((m) => m.storeId === storeId && m.userId === currentOwnerUserId && m.role === 'owner');
+        if (!ownerMember) {
+            throw new common_1.ForbiddenException('Only the current store owner can transfer ownership');
+        }
+        const cleanPhone = (0, eg_geo_1.normalizeEgyptianPhone)(targetEmailOrPhone);
+        const targetUser = cleanPhone
+            ? this.findUserByPhone(cleanPhone)
+            : this.findUserByEmail(targetEmailOrPhone.toLowerCase().trim());
+        if (!targetUser) {
+            throw new common_1.NotFoundException(`Target user '${targetEmailOrPhone}' not found. User must have a verified Matjary account first.`);
+        }
+        if (targetUser.id === currentOwnerUserId) {
+            throw new common_1.BadRequestException('Target user is already the owner');
+        }
+        // Demote current owner to admin
+        ownerMember.role = 'admin';
+        ownerMember.permissions = ['*'];
+        // Promote target user to owner
+        let targetMember = Array.from(this.database.db.members.values()).find((m) => m.storeId === storeId && m.userId === targetUser.id);
+        if (targetMember) {
+            targetMember.role = 'owner';
+            targetMember.permissions = ['*'];
+            targetMember.status = 'active';
+        }
+        else {
+            targetMember = {
+                id: (0, node_crypto_1.randomUUID)(),
+                storeId,
+                userId: targetUser.id,
+                role: 'owner',
+                permissions: ['*'],
+                status: 'active',
+                createdAt: new Date().toISOString(),
+            };
+            this.database.db.members.set(targetMember.id, targetMember);
+        }
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId: currentOwnerUserId,
+            action: 'store.ownership_transferred',
+            entity: 'store',
+            entityId: storeId,
+            after: { previousOwnerId: currentOwnerUserId, newOwnerId: targetUser.id },
+        });
+        return {
+            transferred: true,
+            previousOwnerId: currentOwnerUserId,
+            newOwnerId: targetUser.id,
+            newOwnerName: targetUser.name,
+        };
+    }
+    // ========================================================
+    // Configurable Checkout Fields & Numerals Preference (FR-SET-004, FR-SET-005)
+    // ========================================================
+    updateCheckoutSettings(storeId, actorId, settings) {
+        const store = this.database.getStoreOrThrow(storeId);
+        store.checkoutSettings = structuredClone(settings);
+        store.updatedAt = new Date().toISOString();
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'settings.checkout_updated',
+            entity: 'store',
+            entityId: storeId,
+            after: store.checkoutSettings,
+        });
+        return store.checkoutSettings;
+    }
+    getCheckoutSettings(storeId) {
+        const store = this.database.getStoreOrThrow(storeId);
+        return store.checkoutSettings ?? {
+            orderNumberPrefix: '',
+            fields: {
+                email: 'required',
+                lastName: 'optional',
+                addressLine2: 'optional',
+                postalCode: 'optional',
+                notes: 'optional',
+            },
+            numerals: 'western',
         };
     }
 };

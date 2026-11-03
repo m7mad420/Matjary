@@ -376,6 +376,159 @@ let AdminService = class AdminService {
         });
         return { invoice, audit };
     }
+    // ========================================================
+    // Time-Boxed Read-Only Support Impersonation (FR-ADM-005)
+    // ========================================================
+    createImpersonationSession(adminId, adminEmail, input) {
+        this.assertMandatoryReason(input.reason);
+        const store = this.database.getStoreOrThrow(input.storeId);
+        const duration = input.durationMinutes || 60; // Default 1 hour
+        const nowMs = Date.now();
+        const expiresAt = new Date(nowMs + duration * 60 * 1000).toISOString();
+        const session = {
+            id: `imp_${(0, node_crypto_1.randomUUID)().replace(/-/g, '')}`,
+            storeId: store.id,
+            staffUserId: adminId,
+            staffEmail: adminEmail,
+            reason: input.reason.trim(),
+            consentGrantedAt: new Date(nowMs).toISOString(),
+            expiresAt,
+            status: 'active',
+        };
+        this.database.db.impersonationSessions.set(session.id, session);
+        const audit = this.database.recordAudit({
+            storeId: store.id,
+            actorType: 'admin',
+            actorId: adminId,
+            action: 'admin.support_impersonation_started',
+            entity: 'impersonation_session',
+            entityId: session.id,
+            reason: input.reason.trim(),
+            after: { storeId: store.id, expiresAt, readOnly: true },
+        });
+        return {
+            session,
+            dashboardUrl: `https://app.matjary.com/?impersonateToken=${session.id}&readonly=true`,
+            audit,
+        };
+    }
+    getImpersonationSession(sessionId) {
+        const session = this.database.db.impersonationSessions.get(sessionId);
+        if (!session) {
+            throw new common_1.NotFoundException('Impersonation session not found');
+        }
+        if (session.status !== 'active' || Date.parse(session.expiresAt) <= Date.now()) {
+            session.status = 'expired';
+            throw new common_1.BadRequestException('Impersonation session has expired or been revoked');
+        }
+        return session;
+    }
+    revokeImpersonationSession(adminId, sessionId) {
+        const session = this.database.db.impersonationSessions.get(sessionId);
+        if (!session) {
+            throw new common_1.NotFoundException('Impersonation session not found');
+        }
+        session.status = 'revoked';
+        this.database.recordAudit({
+            storeId: session.storeId,
+            actorType: 'admin',
+            actorId: adminId,
+            action: 'admin.support_impersonation_revoked',
+            entity: 'impersonation_session',
+            entityId: session.id,
+            after: { status: 'revoked' },
+        });
+        return { revoked: true, session };
+    }
+    // ========================================================
+    // Support Ticketing & Live Chat Context (FR-ADM-008)
+    // ========================================================
+    createSupportTicket(storeId, merchantUserId, merchantPhone, input) {
+        const store = this.database.getStoreOrThrow(storeId);
+        if (!input.subject || !input.message) {
+            throw new common_1.BadRequestException('Subject and message are required for support ticket');
+        }
+        const ticket = {
+            id: `tkt_${(0, node_crypto_1.randomUUID)().slice(0, 8)}`,
+            storeId,
+            merchantUserId,
+            merchantPhone,
+            subject: input.subject,
+            message: input.message,
+            status: 'open',
+            priority: input.priority || 'medium',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        this.database.db.supportTickets.set(ticket.id, ticket);
+        return ticket;
+    }
+    listSupportTickets(status) {
+        const tickets = Array.from(this.database.db.supportTickets.values());
+        const filtered = status ? tickets.filter((t) => t.status === status) : tickets;
+        return filtered.map((t) => {
+            const store = this.database.db.stores.get(t.storeId);
+            const sub = this.database.db.subscriptions.get(t.storeId);
+            return {
+                ...t,
+                merchantContext: {
+                    storeName: store?.name,
+                    subdomain: store?.subdomain,
+                    planCode: sub?.planCode,
+                    storeStatus: store?.status,
+                },
+            };
+        });
+    }
+    updateSupportTicket(adminId, ticketId, status) {
+        const ticket = this.database.db.supportTickets.get(ticketId);
+        if (!ticket)
+            throw new common_1.NotFoundException('Support ticket not found');
+        ticket.status = status;
+        ticket.updatedAt = new Date().toISOString();
+        this.database.recordAudit({
+            storeId: ticket.storeId,
+            actorType: 'admin',
+            actorId: adminId,
+            action: 'admin.support_ticket_updated',
+            entity: 'support_ticket',
+            entityId: ticket.id,
+            after: { status },
+        });
+        return ticket;
+    }
+    // ========================================================
+    // Platform Announcements to Merchants (FR-ADM-009)
+    // ========================================================
+    createPlatformAnnouncement(adminId, input) {
+        const announcement = {
+            id: (0, node_crypto_1.randomUUID)(),
+            titleAr: input.titleAr,
+            titleEn: input.titleEn,
+            bodyAr: input.bodyAr,
+            bodyEn: input.bodyEn,
+            target: input.target || 'all',
+            type: input.type || 'banner',
+            active: true,
+            startsAt: input.startsAt,
+            expiresAt: input.expiresAt,
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.platformAnnouncements.set(announcement.id, announcement);
+        this.database.recordAudit({
+            actorType: 'admin',
+            actorId: adminId,
+            action: 'admin.platform_announcement_created',
+            entity: 'platform_announcement',
+            entityId: announcement.id,
+            after: { titleAr: announcement.titleAr, target: announcement.target },
+        });
+        return announcement;
+    }
+    listPlatformAnnouncements(activeOnly = true) {
+        const all = Array.from(this.database.db.platformAnnouncements.values());
+        return activeOnly ? all.filter((a) => a.active) : all;
+    }
     assertMandatoryReason(reason) {
         if (!reason || reason.trim().length < 3) {
             throw new common_1.BadRequestException('Mandatory administrative reason (minimum 3 characters) is required for audit compliance (FR-ADM-002)');

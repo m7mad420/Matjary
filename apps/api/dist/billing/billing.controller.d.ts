@@ -49,5 +49,94 @@ export declare class BillingController {
         buyerTaxRegistrationNumber: string | undefined;
         downloadablePdfHtml: string;
     };
+    submitInvoiceToEta(req: ApiRequest, id: string): {
+        success: boolean;
+        etaUuid: string;
+        status: string;
+        receiptUrl: string | undefined;
+        submissionDate: string;
+        etaPayload: {
+            issuer: {
+                address: {
+                    branchID: string;
+                    country: string;
+                    governorate: string;
+                    regionCity: string;
+                    streetName: string;
+                    buildingNumber: string;
+                };
+                type: string;
+                id: string;
+                name: string;
+            };
+            receiver: {
+                address: {
+                    country: string;
+                    governorate: string;
+                    regionCity: string;
+                    streetName: string;
+                    buildingNumber: string;
+                };
+                type: string;
+                id: string;
+                name: string;
+            };
+            documentType: string;
+            documentTypeVersion: string;
+            dateTimeIssued: string;
+            taxpayerActivityCode: string;
+            internalID: string;
+            invoiceLines: {
+                description: string;
+                itemType: string;
+                itemCode: string;
+                unitType: string;
+                quantity: number;
+                unitValue: {
+                    currencySold: string;
+                    amountEGP: string;
+                };
+                salesTotal: string;
+                netTotal: string;
+                taxableItems: {
+                    taxType: string;
+                    amount: string;
+                    subType: string;
+                    rate: number;
+                }[];
+                total: string;
+            }[];
+            totalSalesAmount: string;
+            totalDiscountAmount: string;
+            netAmount: string;
+            taxTotals: {
+                taxType: string;
+                amount: string;
+            }[];
+            totalAmount: string;
+            signatures: {
+                signatureType: string;
+                value: string;
+            }[];
+        };
+    };
+    applyCoupon(body: {
+        code: string;
+        planPiasters: number;
+    }): {
+        discountPiasters: number;
+        netAfterDiscountPiasters: number;
+    };
+    applyReferral(req: ApiRequest, body: {
+        referralCode: string;
+    }): {
+        bonusCreditsPiasters: number;
+        totalCreditsPiasters: number;
+    };
+    purchaseAddon(req: ApiRequest, body: {
+        type: 'whatsapp_bundle' | 'staff_seats' | 'premium_theme';
+        quantity: number;
+    }): import("@matjary/database").DbStoreAddon;
+    listAddons(req: ApiRequest): import("@matjary/database").DbStoreAddon[];
 }
 //# sourceMappingURL=billing.controller.d.ts.map

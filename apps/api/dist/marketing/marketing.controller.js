@@ -62,6 +62,27 @@ let MarketingController = class MarketingController {
     recoverAbandoned(req, id, body) {
         return this.marketing.triggerAbandonedCartRecovery(req.storeId, id, body?.channel ?? 'whatsapp', body?.discountCode);
     }
+    createAutomaticDiscount(req, body) {
+        return this.marketing.createAutomaticDiscount(req.storeId, req.user.id, body);
+    }
+    listAutomaticDiscounts(req) {
+        return this.marketing.listAutomaticDiscounts(req.storeId);
+    }
+    evaluateAutomaticDiscounts(req, body) {
+        return this.marketing.evaluateAutomaticDiscounts(req.storeId, body?.items ?? []);
+    }
+    subscribeNewsletter(req, body) {
+        return this.marketing.subscribeNewsletter(req.storeId, body);
+    }
+    listNewsletterSubscribers(req) {
+        return this.marketing.listNewsletterSubscribers(req.storeId);
+    }
+    exportNewsletterSubscribers(req) {
+        return { csv: this.marketing.exportNewsletterSubscribersCsv(req.storeId) };
+    }
+    getSocialShareLinks(req, id) {
+        return this.marketing.getSocialShareLinks(req.storeId, id);
+    }
 };
 exports.MarketingController = MarketingController;
 __decorate([
@@ -193,6 +214,77 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], MarketingController.prototype, "recoverAbandoned", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Post)('automatic-discounts'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:create'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create automatic BXGY or tiered quantity discount (FR-MKT-002)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "createAutomaticDiscount", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('automatic-discounts'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List automatic discounts' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "listAutomaticDiscounts", null);
+__decorate([
+    (0, common_1.Post)('automatic-discounts/evaluate'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Evaluate applicable automatic discounts for cart items' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "evaluateAutomaticDiscounts", null);
+__decorate([
+    (0, common_1.Post)('newsletter/subscribe'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Capture customer newsletter subscription (FR-MKT-005)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "subscribeNewsletter", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('newsletter/subscribers'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List newsletter subscribers' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "listNewsletterSubscribers", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Get)('newsletter/export'),
+    (0, auth_decorators_js_1.RequirePermissions)('marketing:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Export newsletter subscribers to CSV' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "exportNewsletterSubscribers", null);
+__decorate([
+    (0, common_1.Get)('products/:id/share'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Generate social sharing links for product page (FR-MKT-007)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], MarketingController.prototype, "getSocialShareLinks", null);
 exports.MarketingController = MarketingController = __decorate([
     (0, swagger_1.ApiTags)('Marketing, Pixels & Store Settings'),
     (0, common_1.Controller)('marketing'),

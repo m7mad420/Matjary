@@ -11,6 +11,7 @@ export declare class OnboardingController {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -31,6 +32,7 @@ export declare class OnboardingController {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -52,6 +54,7 @@ export declare class OnboardingController {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -66,6 +69,7 @@ export declare class OnboardingController {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         };
         sessionToken: string;
@@ -94,6 +98,7 @@ export declare class OnboardingController {
             email: string | undefined;
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+            twoFactorEnabled: boolean;
             createdAt: string;
         } | undefined;
     };
@@ -196,6 +201,71 @@ export declare class OnboardingController {
         closureRequestedAt: string;
         permanentDeleteAt: string;
         gracePeriodDays: number;
+    };
+    enable2FA(req: ApiRequest, body?: {
+        type?: 'authenticator' | 'otp';
+    }): {
+        secret: string;
+        type: "authenticator" | "otp";
+        otpAuthUri: string;
+    };
+    verify2FA(req: ApiRequest, body: {
+        code: string;
+    }): {
+        enabled: boolean;
+        userId: string;
+    };
+    disable2FA(req: ApiRequest, body: {
+        code: string;
+    }): {
+        enabled: boolean;
+        userId: string;
+    };
+    submitVerification(req: ApiRequest, body: any): {
+        status: "unverified" | "pending" | "verified" | "rejected";
+        commercialRegistrationUrl?: string;
+        taxCardUrl?: string;
+        nationalIdUrl?: string;
+        verifiedAt?: string;
+        rejectionReason?: string;
+    };
+    getVerification(req: ApiRequest): {
+        status: "unverified" | "pending" | "verified" | "rejected";
+        commercialRegistrationUrl?: string;
+        taxCardUrl?: string;
+        nationalIdUrl?: string;
+        verifiedAt?: string;
+        rejectionReason?: string;
+    };
+    transferOwnership(req: ApiRequest, body: {
+        targetEmailOrPhone: string;
+    }): {
+        transferred: boolean;
+        previousOwnerId: string;
+        newOwnerId: string;
+        newOwnerName: string;
+    };
+    updateCheckoutSettings(req: ApiRequest, body: any): {
+        orderNumberPrefix?: string;
+        fields?: {
+            email?: "required" | "optional" | "hidden";
+            lastName?: "required" | "optional" | "hidden";
+            addressLine2?: "required" | "optional" | "hidden";
+            postalCode?: "required" | "optional" | "hidden";
+            notes?: "required" | "optional" | "hidden";
+        };
+        numerals?: "western" | "eastern";
+    };
+    getCheckoutSettings(req: ApiRequest): {
+        orderNumberPrefix?: string;
+        fields?: {
+            email?: "required" | "optional" | "hidden";
+            lastName?: "required" | "optional" | "hidden";
+            addressLine2?: "required" | "optional" | "hidden";
+            postalCode?: "required" | "optional" | "hidden";
+            notes?: "required" | "optional" | "hidden";
+        };
+        numerals?: "western" | "eastern";
     };
 }
 //# sourceMappingURL=onboarding.controller.d.ts.map

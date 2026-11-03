@@ -43,5 +43,17 @@ export declare class InventoryController {
     releaseExpired(req: ApiRequest): {
         releasedOrders: number;
     };
+    registerBackInStock(req: ApiRequest, body: {
+        productId: string;
+        variantId?: string;
+        customerPhone?: string;
+        customerEmail?: string;
+        channel?: 'whatsapp' | 'email';
+    }): import("@matjary/database").DbBackInStockAlert;
+    listBackInStock(req: ApiRequest, status?: string): import("@matjary/database").DbBackInStockAlert[];
+    lookupBarcode(req: ApiRequest, barcode: string): {
+        variant: import("@matjary/database").DbProductVariant;
+        product?: unknown;
+    };
 }
 //# sourceMappingURL=inventory.controller.d.ts.map

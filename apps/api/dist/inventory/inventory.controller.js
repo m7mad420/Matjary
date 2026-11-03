@@ -47,6 +47,15 @@ let InventoryController = class InventoryController {
     releaseExpired(req) {
         return this.inventory.releaseExpiredReservations(Date.now(), req.storeId);
     }
+    registerBackInStock(req, body) {
+        return this.inventory.registerBackInStockAlert(req.storeId, body);
+    }
+    listBackInStock(req, status) {
+        return this.inventory.listBackInStockAlerts(req.storeId, status);
+    }
+    lookupBarcode(req, barcode) {
+        return this.inventory.lookupByBarcode(req.storeId, barcode);
+    }
 };
 exports.InventoryController = InventoryController;
 __decorate([
@@ -127,6 +136,36 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], InventoryController.prototype, "releaseExpired", null);
+__decorate([
+    (0, common_1.Post)('back-in-stock'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Register customer back-in-stock notification alert (FR-INV-011)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], InventoryController.prototype, "registerBackInStock", null);
+__decorate([
+    (0, common_1.Get)('back-in-stock'),
+    (0, auth_decorators_js_1.RequirePermissions)('inventory:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'List customer back-in-stock alerts' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('status')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], InventoryController.prototype, "listBackInStock", null);
+__decorate([
+    (0, common_1.Get)('lookup-barcode'),
+    (0, auth_decorators_js_1.RequirePermissions)('inventory:view'),
+    (0, swagger_1.ApiOperation)({ summary: 'Lookup variant by barcode / SKU for barcode scanners (HW-002)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('barcode')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], InventoryController.prototype, "lookupBarcode", null);
 exports.InventoryController = InventoryController = __decorate([
     (0, swagger_1.ApiTags)('Inventory Management'),
     (0, swagger_1.ApiBearerAuth)(),

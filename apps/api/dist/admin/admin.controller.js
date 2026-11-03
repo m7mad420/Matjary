@@ -74,6 +74,30 @@ let AdminController = class AdminController {
     refundInvoice(req, invoiceId, body) {
         return this.admin.refundSubscriptionInvoice(req.admin.id, invoiceId, body?.reason ?? '');
     }
+    startImpersonation(req, body) {
+        return this.admin.createImpersonationSession(req.admin.id, req.admin?.email ?? 'admin@matjary.com', body);
+    }
+    getImpersonation(sessionId) {
+        return this.admin.getImpersonationSession(sessionId);
+    }
+    revokeImpersonation(req, sessionId) {
+        return this.admin.revokeImpersonationSession(req.admin.id, sessionId);
+    }
+    createTicket(req, body) {
+        return this.admin.createSupportTicket(req.storeId, req.user?.id || 'anonymous', req.user?.phone || '01000000000', body);
+    }
+    listTickets(status) {
+        return this.admin.listSupportTickets(status);
+    }
+    updateTicketStatus(req, ticketId, body) {
+        return this.admin.updateSupportTicket(req.admin.id, ticketId, body?.status);
+    }
+    createAnnouncement(req, body) {
+        return this.admin.createPlatformAnnouncement(req.admin.id, body);
+    }
+    listAnnouncements(activeOnly) {
+        return this.admin.listPlatformAnnouncements(activeOnly !== 'false');
+    }
 };
 exports.AdminController = AdminController;
 __decorate([
@@ -229,6 +253,81 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "refundInvoice", null);
+__decorate([
+    (0, common_1.Post)('impersonation/start'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create time-boxed read-only support impersonation session (FR-ADM-005)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "startImpersonation", null);
+__decorate([
+    (0, common_1.Get)('impersonation/:sessionId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Verify and retrieve impersonation session' }),
+    __param(0, (0, common_1.Param)('sessionId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getImpersonation", null);
+__decorate([
+    (0, common_1.Post)('impersonation/:sessionId/revoke'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support'),
+    (0, swagger_1.ApiOperation)({ summary: 'Revoke active support impersonation session' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('sessionId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "revokeImpersonation", null);
+__decorate([
+    (0, common_1.Post)('tickets'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create merchant support ticket (FR-ADM-008)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "createTicket", null);
+__decorate([
+    (0, common_1.Get)('tickets'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support'),
+    (0, swagger_1.ApiOperation)({ summary: 'List support tickets with merchant store & subscription context (FR-ADM-008)' }),
+    __param(0, (0, common_1.Query)('status')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "listTickets", null);
+__decorate([
+    (0, common_1.Put)('tickets/:ticketId/status'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support'),
+    (0, swagger_1.ApiOperation)({ summary: 'Update support ticket status' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('ticketId')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "updateTicketStatus", null);
+__decorate([
+    (0, common_1.Post)('announcements'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create platform-wide merchant announcement (FR-ADM-009)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "createAnnouncement", null);
+__decorate([
+    (0, common_1.Get)('announcements'),
+    (0, swagger_1.ApiOperation)({ summary: 'List platform-wide merchant announcements (FR-ADM-009)' }),
+    __param(0, (0, common_1.Query)('activeOnly')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "listAnnouncements", null);
 exports.AdminController = AdminController = __decorate([
     (0, swagger_1.ApiTags)('Platform Admin Console'),
     (0, common_1.Controller)('admin'),

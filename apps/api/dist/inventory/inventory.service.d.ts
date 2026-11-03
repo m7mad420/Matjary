@@ -1,4 +1,4 @@
-import { type DbProductVariant, type DbStockMovement } from '@matjary/database';
+import { type DbBackInStockAlert, type DbProductVariant, type DbStockMovement } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 export declare class InventoryService {
@@ -81,5 +81,32 @@ export declare class InventoryService {
         potentialGrossMarginPiasters: number;
     };
     private checkAndEmitLowStockAlert;
+    /**
+     * Registers a customer back-in-stock alert ("Notify me when available") (FR-INV-011).
+     */
+    registerBackInStockAlert(storeId: string, input: {
+        productId: string;
+        variantId?: string;
+        customerPhone?: string;
+        customerEmail?: string;
+        channel?: 'whatsapp' | 'email';
+    }): DbBackInStockAlert;
+    /**
+     * Lists back-in-stock alerts for a store.
+     */
+    listBackInStockAlerts(storeId: string, status?: string): DbBackInStockAlert[];
+    /**
+     * Triggers notifications for back-in-stock alerts when stock is replenished (FR-INV-011).
+     */
+    notifyBackInStockAlerts(storeId: string, variantId: string): Promise<{
+        notifiedCount: number;
+    }>;
+    /**
+     * Hardware barcode scanner lookup for instant stock queries & physical retail operations (HW-002).
+     */
+    lookupByBarcode(storeId: string, barcode: string): {
+        variant: DbProductVariant;
+        product?: unknown;
+    };
 }
 //# sourceMappingURL=inventory.service.d.ts.map

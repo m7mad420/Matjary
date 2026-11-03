@@ -56,6 +56,10 @@ let CatalogController = class CatalogController {
     exportCsv(req) {
         return { csv: this.catalog.exportProductsCsv(req.storeId) };
     }
+    exportProductFeed(req, format) {
+        const feedFormat = format === 'google' ? 'google' : 'meta';
+        return this.catalog.generateProductFeed(req.storeId, feedFormat);
+    }
     listCategories(req) {
         return this.catalog.listCategories(req.storeId);
     }
@@ -202,6 +206,16 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], CatalogController.prototype, "exportCsv", null);
+__decorate([
+    (0, common_1.Get)('feeds/:format'),
+    (0, auth_decorators_js_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Export product feed for Meta Catalog or Google Merchant Center (FR-CAT-017)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('format')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CatalogController.prototype, "exportProductFeed", null);
 __decorate([
     (0, common_1.Get)('categories'),
     (0, auth_decorators_js_1.RequirePermissions)('products:view'),

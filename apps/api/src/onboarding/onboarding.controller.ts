@@ -133,4 +133,62 @@ export class OnboardingController {
   requestClosure(@Req() req: ApiRequest, @Body() body: unknown) {
     return this.onboarding.requestStoreClosure(req.storeId!, req.user!.id, body);
   }
+
+  @ApiBearerAuth()
+  @Post('2fa/enable')
+  @ApiOperation({ summary: 'Initiate 2FA setup for merchant account (FR-ONB-011)' })
+  enable2FA(@Req() req: ApiRequest, @Body() body?: { type?: 'authenticator' | 'otp' }) {
+    return this.onboarding.enable2FA(req.user!.id, body?.type);
+  }
+
+  @ApiBearerAuth()
+  @Post('2fa/verify')
+  @ApiOperation({ summary: 'Verify and activate 2FA for merchant account (FR-ONB-011)' })
+  verify2FA(@Req() req: ApiRequest, @Body() body: { code: string }) {
+    return this.onboarding.verifyAndActivate2FA(req.user!.id, body?.code);
+  }
+
+  @ApiBearerAuth()
+  @Post('2fa/disable')
+  @ApiOperation({ summary: 'Disable 2FA for merchant account' })
+  disable2FA(@Req() req: ApiRequest, @Body() body: { code: string }) {
+    return this.onboarding.disable2FA(req.user!.id, body?.code);
+  }
+
+  @ApiBearerAuth()
+  @Post('verification/business')
+  @ApiOperation({ summary: 'Submit CR, tax card, or ID for business verification (FR-ONB-009)' })
+  submitVerification(@Req() req: ApiRequest, @Body() body: any) {
+    return this.onboarding.submitBusinessVerification(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('verification/business')
+  @ApiOperation({ summary: 'Get business verification status' })
+  getVerification(@Req() req: ApiRequest) {
+    return this.onboarding.getBusinessVerification(req.storeId!);
+  }
+
+  @ApiBearerAuth()
+  @OwnerOrAdminOnly()
+  @Post('ownership/transfer')
+  @ApiOperation({ summary: 'Transfer store ownership to another user (FR-ACC-006)' })
+  transferOwnership(@Req() req: ApiRequest, @Body() body: { targetEmailOrPhone: string }) {
+    return this.onboarding.transferStoreOwnership(req.storeId!, req.user!.id, body?.targetEmailOrPhone);
+  }
+
+  @ApiBearerAuth()
+  @OwnerOrAdminOnly()
+  @Put('settings/checkout')
+  @ApiOperation({ summary: 'Update configurable checkout fields and numerals preference (FR-SET-004, FR-SET-005)' })
+  updateCheckoutSettings(@Req() req: ApiRequest, @Body() body: any) {
+    return this.onboarding.updateCheckoutSettings(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('settings/checkout')
+  @ApiOperation({ summary: 'Get checkout settings and numerals preference' })
+  getCheckoutSettings(@Req() req: ApiRequest) {
+    return this.onboarding.getCheckoutSettings(req.storeId!);
+  }
 }

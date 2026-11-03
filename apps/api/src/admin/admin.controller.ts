@@ -153,4 +153,64 @@ export class AdminController {
   ) {
     return this.admin.refundSubscriptionInvoice(req.admin!.id, invoiceId, body?.reason ?? '');
   }
+
+  @Post('impersonation/start')
+  @AdminRoles('super_admin', 'support')
+  @ApiOperation({ summary: 'Create time-boxed read-only support impersonation session (FR-ADM-005)' })
+  startImpersonation(
+    @Req() req: ApiRequest,
+    @Body() body: { storeId: string; reason: string; durationMinutes?: number },
+  ) {
+    return this.admin.createImpersonationSession(req.admin!.id, req.admin?.email ?? 'admin@matjary.com', body);
+  }
+
+  @Get('impersonation/:sessionId')
+  @ApiOperation({ summary: 'Verify and retrieve impersonation session' })
+  getImpersonation(@Param('sessionId') sessionId: string) {
+    return this.admin.getImpersonationSession(sessionId);
+  }
+
+  @Post('impersonation/:sessionId/revoke')
+  @AdminRoles('super_admin', 'support')
+  @ApiOperation({ summary: 'Revoke active support impersonation session' })
+  revokeImpersonation(@Req() req: ApiRequest, @Param('sessionId') sessionId: string) {
+    return this.admin.revokeImpersonationSession(req.admin!.id, sessionId);
+  }
+
+  @Post('tickets')
+  @ApiOperation({ summary: 'Create merchant support ticket (FR-ADM-008)' })
+  createTicket(@Req() req: ApiRequest, @Body() body: any) {
+    return this.admin.createSupportTicket(req.storeId!, req.user?.id || 'anonymous', req.user?.phone || '01000000000', body);
+  }
+
+  @Get('tickets')
+  @AdminRoles('super_admin', 'support')
+  @ApiOperation({ summary: 'List support tickets with merchant store & subscription context (FR-ADM-008)' })
+  listTickets(@Query('status') status?: string) {
+    return this.admin.listSupportTickets(status);
+  }
+
+  @Put('tickets/:ticketId/status')
+  @AdminRoles('super_admin', 'support')
+  @ApiOperation({ summary: 'Update support ticket status' })
+  updateTicketStatus(
+    @Req() req: ApiRequest,
+    @Param('ticketId') ticketId: string,
+    @Body() body: { status: any },
+  ) {
+    return this.admin.updateSupportTicket(req.admin!.id, ticketId, body?.status);
+  }
+
+  @Post('announcements')
+  @AdminRoles('super_admin', 'support')
+  @ApiOperation({ summary: 'Create platform-wide merchant announcement (FR-ADM-009)' })
+  createAnnouncement(@Req() req: ApiRequest, @Body() body: any) {
+    return this.admin.createPlatformAnnouncement(req.admin!.id, body);
+  }
+
+  @Get('announcements')
+  @ApiOperation({ summary: 'List platform-wide merchant announcements (FR-ADM-009)' })
+  listAnnouncements(@Query('activeOnly') activeOnly?: string) {
+    return this.admin.listPlatformAnnouncements(activeOnly !== 'false');
+  }
 }

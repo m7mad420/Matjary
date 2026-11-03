@@ -50,4 +50,47 @@ export class BillingController {
   getInvoice(@Req() req: ApiRequest, @Param('id') id: string) {
     return this.billing.getSubscriptionTaxInvoiceDocument(req.storeId!, id);
   }
+
+  @ApiBearerAuth()
+  @Post('invoices/:id/submit-eta')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Submit subscription invoice to Egyptian Tax Authority (ETA) (FR-SUB-012)' })
+  submitInvoiceToEta(@Req() req: ApiRequest, @Param('id') id: string) {
+    return this.billing.submitInvoiceToEta(req.storeId!, id);
+  }
+
+  @ApiBearerAuth()
+  @Post('coupons/apply')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Apply coupon code to subscription renewal / upgrade (FR-SUB-010)' })
+  applyCoupon(@Body() body: { code: string; planPiasters: number }) {
+    return this.billing.applySubscriptionCoupon(body?.code, body?.planPiasters);
+  }
+
+  @ApiBearerAuth()
+  @Post('referral/apply')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Apply merchant referral code for credit bonus (FR-SUB-010)' })
+  applyReferral(@Req() req: ApiRequest, @Body() body: { referralCode: string }) {
+    return this.billing.applyReferralCode(req.storeId!, body?.referralCode);
+  }
+
+  @ApiBearerAuth()
+  @Post('addons/purchase')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'Purchase subscription add-on (WhatsApp bundles, staff seats, themes) (FR-SUB-011)' })
+  purchaseAddon(
+    @Req() req: ApiRequest,
+    @Body() body: { type: 'whatsapp_bundle' | 'staff_seats' | 'premium_theme'; quantity: number },
+  ) {
+    return this.billing.purchaseAddon(req.storeId!, req.user!.id, body);
+  }
+
+  @ApiBearerAuth()
+  @Get('addons')
+  @OwnerOrAdminOnly()
+  @ApiOperation({ summary: 'List active subscription add-ons (FR-SUB-011)' })
+  listAddons(@Req() req: ApiRequest) {
+    return this.billing.listStoreAddons(req.storeId!);
+  }
 }

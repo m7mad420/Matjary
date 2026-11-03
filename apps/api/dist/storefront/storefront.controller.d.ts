@@ -238,5 +238,66 @@ export declare class StorefrontController {
         cname?: string;
         txt?: string;
     }): import("@matjary/database").DbCustomDomain;
+    listThemeVersions(req: ApiRequest): import("@matjary/database").DbThemeVersion[];
+    rollbackTheme(req: ApiRequest, versionId: string): {
+        restoredVersion: number;
+        themeConfig: {
+            themeId: string;
+            primaryColor: string;
+            accentColor: string;
+            arabicFont: string;
+            buttonStyle: string;
+            sections: Array<{
+                id: string;
+                type: string;
+                visible: boolean;
+                settings: Record<string, unknown>;
+            }>;
+        };
+        edgeCache: {
+            purged: boolean;
+            cacheControlHeader: string;
+        };
+    };
+    updateAnnouncements(req: ApiRequest, body: any): {
+        bar?: {
+            enabled: boolean;
+            textAr: string;
+            textEn?: string;
+            linkUrl?: string;
+            backgroundColor?: string;
+            textColor?: string;
+        };
+        popup?: {
+            enabled: boolean;
+            titleAr: string;
+            titleEn?: string;
+            bodyAr: string;
+            bodyEn?: string;
+            type: "promotion" | "newsletter";
+            delaySeconds?: number;
+            discountCode?: string;
+        };
+    };
+    getPublicAnnouncements(req: ApiRequest): {
+        bar?: {
+            enabled: boolean;
+            textAr: string;
+            textEn?: string;
+            linkUrl?: string;
+            backgroundColor?: string;
+            textColor?: string;
+        };
+        popup?: {
+            enabled: boolean;
+            titleAr: string;
+            titleEn?: string;
+            bodyAr: string;
+            bodyEn?: string;
+            type: "promotion" | "newsletter";
+            delaySeconds?: number;
+            discountCode?: string;
+        };
+    };
 }
 //# sourceMappingURL=storefront.controller.d.ts.map

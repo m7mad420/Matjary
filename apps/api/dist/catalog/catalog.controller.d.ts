@@ -47,6 +47,10 @@ export declare class CatalogController {
     exportCsv(req: ApiRequest): {
         csv: string;
     };
+    exportProductFeed(req: ApiRequest, format: string): {
+        mimeType: string;
+        content: string;
+    };
     listCategories(req: ApiRequest): import("@matjary/database").DbCategory[];
     createCategory(req: ApiRequest, body: unknown): import("@matjary/database").DbCategory;
     listCollections(req: ApiRequest): import("@matjary/database").DbCollection[];
