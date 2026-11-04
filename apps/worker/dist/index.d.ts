@@ -78,6 +78,26 @@ export declare class MatjaryWorkerProcessors {
         remindersQueued: number;
         suspendedCount: number;
     };
+    /**
+     * 7. Outgoing Webhook Dispatch Processor with exponential retries (FR-INT-002)
+     */
+    processWebhookDispatch(): Promise<{
+        processed: number;
+        retried: number;
+    }>;
+    /**
+     * 8. Google Sheets Orders Auto-Sync Processor (FR-INT-004)
+     */
+    processGoogleSheetsSync(): Promise<{
+        syncedStores: number;
+        totalOrders: number;
+    }>;
+    /**
+     * 9. Email Marketing Campaign Batch Processor (FR-MKT-008)
+     */
+    processEmailCampaignQueue(): Promise<{
+        dispatchedCampaigns: number;
+    }>;
 }
 export declare function startBullMqRuntime(redisUrl?: string): {
     connection: Redis;

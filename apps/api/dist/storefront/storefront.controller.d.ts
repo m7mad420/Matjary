@@ -52,6 +52,12 @@ export declare class StorefrontController {
             tiktokPixelId: string | undefined;
             snapchatPixelId: string | undefined;
         };
+        customCodeConfig: {
+            customCss?: string;
+            headerScripts?: string;
+            footerScripts?: string;
+            active: boolean;
+        } | undefined;
         cookieConsentRequired: boolean;
         cacheControl: string;
     };

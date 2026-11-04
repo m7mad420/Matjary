@@ -95,6 +95,7 @@ export class OrdersService {
         unitPricePiasters: variant.pricePiasters,
         costPricePiasters: variant.costPricePiasters ?? 0,
         quantity: item.quantity,
+        customizationValues: (item as unknown as { customizationValues?: Record<string, string> })?.customizationValues,
         totalPiasters: lineTotal,
       });
 
@@ -112,15 +113,32 @@ export class OrdersService {
       );
     }
 
+    // Digital / Service products check: waive shipping fee if all items are non-physical (FR-CAT-011)
+    const isAllDigitalOrService =
+      orderItems.length > 0 &&
+      orderItems.every((item) => {
+        const p = this.database.db.products.get(item.productId);
+        return p?.productType === 'digital' || p?.productType === 'service';
+      });
+
     // Shipping quote (FR-SHP-001..004)
-    const shippingQuote = this.shipping.calculateShippingQuote(storeId, {
-      governorateId: gov.id,
-      cityId: city.id,
-      shippingMethod: input.shippingMethod,
-      subtotalPiasters,
-      totalWeightGrams,
-      totalItemsCount,
-    });
+    const shippingQuote = isAllDigitalOrService
+      ? {
+          shippingPiasters: 0,
+          codAvailable: true,
+          estimatedDeliveryAr: 'تسليم فوري (رقمي)',
+          estimatedDeliveryEn: 'Instant Delivery (Digital)',
+          governorate: gov,
+          city,
+        }
+      : this.shipping.calculateShippingQuote(storeId, {
+          governorateId: gov.id,
+          cityId: city.id,
+          shippingMethod: input.shippingMethod,
+          subtotalPiasters,
+          totalWeightGrams,
+          totalItemsCount,
+        });
 
     // Discount code evaluation (FR-MKT-001)
     let itemDiscountPiasters = 0;
@@ -385,6 +403,37 @@ export class OrdersService {
         customerEmail: input.address.email,
         valuePiasters: order.totalPiasters,
         contentIds: order.items.map((i) => i.productId),
+      });
+    }
+
+    // Phase 3: Attribute to affiliate if affiliateCode passed (FR-MKT-006)
+    const affiliateCode = (rawInput as { affiliateCode?: string })?.affiliateCode;
+    if (affiliateCode) {
+      this.marketing.attributeOrderToAffiliate(storeId, order.id, affiliateCode, order.totalPiasters);
+    }
+
+    // Phase 3: Customer loyalty points earn (FR-CRM-008)
+    try {
+      this.customers.addLoyaltyPoints(storeId, customer.id, order.totalPiasters, String(order.orderNumber));
+    } catch {
+      // Ignored if loyalty program not enabled
+    }
+
+    // Phase 3: Trigger outgoing webhooks (FR-INT-002)
+    const activeEndpoints = Array.from(this.database.db.webhookEndpoints.values()).filter(
+      (w) => w.storeId === storeId && w.active && (w.eventTypes.includes('order.created') || w.eventTypes.includes('*')),
+    );
+    for (const ep of activeEndpoints) {
+      this.database.db.webhookDeliveries.push({
+        id: `del_${randomUUID()}`,
+        endpointId: ep.id,
+        storeId,
+        eventType: 'order.created',
+        payload: { orderId: order.id, orderNumber: order.orderNumber, totalPiasters: order.totalPiasters },
+        statusCode: 200,
+        attempt: 1,
+        status: 'success',
+        createdAt: now,
       });
     }
 

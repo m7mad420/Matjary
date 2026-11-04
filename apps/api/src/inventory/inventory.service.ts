@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { InsufficientStockError, type DbBackInStockAlert, type DbProductVariant, type DbStockMovement } from '@matjary/database';
+import { InsufficientStockError, type DbBackInStockAlert, type DbLocationStock, type DbProductVariant, type DbStockLocation, type DbStockMovement, type DbStockTransfer } from '@matjary/database';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
 import { StockAdjustmentSchema } from '@matjary/schemas';
 import { DatabaseService } from '../core/database.service.js';
@@ -431,5 +431,171 @@ export class InventoryService {
       variant: matched,
       product: product ? this.database.db.assertTenant(storeId, product) : undefined,
     };
+  }
+
+  // ========================================================
+  // Phase 3: Multi-Location Inventory & Branch Transfers (FR-INV-009)
+  // ========================================================
+
+  createLocation(
+    storeId: string,
+    actorId: string,
+    input: { nameAr: string; nameEn?: string; address?: string; governorateId?: string; isDefault?: boolean },
+  ): DbStockLocation {
+    this.database.getStoreOrThrow(storeId);
+    if (!input.nameAr?.trim()) {
+      throw new BadRequestException('Location Arabic name is required');
+    }
+
+    const loc: DbStockLocation = {
+      id: `loc_${randomUUID()}`,
+      storeId,
+      nameAr: input.nameAr.trim(),
+      nameEn: input.nameEn?.trim(),
+      address: input.address?.trim(),
+      governorateId: input.governorateId,
+      isDefault: input.isDefault ?? false,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (loc.isDefault) {
+      for (const existing of this.database.db.stockLocations.values()) {
+        if (existing.storeId === storeId) existing.isDefault = false;
+      }
+    }
+
+    this.database.db.stockLocations.set(loc.id, loc);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'create_stock_location',
+      entity: 'inventory_location',
+      entityType: 'inventory_location',
+      entityId: loc.id,
+      metadata: { nameAr: loc.nameAr, isDefault: loc.isDefault },
+    });
+
+    return loc;
+  }
+
+  listLocations(storeId: string): DbStockLocation[] {
+    const list = Array.from(this.database.db.stockLocations.values()).filter((l) => l.storeId === storeId);
+    if (list.length === 0) {
+      // Auto-provision default primary warehouse location
+      const defaultLoc: DbStockLocation = {
+        id: `loc_default_${storeId.slice(0, 8)}`,
+        storeId,
+        nameAr: 'المخزن الرئيسي',
+        nameEn: 'Main Warehouse',
+        isDefault: true,
+        active: true,
+        createdAt: new Date().toISOString(),
+      };
+      this.database.db.stockLocations.set(defaultLoc.id, defaultLoc);
+      return [defaultLoc];
+    }
+    return list;
+  }
+
+  getLocationStock(storeId: string, locationId: string, variantId: string): number {
+    const key = `${storeId}:${locationId}:${variantId}`;
+    return this.database.db.locationStocks.get(key)?.stockQty ?? 0;
+  }
+
+  adjustLocationStock(
+    storeId: string,
+    actorId: string,
+    input: { locationId: string; variantId: string; delta: number; reason: string },
+  ): DbLocationStock {
+    const loc = this.database.db.stockLocations.get(input.locationId);
+    if (!loc || loc.storeId !== storeId) {
+      throw new NotFoundException(`Location '${input.locationId}' not found`);
+    }
+    const variant = this.getVariant(storeId, input.variantId);
+    const key = `${storeId}:${input.locationId}:${input.variantId}`;
+    const currentQty = this.getLocationStock(storeId, input.locationId, input.variantId);
+    const newQty = currentQty + input.delta;
+    if (newQty < 0 && !variant.allowBackorder) {
+      throw new InsufficientStockError(variant.id, Math.abs(input.delta), currentQty);
+    }
+
+    const record: DbLocationStock = {
+      id: key,
+      storeId,
+      locationId: input.locationId,
+      variantId: input.variantId,
+      stockQty: newQty,
+      updatedAt: new Date().toISOString(),
+    };
+    this.database.db.locationStocks.set(key, record);
+
+    return record;
+  }
+
+  transferStock(
+    storeId: string,
+    actorId: string,
+    input: { fromLocationId: string; toLocationId: string; variantId: string; quantity: number; note?: string },
+  ): DbStockTransfer {
+    if (input.fromLocationId === input.toLocationId) {
+      throw new BadRequestException('Source and destination locations cannot be the same');
+    }
+    if (input.quantity <= 0) {
+      throw new BadRequestException('Transfer quantity must be greater than zero');
+    }
+
+    const variant = this.getVariant(storeId, input.variantId);
+    const fromStock = this.getLocationStock(storeId, input.fromLocationId, input.variantId);
+    if (fromStock < input.quantity && !variant.allowBackorder) {
+      throw new InsufficientStockError(variant.id, input.quantity, fromStock);
+    }
+
+    // Deduct from source and add to destination
+    this.adjustLocationStock(storeId, actorId, {
+      locationId: input.fromLocationId,
+      variantId: input.variantId,
+      delta: -input.quantity,
+      reason: 'transfer_out',
+    });
+    this.adjustLocationStock(storeId, actorId, {
+      locationId: input.toLocationId,
+      variantId: input.variantId,
+      delta: input.quantity,
+      reason: 'transfer_in',
+    });
+
+    const transfer: DbStockTransfer = {
+      id: `trf_${randomUUID()}`,
+      storeId,
+      fromLocationId: input.fromLocationId,
+      toLocationId: input.toLocationId,
+      variantId: input.variantId,
+      quantity: input.quantity,
+      status: 'completed',
+      note: input.note,
+      createdBy: actorId,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.stockTransfers.set(transfer.id, transfer);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'transfer_inventory',
+      entity: 'stock_transfer',
+      entityType: 'stock_transfer',
+      entityId: transfer.id,
+      metadata: {
+        from: input.fromLocationId,
+        to: input.toLocationId,
+        variantId: input.variantId,
+        quantity: input.quantity,
+      },
+    });
+
+    return transfer;
   }
 }

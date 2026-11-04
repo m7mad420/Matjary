@@ -7,7 +7,7 @@ import {
   TrackingPixelsConfigSchema,
 } from '@matjary/schemas';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
-import type { DbAbandonedCheckout, DbAutomaticDiscount, DbDiscountCode, DbNewsletterSubscriber, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbAffiliate, DbAffiliateOrder, DbAutomaticDiscount, DbDiscountCode, DbEmailCampaign, DbNewsletterSubscriber, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { validateWithZod } from '../core/types.js';
 
@@ -681,5 +681,231 @@ export class MarketingService {
         pinterest: `https://pinterest.com/pin/create/button/?url=${encodedUrl}&media=${encodedMedia}&description=${encodedText}`,
       },
     };
+  }
+
+  // ========================================================
+  // Phase 3: Affiliate & Influencer Tracking (FR-MKT-006)
+  // ========================================================
+
+  createAffiliate(
+    storeId: string,
+    actorId: string,
+    input: {
+      name: string;
+      code: string;
+      phone: string;
+      email?: string;
+      commissionType: 'percentage' | 'fixed';
+      commissionValue: number;
+    },
+  ): DbAffiliate {
+    this.database.getStoreOrThrow(storeId);
+    if (!input.name?.trim()) throw new BadRequestException('Affiliate name is required');
+    if (!input.code?.trim()) throw new BadRequestException('Affiliate code is required');
+
+    const cleanCode = input.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const dup = Array.from(this.database.db.affiliates.values()).find(
+      (a) => a.storeId === storeId && a.code === cleanCode,
+    );
+    if (dup) {
+      throw new ConflictException(`Affiliate with code '${cleanCode}' already exists`);
+    }
+
+    const affiliate: DbAffiliate = {
+      id: `aff_${randomUUID()}`,
+      storeId,
+      name: input.name.trim(),
+      code: cleanCode,
+      phone: normalizeEgyptianPhone(input.phone) || input.phone,
+      email: input.email?.trim().toLowerCase(),
+      commissionType: input.commissionType,
+      commissionValue: input.commissionValue,
+      totalClicks: 0,
+      totalOrders: 0,
+      totalGmvPiasters: 0,
+      totalCommissionPiasters: 0,
+      paidCommissionPiasters: 0,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.affiliates.set(affiliate.id, affiliate);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'create_affiliate',
+      entity: 'affiliate',
+      entityType: 'affiliate',
+      entityId: affiliate.id,
+      metadata: { code: affiliate.code, commissionType: affiliate.commissionType },
+    });
+
+    return affiliate;
+  }
+
+  listAffiliates(storeId: string): DbAffiliate[] {
+    return Array.from(this.database.db.affiliates.values()).filter((a) => a.storeId === storeId);
+  }
+
+  recordAffiliateClick(storeId: string, code: string): boolean {
+    const cleanCode = code.trim().toUpperCase();
+    const aff = Array.from(this.database.db.affiliates.values()).find(
+      (a) => a.storeId === storeId && a.code === cleanCode && a.active,
+    );
+    if (!aff) return false;
+    aff.totalClicks += 1;
+    return true;
+  }
+
+  attributeOrderToAffiliate(
+    storeId: string,
+    orderId: string,
+    code: string,
+    orderTotalPiasters: number,
+  ): DbAffiliateOrder | null {
+    const cleanCode = code.trim().toUpperCase();
+    const aff = Array.from(this.database.db.affiliates.values()).find(
+      (a) => a.storeId === storeId && a.code === cleanCode && a.active,
+    );
+    if (!aff) return null;
+
+    let commissionPiasters = 0;
+    if (aff.commissionType === 'percentage') {
+      commissionPiasters = Math.round((orderTotalPiasters * aff.commissionValue) / 100);
+    } else {
+      commissionPiasters = Math.round(aff.commissionValue * 100); // Fixed EGP to piasters
+    }
+
+    const affOrder: DbAffiliateOrder = {
+      id: `aord_${randomUUID()}`,
+      affiliateId: aff.id,
+      storeId,
+      orderId,
+      orderTotalPiasters,
+      commissionPiasters,
+      status: 'approved',
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.affiliateOrders.set(affOrder.id, affOrder);
+    aff.totalOrders += 1;
+    aff.totalGmvPiasters += orderTotalPiasters;
+    aff.totalCommissionPiasters += commissionPiasters;
+
+    return affOrder;
+  }
+
+  recordAffiliatePayout(
+    storeId: string,
+    actorId: string,
+    affiliateId: string,
+    payoutPiasters: number,
+  ): DbAffiliate {
+    const aff = this.database.db.affiliates.get(affiliateId);
+    if (!aff || aff.storeId !== storeId) {
+      throw new NotFoundException(`Affiliate '${affiliateId}' not found`);
+    }
+    const unpaid = aff.totalCommissionPiasters - aff.paidCommissionPiasters;
+    if (payoutPiasters > unpaid) {
+      throw new BadRequestException(`Payout amount exceeds unpaid commission (${unpaid / 100} EGP)`);
+    }
+
+    aff.paidCommissionPiasters += payoutPiasters;
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'record_affiliate_payout',
+      entity: 'affiliate',
+      entityType: 'affiliate',
+      entityId: affiliateId,
+      metadata: { payoutPiasters, remainingUnpaid: aff.totalCommissionPiasters - aff.paidCommissionPiasters },
+    });
+
+    return aff;
+  }
+
+  // ========================================================
+  // Phase 3: Email Marketing Campaigns (FR-MKT-008)
+  // ========================================================
+
+  createEmailCampaign(
+    storeId: string,
+    actorId: string,
+    input: {
+      title: string;
+      subject: string;
+      bodyHtml: string;
+      targetSegment?: 'all' | 'vip' | 'repeat' | 'inactive' | 'subscribers';
+    },
+  ): DbEmailCampaign {
+    this.database.getStoreOrThrow(storeId);
+    if (!input.title?.trim()) throw new BadRequestException('Campaign title is required');
+    if (!input.subject?.trim()) throw new BadRequestException('Email subject is required');
+    if (!input.bodyHtml?.trim()) throw new BadRequestException('Email body HTML is required');
+
+    const campaign: DbEmailCampaign = {
+      id: `camp_${randomUUID()}`,
+      storeId,
+      title: input.title.trim(),
+      subject: input.subject.trim(),
+      bodyHtml: input.bodyHtml,
+      targetSegment: input.targetSegment || 'all',
+      status: 'draft',
+      totalRecipients: 0,
+      totalDelivered: 0,
+      totalOpened: 0,
+      totalClicked: 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.emailCampaigns.set(campaign.id, campaign);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'create_email_campaign',
+      entity: 'email_campaign',
+      entityType: 'email_campaign',
+      entityId: campaign.id,
+      metadata: { title: campaign.title, subject: campaign.subject },
+    });
+
+    return campaign;
+  }
+
+  listEmailCampaigns(storeId: string): DbEmailCampaign[] {
+    return Array.from(this.database.db.emailCampaigns.values()).filter((c) => c.storeId === storeId);
+  }
+
+  sendEmailCampaign(storeId: string, actorId: string, campaignId: string): DbEmailCampaign {
+    const campaign = this.database.db.emailCampaigns.get(campaignId);
+    if (!campaign || campaign.storeId !== storeId) {
+      throw new NotFoundException(`Email campaign '${campaignId}' not found`);
+    }
+
+    const subscribers = this.listNewsletterSubscribers(storeId).filter((s) => s.status === 'subscribed');
+    const recipientCount = Math.max(1, subscribers.length);
+
+    campaign.status = 'sent';
+    campaign.sentAt = new Date().toISOString();
+    campaign.totalRecipients = recipientCount;
+    campaign.totalDelivered = recipientCount;
+    campaign.totalOpened = Math.round(recipientCount * 0.45); // simulated 45% open rate
+    campaign.totalClicked = Math.round(recipientCount * 0.15); // simulated 15% CTR
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'send_email_campaign',
+      entity: 'email_campaign',
+      entityType: 'email_campaign',
+      entityId: campaign.id,
+      metadata: { recipients: recipientCount },
+    });
+
+    return campaign;
   }
 }

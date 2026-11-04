@@ -1,4 +1,4 @@
-import type { DbOrder, DbWaBroadcastCampaign, DbWaConnection, DbWaConversation, DbWaMessage, DbWaTemplate } from '@matjary/database';
+import type { DbOrder, DbWaBroadcastCampaign, DbWaChatbotConfig, DbWaConnection, DbWaConversation, DbWaMessage, DbWaTemplate } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -194,5 +194,29 @@ export declare class WhatsappService {
         whatsappDeepLink: string;
         formattedMessage: string;
     }>;
+    /**
+     * Generates Meta Commerce Manager / WhatsApp Business Catalog feed (FR-WAP-015).
+     */
+    generateMetaCatalogFeed(storeId: string, format?: 'xml' | 'json'): string | Record<string, unknown>;
+    /**
+     * WhatsApp Chatbot configuration and rule-based responder (FR-WAP-016).
+     */
+    configureChatbot(storeId: string, actorId: string, config: {
+        enabled: boolean;
+        storeHoursReplyAr?: string;
+        returnPolicyReplyAr?: string;
+        shippingFaqReplyAr?: string;
+        paymentFaqReplyAr?: string;
+        handoffKeyword?: string;
+    }): DbWaChatbotConfig;
+    getChatbotConfig(storeId: string): DbWaChatbotConfig;
+    /**
+     * Evaluates inbound WhatsApp message against Chatbot intent rules (FR-WAP-016).
+     */
+    processInboundChatbotMessage(storeId: string, customerPhone: string, messageText: string): {
+        handled: boolean;
+        replyText?: string;
+        intent: 'order_status' | 'faq_shipping' | 'faq_return' | 'faq_hours' | 'faq_payment' | 'handoff' | 'unhandled';
+    };
 }
 //# sourceMappingURL=whatsapp.service.d.ts.map

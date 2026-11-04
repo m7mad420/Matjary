@@ -30,4 +30,20 @@ export declare function isValidEgyptianPhone(rawPhone: string): boolean;
 export declare function normalizeArabicText(input: string): string;
 export declare function levenshteinDistance(a: string, b: string): number;
 export declare function fuzzyArabicMatch(text: string, query: string, maxTypos?: number): boolean;
+export interface RegionalDivision {
+    id: string;
+    countryCode: 'EG' | 'SA' | 'AE';
+    code: string;
+    nameAr: string;
+    nameEn: string;
+    cities: Array<{
+        id: string;
+        nameAr: string;
+        nameEn: string;
+    }>;
+}
+export declare const SAUDI_REGIONS: RegionalDivision[];
+export declare const UAE_EMIRATES: RegionalDivision[];
+export declare function normalizeSaudiPhone(raw: string): string | null;
+export declare function normalizeUaePhone(raw: string): string | null;
 //# sourceMappingURL=index.d.ts.map

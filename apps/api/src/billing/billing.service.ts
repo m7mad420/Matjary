@@ -7,7 +7,7 @@ import {
   formatEgp,
 } from '@matjary/money';
 import type { PlanDefinition } from '@matjary/schemas';
-import type { DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
+import type { DbEtaInvoice, DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -625,5 +625,96 @@ export class BillingService {
       submissionDate,
       etaPayload,
     };
+  }
+
+  // ========================================================
+  // Phase 3: Merchant Orders ETA E-Receipt / E-Invoice (FR-SET-006)
+  // ========================================================
+
+  submitMerchantOrderToEta(
+    storeId: string,
+    orderId: string,
+    etaConfig: {
+      issuerTaxRegistrationNumber: string;
+      clientId: string;
+      clientSecret: string;
+      tokenPin: string;
+      receiverType?: 'B' | 'P';
+      receiverTaxOrNationalId?: string;
+    },
+  ): DbEtaInvoice {
+    const store = this.database.getStoreOrThrow(storeId);
+    const order = this.database.db.orders.get(orderId);
+    if (!order || order.storeId !== storeId) {
+      throw new NotFoundException(`Order '${orderId}' not found for store '${storeId}'`);
+    }
+
+    if (!etaConfig.issuerTaxRegistrationNumber || !etaConfig.tokenPin) {
+      throw new BadRequestException('ETA Tax Registration Number and Token PIN are required');
+    }
+
+    const items = order.items.map((it, idx) => ({
+      itemCode: `EG-4610-${idx + 100}`,
+      itemCodeType: 'EGS' as const,
+      description: it.titleSnapshot,
+      quantity: it.quantity,
+      unitPricePiasters: it.unitPricePiasters,
+      vatPiasters: Math.round((it.totalPiasters * 14) / 114), // 14% inclusive VAT
+    }));
+
+    const totalVatPiasters = items.reduce((sum, i) => sum + i.vatPiasters, 0);
+
+    const payload = this.database.adapters.eta.buildInvoicePayload({
+      issuerTaxId: etaConfig.issuerTaxRegistrationNumber,
+      issuerName: store.name,
+      receiverType: etaConfig.receiverType || 'P',
+      receiverId: etaConfig.receiverTaxOrNationalId,
+      receiverName: order.customerName,
+      items,
+      totalAmountPiasters: order.totalPiasters,
+      totalVatPiasters,
+      internalId: `ORD-${order.orderNumber}`,
+    });
+
+    const submitRes = this.database.adapters.eta.submitInvoice(payload, etaConfig.tokenPin);
+
+    const etaInvoice: DbEtaInvoice = {
+      id: `etainv_${randomUUID()}`,
+      storeId,
+      orderId,
+      invoiceNumber: `ETA-INV-${order.orderNumber}`,
+      etaUuid: submitRes.submissionUuid,
+      documentType: 'I',
+      receiverType: etaConfig.receiverType || 'P',
+      receiverId: etaConfig.receiverTaxOrNationalId,
+      totalAmountPiasters: order.totalPiasters,
+      totalVatPiasters,
+      status: submitRes.status,
+      rawEtaResponse: payload,
+      createdAt: new Date().toISOString(),
+      submittedAt: new Date().toISOString(),
+    };
+
+    this.database.db.etaInvoices.set(etaInvoice.id, etaInvoice);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId: etaConfig.issuerTaxRegistrationNumber,
+      action: 'submit_merchant_eta_invoice',
+      entity: 'eta_invoice',
+      entityType: 'eta_invoice',
+      entityId: etaInvoice.id,
+      metadata: { orderId, etaUuid: etaInvoice.etaUuid },
+    });
+
+    return etaInvoice;
+  }
+
+  getMerchantOrderEtaInvoice(storeId: string, orderId: string): DbEtaInvoice | null {
+    return (
+      Array.from(this.database.db.etaInvoices.values()).find(
+        (inv) => inv.storeId === storeId && inv.orderId === orderId,
+      ) ?? null
+    );
   }
 }

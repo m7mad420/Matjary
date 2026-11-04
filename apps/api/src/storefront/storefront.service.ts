@@ -11,7 +11,7 @@ import { fuzzyArabicMatch } from '@matjary/eg-geo';
 import { formatEgp } from '@matjary/money';
 import { ConnectCustomDomainSchema, NavMenuItemSchema, StorePageSchema } from '@matjary/schemas';
 import { CORE_THEMES, LEGAL_PAGE_TEMPLATES, getThemeById } from '@matjary/themes';
-import type { DbCustomDomain, DbProduct, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
+import type { DbBlogPost, DbCustomDomain, DbDomainOrder, DbProduct, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
@@ -128,6 +128,7 @@ export class StorefrontService {
         tiktokPixelId: store.pixelsConfig.tiktokPixelId,
         snapchatPixelId: store.pixelsConfig.snapchatPixelId,
       },
+      customCodeConfig: store.customCodeConfig?.active ? store.customCodeConfig : undefined,
       cookieConsentRequired: hasPixels,
       cacheControl: 'public, s-maxage=60, stale-while-revalidate=86400',
     };
@@ -728,5 +729,193 @@ export class StorefrontService {
       }
     }
     return counts;
+  }
+
+  // ========================================================
+  // Phase 3: Custom CSS/Scripts, Blog & Domain Purchase (Milestone M8)
+  // ========================================================
+
+  /**
+   * Pro-plan gated Custom CSS and verified header/footer scripts (FR-STB-012).
+   */
+  updateCustomCode(
+    storeId: string,
+    actorId: string,
+    input: { customCss?: string; headerScripts?: string; footerScripts?: string; active: boolean },
+  ) {
+    const store = this.database.getStoreOrThrow(storeId);
+    const sub = this.database.db.subscriptions.get(storeId);
+    if (!sub || (sub.planCode !== 'pro' && sub.planCode !== 'growth')) {
+      throw new ForbiddenException('Custom CSS and scripts injection requires Pro or Enterprise subscription plan');
+    }
+
+    store.customCodeConfig = {
+      customCss: input.customCss?.trim(),
+      headerScripts: input.headerScripts?.trim(),
+      footerScripts: input.footerScripts?.trim(),
+      active: input.active,
+    };
+
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'update_custom_code',
+      entity: 'store',
+      entityType: 'store',
+      entityId: storeId,
+      metadata: { active: input.active },
+    });
+
+    return store.customCodeConfig;
+  }
+
+  /**
+   * Blog Module: Post Management (FR-STB-013)
+   */
+  createBlogPost(
+    storeId: string,
+    actorId: string,
+    input: {
+      titleAr: string;
+      titleEn?: string;
+      slug: string;
+      excerptAr?: string;
+      excerptEn?: string;
+      contentAr: string;
+      contentEn?: string;
+      featuredImageUrl?: string;
+      tags?: string[];
+      published?: boolean;
+      authorName?: string;
+      seoTitle?: string;
+      seoDescription?: string;
+    },
+  ): DbBlogPost {
+    this.database.getStoreOrThrow(storeId);
+    if (!input.titleAr?.trim()) throw new BadRequestException('Blog post Arabic title is required');
+    if (!input.slug?.trim()) throw new BadRequestException('Blog post slug is required');
+
+    const cleanSlug = input.slug.toLowerCase().replace(/[^a-z0-9\u0621-\u064A-]/g, '-').replace(/-+/g, '-');
+    const existing = Array.from(this.database.db.blogPosts.values()).find(
+      (p) => p.storeId === storeId && p.slug === cleanSlug,
+    );
+    if (existing) {
+      throw new ConflictException(`Blog post slug '${cleanSlug}' already exists`);
+    }
+
+    const post: DbBlogPost = {
+      id: `post_${randomUUID()}`,
+      storeId,
+      titleAr: input.titleAr.trim(),
+      titleEn: input.titleEn?.trim(),
+      slug: cleanSlug,
+      excerptAr: input.excerptAr?.trim(),
+      excerptEn: input.excerptEn?.trim(),
+      contentAr: input.contentAr,
+      contentEn: input.contentEn,
+      featuredImageUrl: input.featuredImageUrl,
+      tags: input.tags || [],
+      published: input.published ?? true,
+      publishedAt: input.published ? new Date().toISOString() : undefined,
+      authorName: input.authorName || 'فريق المتجر',
+      seoTitle: input.seoTitle || input.titleAr,
+      seoDescription: input.seoDescription || input.excerptAr,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.database.db.blogPosts.set(post.id, post);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'create_blog_post',
+      entity: 'blog_post',
+      entityType: 'blog_post',
+      entityId: post.id,
+      metadata: { titleAr: post.titleAr, slug: post.slug },
+    });
+
+    return post;
+  }
+
+  listBlogPosts(storeId: string, publicOnly = true): DbBlogPost[] {
+    return Array.from(this.database.db.blogPosts.values())
+      .filter((p) => p.storeId === storeId && (!publicOnly || p.published))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  getBlogPostBySlug(storeId: string, slug: string): DbBlogPost {
+    const post = Array.from(this.database.db.blogPosts.values()).find(
+      (p) => p.storeId === storeId && p.slug === slug,
+    );
+    if (!post) {
+      throw new NotFoundException(`Blog post '${slug}' not found`);
+    }
+    return post;
+  }
+
+  deleteBlogPost(storeId: string, actorId: string, postId: string): boolean {
+    const post = this.database.db.blogPosts.get(postId);
+    if (!post || post.storeId !== storeId) {
+      throw new NotFoundException(`Blog post '${postId}' not found`);
+    }
+    this.database.db.blogPosts.delete(postId);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'delete_blog_post',
+      entity: 'blog_post',
+      entityType: 'blog_post',
+      entityId: postId,
+    });
+    return true;
+  }
+
+  /**
+   * Domain Purchase via Registrar Integration (FR-STB-009)
+   */
+  checkDomainAvailability(domainName: string) {
+    return this.database.adapters.registrar.checkAvailability(domainName);
+  }
+
+  purchaseDomain(
+    storeId: string,
+    actorId: string,
+    input: { domainName: string; years?: number },
+  ): { domainOrder: DbDomainOrder; customDomain: DbCustomDomain } {
+    const store = this.database.getStoreOrThrow(storeId);
+    const availability = this.checkDomainAvailability(input.domainName);
+    if (!availability.available) {
+      throw new ConflictException(`Domain '${input.domainName}' is not available for registration`);
+    }
+
+    const regResult = this.database.adapters.registrar.registerDomain({
+      domainName: input.domainName,
+      years: input.years || 1,
+      registrantEmail: store.contactEmail || 'admin@matjary.com',
+    });
+
+    const domainOrder: DbDomainOrder = {
+      id: `dord_${randomUUID()}`,
+      storeId,
+      domainName: input.domainName.toLowerCase(),
+      years: input.years || 1,
+      pricePiasters: availability.priceEgp * 100,
+      status: 'active',
+      registrarRef: regResult.registrarRef,
+      autoRenew: true,
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.domainOrders.set(domainOrder.id, domainOrder);
+
+    // Automatically provision custom domain connection with Cloudflare DNS
+    const customDomain = this.connectCustomDomain(storeId, actorId, {
+      hostname: input.domainName,
+    });
+
+    return { domainOrder, customDomain };
   }
 }

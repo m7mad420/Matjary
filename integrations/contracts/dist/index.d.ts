@@ -292,6 +292,125 @@ export declare class CloudflareCustomDomainAdapter {
         cacheControlHeader: string;
     };
 }
+/**
+ * Domain Registrar Adapter (FR-STB-009)
+ * Automated domain search, registration pricing, and DNS provisioning.
+ */
+export declare class DomainRegistrarAdapter {
+    checkAvailability(domainName: string): {
+        available: boolean;
+        priceEgp: number;
+        currency: 'EGP';
+    };
+    registerDomain(params: {
+        domainName: string;
+        years: number;
+        registrantEmail: string;
+    }): {
+        success: boolean;
+        registrarRef: string;
+        expiryDate: string;
+    };
+}
+/**
+ * Google Sheets Adapter (FR-INT-004)
+ * Formats orders as a tabular 2D array matching Egyptian SME workflows.
+ */
+export declare class GoogleSheetsAdapter {
+    static readonly HEADERS: string[];
+    formatOrderRow(order: {
+        orderNumber: string;
+        createdAt: string;
+        customerName: string;
+        customerPhone: string;
+        governorate: string;
+        city: string;
+        address: string;
+        totalEgp: number;
+        paymentMethod: string;
+        status: string;
+        awbNumber?: string;
+    }): string[];
+    buildFullSpreadsheetData(orders: Array<Parameters<GoogleSheetsAdapter['formatOrderRow']>[0]>): string[][];
+}
+/**
+ * Egyptian Tax Authority (ETA) E-Invoice Adapter (FR-SET-006)
+ * Prepares JSON payloads according to ETA V1.0 specifications for merchant sales.
+ */
+export declare class EtaEInvoiceAdapter {
+    buildInvoicePayload(params: {
+        issuerTaxId: string;
+        issuerName: string;
+        receiverType: 'B' | 'P';
+        receiverId?: string;
+        receiverName: string;
+        items: Array<{
+            itemCode: string;
+            itemCodeType: 'EGS' | 'GS1';
+            description: string;
+            quantity: number;
+            unitPricePiasters: number;
+            vatPiasters: number;
+        }>;
+        totalAmountPiasters: number;
+        totalVatPiasters: number;
+        internalId: string;
+    }): Record<string, unknown>;
+    submitInvoice(payload: Record<string, unknown>, tokenPin: string): {
+        submissionUuid: string;
+        status: 'valid' | 'submitted' | 'rejected';
+    };
+}
+/**
+ * Real-time Courier Rate & ETA Comparison Engine (FR-SHP-011)
+ */
+export declare class CourierRateComparisonEngine {
+    compareRates(params: {
+        destinationGovId: string;
+        weightGrams: number;
+        codAmountPiasters?: number;
+    }): Array<{
+        carrier: 'bosta' | 'mylerz' | 'aramex' | 'jnt';
+        carrierNameAr: string;
+        ratePiasters: number;
+        formattedRate: string;
+        etaDays: string;
+        isCheapest: boolean;
+        isFastest: boolean;
+    }>;
+}
+/**
+ * Meta Catalog Feed Generator (FR-WAP-015)
+ * Generates XML & JSON product catalog feeds conforming to Meta Commerce Manager & WhatsApp Catalog.
+ */
+export declare class MetaCatalogFeedGenerator {
+    generateXmlFeed(storeName: string, storeUrl: string, products: Array<{
+        id: string;
+        title: string;
+        description?: string;
+        pricePiasters: number;
+        imageUrl: string;
+        inStock: boolean;
+        brand?: string;
+    }>): string;
+    generateJsonFeed(storeName: string, storeUrl: string, products: Array<{
+        id: string;
+        title: string;
+        description?: string;
+        pricePiasters: number;
+        imageUrl: string;
+        inStock: boolean;
+        brand?: string;
+    }>): Record<string, unknown>;
+}
+/**
+ * Webhook Dispatcher (FR-INT-002)
+ * Generates HMAC-SHA256 signatures, manages payload packaging, and handles exponential retry headers.
+ */
+export declare class WebhookDispatcher {
+    generateSignature(secret: string, payload: unknown, timestamp?: number): string;
+    verifySignature(signature: string, secret: string, payload: unknown, toleranceSeconds?: number): boolean;
+}
 export declare class ProviderAdapterRegistry {
     private readonly payments;
     private readonly couriers;
@@ -302,6 +421,12 @@ export declare class ProviderAdapterRegistry {
     readonly email: SesEmailAdapter;
     readonly media: S3MediaPipelineAdapter;
     readonly cloudflare: CloudflareCustomDomainAdapter;
+    readonly registrar: DomainRegistrarAdapter;
+    readonly googleSheets: GoogleSheetsAdapter;
+    readonly eta: EtaEInvoiceAdapter;
+    readonly rateComparison: CourierRateComparisonEngine;
+    readonly metaCatalog: MetaCatalogFeedGenerator;
+    readonly webhooks: WebhookDispatcher;
     constructor();
     registerPaymentGateway(adapter: IPaymentGatewayAdapter): void;
     getPaymentGateway(name?: string): IPaymentGatewayAdapter;

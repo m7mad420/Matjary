@@ -1,4 +1,4 @@
-import type { DbCustomDomain, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
+import type { DbBlogPost, DbCustomDomain, DbDomainOrder, DbStore, DbStorePage, DbThemeVersion } from '@matjary/database';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
@@ -81,6 +81,12 @@ export declare class StorefrontService {
             tiktokPixelId: string | undefined;
             snapchatPixelId: string | undefined;
         };
+        customCodeConfig: {
+            customCss?: string;
+            headerScripts?: string;
+            footerScripts?: string;
+            active: boolean;
+        } | undefined;
         cookieConsentRequired: boolean;
         cacheControl: string;
     };
@@ -344,5 +350,55 @@ export declare class StorefrontService {
     private minVariantPrice;
     private collectDescendantCategoryIds;
     private computeProductSoldCounts;
+    /**
+     * Pro-plan gated Custom CSS and verified header/footer scripts (FR-STB-012).
+     */
+    updateCustomCode(storeId: string, actorId: string, input: {
+        customCss?: string;
+        headerScripts?: string;
+        footerScripts?: string;
+        active: boolean;
+    }): {
+        customCss?: string;
+        headerScripts?: string;
+        footerScripts?: string;
+        active: boolean;
+    };
+    /**
+     * Blog Module: Post Management (FR-STB-013)
+     */
+    createBlogPost(storeId: string, actorId: string, input: {
+        titleAr: string;
+        titleEn?: string;
+        slug: string;
+        excerptAr?: string;
+        excerptEn?: string;
+        contentAr: string;
+        contentEn?: string;
+        featuredImageUrl?: string;
+        tags?: string[];
+        published?: boolean;
+        authorName?: string;
+        seoTitle?: string;
+        seoDescription?: string;
+    }): DbBlogPost;
+    listBlogPosts(storeId: string, publicOnly?: boolean): DbBlogPost[];
+    getBlogPostBySlug(storeId: string, slug: string): DbBlogPost;
+    deleteBlogPost(storeId: string, actorId: string, postId: string): boolean;
+    /**
+     * Domain Purchase via Registrar Integration (FR-STB-009)
+     */
+    checkDomainAvailability(domainName: string): {
+        available: boolean;
+        priceEgp: number;
+        currency: "EGP";
+    };
+    purchaseDomain(storeId: string, actorId: string, input: {
+        domainName: string;
+        years?: number;
+    }): {
+        domainOrder: DbDomainOrder;
+        customDomain: DbCustomDomain;
+    };
 }
 //# sourceMappingURL=storefront.service.d.ts.map

@@ -1,4 +1,4 @@
-import { type DbBackInStockAlert, type DbProductVariant, type DbStockMovement } from '@matjary/database';
+import { type DbBackInStockAlert, type DbLocationStock, type DbProductVariant, type DbStockLocation, type DbStockMovement, type DbStockTransfer } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 export declare class InventoryService {
@@ -108,5 +108,27 @@ export declare class InventoryService {
         variant: DbProductVariant;
         product?: unknown;
     };
+    createLocation(storeId: string, actorId: string, input: {
+        nameAr: string;
+        nameEn?: string;
+        address?: string;
+        governorateId?: string;
+        isDefault?: boolean;
+    }): DbStockLocation;
+    listLocations(storeId: string): DbStockLocation[];
+    getLocationStock(storeId: string, locationId: string, variantId: string): number;
+    adjustLocationStock(storeId: string, actorId: string, input: {
+        locationId: string;
+        variantId: string;
+        delta: number;
+        reason: string;
+    }): DbLocationStock;
+    transferStock(storeId: string, actorId: string, input: {
+        fromLocationId: string;
+        toLocationId: string;
+        variantId: string;
+        quantity: number;
+        note?: string;
+    }): DbStockTransfer;
 }
 //# sourceMappingURL=inventory.service.d.ts.map

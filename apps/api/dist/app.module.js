@@ -16,6 +16,7 @@ const core_module_js_1 = require("./core/core.module.js");
 const customers_module_js_1 = require("./customers/customers.module.js");
 const feedback_module_js_1 = require("./feedback/feedback.module.js");
 const health_module_js_1 = require("./health/health.module.js");
+const integrations_module_js_1 = require("./integrations/integrations.module.js");
 const inventory_module_js_1 = require("./inventory/inventory.module.js");
 const marketing_module_js_1 = require("./marketing/marketing.module.js");
 const notifications_module_js_1 = require("./notifications/notifications.module.js");
@@ -56,6 +57,7 @@ exports.AppModule = AppModule = __decorate([
             billing_module_js_1.BillingModule,
             admin_module_js_1.AdminModule,
             feedback_module_js_1.FeedbackModule,
+            integrations_module_js_1.IntegrationsModule,
         ],
     })
 ], AppModule);

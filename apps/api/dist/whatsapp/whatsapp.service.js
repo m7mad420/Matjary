@@ -1017,6 +1017,131 @@ let WhatsappService = class WhatsappService {
             formattedMessage,
         };
     }
+    // ========================================================
+    // Phase 3: WhatsApp Catalog Sync & Smart Chatbot (Milestone M8)
+    // ========================================================
+    /**
+     * Generates Meta Commerce Manager / WhatsApp Business Catalog feed (FR-WAP-015).
+     */
+    generateMetaCatalogFeed(storeId, format = 'xml') {
+        const store = this.database.getStoreOrThrow(storeId);
+        const products = Array.from(this.database.db.products.values()).filter((p) => p.storeId === storeId && p.status === 'active');
+        const storeUrl = `https://${store.subdomain}.matjary.com`;
+        const feedItems = products.map((p) => {
+            const firstVariant = p.variants[0];
+            const pricePiasters = firstVariant ? firstVariant.pricePiasters : 10000;
+            const inStock = p.variants.some((v) => v.stockQty > 0 || v.allowBackorder);
+            const img = p.images[0]?.url || 'https://cdn.matjary.com/placeholder.jpg';
+            return {
+                id: p.id,
+                title: p.titleAr,
+                description: p.descriptionAr || p.titleAr,
+                pricePiasters,
+                imageUrl: img,
+                inStock,
+                brand: store.name,
+            };
+        });
+        if (format === 'json') {
+            return this.database.adapters.metaCatalog.generateJsonFeed(store.name, storeUrl, feedItems);
+        }
+        return this.database.adapters.metaCatalog.generateXmlFeed(store.name, storeUrl, feedItems);
+    }
+    /**
+     * WhatsApp Chatbot configuration and rule-based responder (FR-WAP-016).
+     */
+    configureChatbot(storeId, actorId, config) {
+        this.database.getStoreOrThrow(storeId);
+        const record = {
+            storeId,
+            enabled: config.enabled,
+            storeHoursReplyAr: config.storeHoursReplyAr || 'مواعيد العمل: يومياً من 10 صباحاً حتى 10 مساءً عدا الجمعة.',
+            returnPolicyReplyAr: config.returnPolicyReplyAr ||
+                'سياسة الاسترجاع: يمكنك استرجاع أو استبدال أي منتج خلال 14 يوماً من الاستلام بحالته الأصلية وفق قانون حماية المستهلك.',
+            shippingFaqReplyAr: config.shippingFaqReplyAr ||
+                'مدة التوصيل: من 1 إلى 2 يوم عمل للقاهرة والجيزة، ومن 2 إلى 4 أيام لباقي المحافظات مع ميزة المعاينة قبل الاستلام.',
+            paymentFaqReplyAr: config.paymentFaqReplyAr ||
+                'طرق الدفع المتاحة: الدفع عند الاستلام (COD)، البطاقات الائتمانية، المحافظ الإلكترونية، وفودافون كاش / إنستاباي.',
+            handoffKeyword: config.handoffKeyword || 'خدمة العملاء',
+        };
+        this.database.db.waChatbotConfigs.set(storeId, record);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'configure_whatsapp_chatbot',
+            entity: 'whatsapp',
+            entityType: 'whatsapp_chatbot',
+            entityId: storeId,
+            metadata: { enabled: record.enabled },
+        });
+        return record;
+    }
+    getChatbotConfig(storeId) {
+        const existing = this.database.db.waChatbotConfigs.get(storeId);
+        if (existing)
+            return existing;
+        return this.configureChatbot(storeId, 'system', { enabled: true });
+    }
+    /**
+     * Evaluates inbound WhatsApp message against Chatbot intent rules (FR-WAP-016).
+     */
+    processInboundChatbotMessage(storeId, customerPhone, messageText) {
+        const config = this.getChatbotConfig(storeId);
+        if (!config.enabled) {
+            return { handled: false, intent: 'unhandled' };
+        }
+        const normText = (0, eg_geo_1.normalizeArabicText)(messageText);
+        // 1. Live Agent Handoff intent
+        const handoffKey = (0, eg_geo_1.normalizeArabicText)(config.handoffKeyword || 'خدمة العملاء');
+        if (normText.includes(handoffKey) ||
+            normText.includes('تحدث مع موظف') ||
+            normText.includes('كلم موظف') ||
+            normText.includes('agent') ||
+            normText.includes('human')) {
+            return {
+                handled: true,
+                replyText: 'تم تحويل محادثتك لأحد ممثلي خدمة العملاء وسيقوم بالرد عليك في أقرب وقت. شكراً لتواصلك معنا!',
+                intent: 'handoff',
+            };
+        }
+        // 2. Order Tracking lookup intent
+        const orderNumMatch = messageText.match(/#?(\d{4,})/);
+        if (orderNumMatch && (normText.includes('طلب') || normText.includes('شحن') || normText.includes('فين') || normText.includes('وصل') || normText.includes('order'))) {
+            const orderNum = orderNumMatch[1];
+            const order = Array.from(this.database.db.orders.values()).find((o) => o.storeId === storeId && String(o.orderNumber) === orderNum);
+            if (order) {
+                const statusMap = {
+                    new: 'قيد المراجعة والتأكيد',
+                    confirmed: 'تم التأكيد وجاري تجهيز الشحنة',
+                    processing: 'جاري التجهيز والتغليف بالمخزن',
+                    ready_for_pickup: 'بانتظار مندوب شركة الشحن',
+                    shipped: 'تم تسليم الشحنة لشركة الشحن وهي في طريقها إليك',
+                    delivered: 'تم التوصيل بنجاح',
+                    cancelled: 'ملغي',
+                };
+                const statusLabel = statusMap[order.status] || order.status;
+                const sh = Array.from(this.database.db.shipments.values()).find((s) => s.orderId === order.id);
+                const awbText = sh?.awbNumber ? `\nرقم بوليصة الشحن: ${sh.awbNumber}` : '';
+                const replyText = `حالة طلبك رقم #${order.orderNumber} هي: "${statusLabel}".\nالإجمالي: ${(0, money_1.formatEgp)(order.totalPiasters)}${awbText}\nشكراً لتسوقك معنا!`;
+                return { handled: true, replyText, intent: 'order_status' };
+            }
+        }
+        // 3. FAQs intents
+        if (normText.includes('شحن') || normText.includes('توصيل') || normText.includes('مصاريف الشحن') || normText.includes('shipping')) {
+            return { handled: true, replyText: config.shippingFaqReplyAr, intent: 'faq_shipping' };
+        }
+        if (normText.includes('استرجاع') || normText.includes('تبديل') || normText.includes('ارجاع') || normText.includes('return')) {
+            return { handled: true, replyText: config.returnPolicyReplyAr, intent: 'faq_return' };
+        }
+        if (normText.includes('مواعيد') || normText.includes('شغالين') || normText.includes('فاتحين') || normText.includes('hours')) {
+            return { handled: true, replyText: config.storeHoursReplyAr, intent: 'faq_hours' };
+        }
+        if (normText.includes('دفع') || normText.includes('فيزا') || normText.includes('كاش') || normText.includes('payment')) {
+            return { handled: true, replyText: config.paymentFaqReplyAr, intent: 'faq_payment' };
+        }
+        return { handled: false, intent: 'unhandled' };
+    }
 };
 exports.WhatsappService = WhatsappService;
 exports.WhatsappService = WhatsappService = __decorate([

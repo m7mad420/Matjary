@@ -207,6 +207,10 @@ export class CatalogService {
       crossSellProductIds: (rawInput as Record<string, unknown>)?.crossSellProductIds as string[] | undefined,
       seoTitle: input.seoTitle ?? input.titleAr,
       seoDescription: input.seoDescription ?? input.descriptionAr?.slice(0, 160),
+      productType: ((rawInput as Record<string, unknown>)?.productType as 'physical' | 'digital' | 'service') || 'physical',
+      digitalAssetUrl: (rawInput as Record<string, unknown>)?.digitalAssetUrl as string | undefined,
+      digitalLicenseKeys: (rawInput as Record<string, unknown>)?.digitalLicenseKeys as string[] | undefined,
+      customizationFields: (rawInput as Record<string, unknown>)?.customizationFields as any,
       variants,
       createdAt: now,
       updatedAt: now,
@@ -1217,5 +1221,123 @@ ${itemsXml}
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&apos;');
+  }
+
+  // ========================================================
+  // Phase 3: Digital Products, Customization & AI Copy (Milestone M8)
+  // ========================================================
+
+  addLicenseKeys(storeId: string, actorId: string, productId: string, keys: string[]): number {
+    const product = this.getProduct(storeId, productId);
+    if (product.productType !== 'digital') {
+      throw new BadRequestException('License keys can only be added to digital products');
+    }
+    product.digitalLicenseKeys = [...(product.digitalLicenseKeys || []), ...keys];
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'add_digital_license_keys',
+      entity: 'product',
+      entityType: 'product',
+      entityId: productId,
+      metadata: { addedCount: keys.length, totalAvailable: product.digitalLicenseKeys.length },
+    });
+    return product.digitalLicenseKeys.length;
+  }
+
+  dispenseLicenseKey(storeId: string, productId: string): string | null {
+    const product = this.getProduct(storeId, productId);
+    if (!product.digitalLicenseKeys || product.digitalLicenseKeys.length === 0) {
+      return null;
+    }
+    const key = product.digitalLicenseKeys.shift()!;
+    return key;
+  }
+
+  validateCustomizationValues(
+    customizationFields: DbProduct['customizationFields'],
+    values: Record<string, string>,
+  ): boolean {
+    if (!customizationFields || customizationFields.length === 0) return true;
+    for (const field of customizationFields) {
+      if (field.required && (!values[field.id] || !values[field.id].trim())) {
+        throw new BadRequestException(`Missing required customization field: '${field.labelAr}'`);
+      }
+      if (field.type === 'select' && field.options && values[field.id]) {
+        if (!field.options.includes(values[field.id])) {
+          throw new BadRequestException(`Invalid option selected for '${field.labelAr}'`);
+        }
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Generates AI product description (FR-CAT-016) in Arabic and English across 5 commercial tones.
+   */
+  generateAiDescription(params: {
+    title: string;
+    category?: string;
+    keywords?: string[];
+    tone?: 'professional' | 'persuasive' | 'friendly' | 'luxurious' | 'concise';
+    language?: 'ar' | 'en' | 'bilingual';
+  }): {
+    descriptionAr: string;
+    descriptionEn: string;
+    bulletPointsAr: string[];
+    bulletPointsEn: string[];
+    seoMetaAr: string;
+    seoMetaEn: string;
+  } {
+    const tone = params.tone || 'persuasive';
+    const kw = params.keywords?.join(', ') || '';
+
+    const toneModifiers: Record<string, { ar: string; en: string }> = {
+      professional: {
+        ar: 'صُمم هذا المنتج وفق أعلى معايير الجودة والاعتمادية ليضمن لك أفضل تجربة عملية واستدامة يومية.',
+        en: 'Engineered to the highest standards of quality and dependability for everyday excellence.',
+      },
+      persuasive: {
+        ar: 'احصل على التميز والأناقة الفائقة مع هذا الاختيار الفريد الذي يجمع بين التصميم العصري والأداء المبهر بسعر لا يُقاوم!',
+        en: 'Elevate your daily routine with this outstanding choice that combines modern aesthetics with unbeatable value!',
+      },
+      friendly: {
+        ar: 'منتج رائع وعملي جداً ومناسب لكل أفراد العائلة، هيسهل عليك يومك ويضيف لمسة سعادة لبيتك!',
+        en: 'A wonderful, practical product loved by the whole family, designed to brighten your everyday moments!',
+      },
+      luxurious: {
+        ar: 'تحفة فنية تجسد الفخامة والأناقة الراقية، صُنعت بعناية فائقة لتليق بأصحاب الذوق الرفيع.',
+        en: 'A masterpiece embodying pure luxury and refined elegance, crafted for the most discerning connoisseurs.',
+      },
+      concise: {
+        ar: 'تصميم عملي، خامات ممتازة، وأداء مضمون.',
+        en: 'Practical design, premium materials, and reliable performance.',
+      },
+    };
+
+    const mod = toneModifiers[tone] || toneModifiers.persuasive;
+
+    const descriptionAr = `استمتع بتجربة فريدة مع ${params.title}. ${mod.ar} ${kw ? `يتميز بـ: ${kw}.` : ''} اطلبه الآن مع شحن سريع لجميع محافظات مصر والدفع عند الاستلام.`;
+    const descriptionEn = `Experience the excellence of ${params.title}. ${mod.en} ${kw ? `Key highlights: ${kw}.` : ''} Order now with fast nationwide delivery and Cash on Delivery.`;
+
+    return {
+      descriptionAr,
+      descriptionEn,
+      bulletPointsAr: [
+        'جودة تصنيع فائقة وخامات أصلية 100%',
+        'تصميم عملي ومريح للاستخدام اليومي',
+        'ضمان استبدال واسترجاع لمدة 14 يوماً وفق حماية المستهلك',
+        'توصيل سريع لكافة المحافظات مع ميزة المعاينة قبل الاستلام',
+      ],
+      bulletPointsEn: [
+        '100% genuine premium materials and build quality',
+        'Ergonomic, user-friendly design for daily use',
+        '14-day hassle-free returns per consumer protection guidelines',
+        'Fast courier shipping nationwide with inspection upon delivery',
+      ],
+      seoMetaAr: `تسوق ${params.title} بأفضل سعر في مصر مع ضمان الجودة وشحن سريع لجميع المحافظات.`,
+      seoMetaEn: `Buy ${params.title} online at the best price in Egypt. Fast shipping and COD available.`,
+    };
   }
 }

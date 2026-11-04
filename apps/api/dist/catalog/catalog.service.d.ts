@@ -197,5 +197,25 @@ export declare class CatalogService {
         content: string;
     };
     private escapeXml;
+    addLicenseKeys(storeId: string, actorId: string, productId: string, keys: string[]): number;
+    dispenseLicenseKey(storeId: string, productId: string): string | null;
+    validateCustomizationValues(customizationFields: DbProduct['customizationFields'], values: Record<string, string>): boolean;
+    /**
+     * Generates AI product description (FR-CAT-016) in Arabic and English across 5 commercial tones.
+     */
+    generateAiDescription(params: {
+        title: string;
+        category?: string;
+        keywords?: string[];
+        tone?: 'professional' | 'persuasive' | 'friendly' | 'luxurious' | 'concise';
+        language?: 'ar' | 'en' | 'bilingual';
+    }): {
+        descriptionAr: string;
+        descriptionEn: string;
+        bulletPointsAr: string[];
+        bulletPointsEn: string[];
+        seoMetaAr: string;
+        seoMetaEn: string;
+    };
 }
 //# sourceMappingURL=catalog.service.d.ts.map

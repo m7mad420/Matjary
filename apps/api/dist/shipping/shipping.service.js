@@ -600,6 +600,17 @@ let ShippingService = class ShippingService {
             notes: notes ?? order.notes,
         };
     }
+    /**
+     * Real-time courier rate & delivery time comparison engine across Bosta, Mylerz, Aramex, J&T (FR-SHP-011).
+     */
+    compareCourierRates(params) {
+        this.database.getStoreOrThrow(params.storeId);
+        return this.database.adapters.rateComparison.compareRates({
+            destinationGovId: params.destinationGovId,
+            weightGrams: params.weightGrams,
+            codAmountPiasters: params.codAmountPiasters,
+        });
+    }
 };
 exports.ShippingService = ShippingService;
 exports.ShippingService = ShippingService = __decorate([

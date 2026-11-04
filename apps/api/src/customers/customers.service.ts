@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
 import { piastersToEgp } from '@matjary/money';
-import type { DbCustomer } from '@matjary/database';
+import type { DbCustomer, DbLoyaltyLedger, DbLoyaltyProgram } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 
 @Injectable()
@@ -565,5 +565,132 @@ export class CustomersService {
   listSavedAddresses(storeId: string, customerId: string): Array<Record<string, unknown>> {
     const customer = this.getCustomer(storeId, customerId);
     return customer.savedAddresses ?? [];
+  }
+
+  // ========================================================
+  // Phase 3: Customer Loyalty Points & Rewards (FR-CRM-008)
+  // ========================================================
+
+  configureLoyalty(
+    storeId: string,
+    actorId: string,
+    config: { enabled: boolean; earnRatePerEgp?: number; redeemPointsPerEgp?: number; minPointsToRedeem?: number },
+  ): DbLoyaltyProgram {
+    this.database.getStoreOrThrow(storeId);
+    const record: DbLoyaltyProgram = {
+      storeId,
+      enabled: config.enabled,
+      earnRatePerEgp: config.earnRatePerEgp ?? 1, // 1 pt per 10 EGP
+      redeemPointsPerEgp: config.redeemPointsPerEgp ?? 10, // 10 pts = 1 EGP discount
+      minPointsToRedeem: config.minPointsToRedeem ?? 50,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.database.db.loyaltyPrograms.set(storeId, record);
+    this.database.recordAudit({
+      storeId,
+      actorType: 'merchant',
+      actorId,
+      action: 'configure_loyalty_program',
+      entity: 'loyalty_program',
+      entityType: 'loyalty_program',
+      entityId: storeId,
+      metadata: { enabled: record.enabled },
+    });
+
+    return record;
+  }
+
+  getLoyaltyConfig(storeId: string): DbLoyaltyProgram {
+    const existing = this.database.db.loyaltyPrograms.get(storeId);
+    if (existing) return existing;
+    return this.configureLoyalty(storeId, 'system', { enabled: true });
+  }
+
+  getLoyaltyBalance(storeId: string, customerId: string): number {
+    return this.database.db.loyaltyLedgers
+      .filter((l) => l.storeId === storeId && l.customerId === customerId)
+      .reduce((sum, entry) => sum + entry.points, 0);
+  }
+
+  addLoyaltyPoints(
+    storeId: string,
+    customerId: string,
+    orderTotalPiasters: number,
+    orderId?: string,
+  ): DbLoyaltyLedger {
+    const config = this.getLoyaltyConfig(storeId);
+    if (!config.enabled) {
+      throw new BadRequestException('Loyalty program is disabled for this store');
+    }
+
+    const egpSpent = Math.floor(orderTotalPiasters / 100);
+    const points = Math.floor(egpSpent * (config.earnRatePerEgp / 10));
+    if (points <= 0) {
+      const zeroEntry: DbLoyaltyLedger = {
+        id: `pts_${randomUUID()}`,
+        storeId,
+        customerId,
+        points: 0,
+        type: 'earned',
+        orderId,
+        createdAt: new Date().toISOString(),
+      };
+      return zeroEntry;
+    }
+
+    const entry: DbLoyaltyLedger = {
+      id: `pts_${randomUUID()}`,
+      storeId,
+      customerId,
+      points,
+      type: 'earned',
+      orderId,
+      note: `Earned from order #${orderId || 'checkout'}`,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.database.db.loyaltyLedgers.push(entry);
+    return entry;
+  }
+
+  redeemLoyaltyPoints(
+    storeId: string,
+    customerId: string,
+    pointsToRedeem: number,
+    orderId?: string,
+  ): { discountPiasters: number; remainingPoints: number } {
+    const config = this.getLoyaltyConfig(storeId);
+    if (!config.enabled) {
+      throw new BadRequestException('Loyalty program is disabled');
+    }
+    if (pointsToRedeem < config.minPointsToRedeem) {
+      throw new BadRequestException(`Minimum points required to redeem is ${config.minPointsToRedeem}`);
+    }
+
+    const balance = this.getLoyaltyBalance(storeId, customerId);
+    if (balance < pointsToRedeem) {
+      throw new BadRequestException(`Insufficient loyalty points: requested ${pointsToRedeem}, available ${balance}`);
+    }
+
+    const discountEgp = Math.floor(pointsToRedeem / config.redeemPointsPerEgp);
+    const discountPiasters = discountEgp * 100;
+
+    const entry: DbLoyaltyLedger = {
+      id: `pts_${randomUUID()}`,
+      storeId,
+      customerId,
+      points: -pointsToRedeem,
+      type: 'redeemed',
+      orderId,
+      note: `Redeemed for order discount of ${discountEgp} EGP`,
+      createdAt: new Date().toISOString(),
+    };
+    this.database.db.loyaltyLedgers.push(entry);
+
+    return {
+      discountPiasters,
+      remainingPoints: balance - pointsToRedeem,
+    };
   }
 }

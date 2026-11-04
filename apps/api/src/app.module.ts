@@ -7,6 +7,7 @@ import { CoreModule } from './core/core.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { HealthModule } from './health/health.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { MarketingModule } from './marketing/marketing.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -41,6 +42,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module.js';
     BillingModule,
     AdminModule,
     FeedbackModule,
+    IntegrationsModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -101,6 +101,7 @@ let StorefrontService = class StorefrontService {
                 tiktokPixelId: store.pixelsConfig.tiktokPixelId,
                 snapchatPixelId: store.pixelsConfig.snapchatPixelId,
             },
+            customCodeConfig: store.customCodeConfig?.active ? store.customCodeConfig : undefined,
             cookieConsentRequired: hasPixels,
             cacheControl: 'public, s-maxage=60, stale-while-revalidate=86400',
         };
@@ -599,6 +600,147 @@ let StorefrontService = class StorefrontService {
             }
         }
         return counts;
+    }
+    // ========================================================
+    // Phase 3: Custom CSS/Scripts, Blog & Domain Purchase (Milestone M8)
+    // ========================================================
+    /**
+     * Pro-plan gated Custom CSS and verified header/footer scripts (FR-STB-012).
+     */
+    updateCustomCode(storeId, actorId, input) {
+        const store = this.database.getStoreOrThrow(storeId);
+        const sub = this.database.db.subscriptions.get(storeId);
+        if (!sub || (sub.planCode !== 'pro' && sub.planCode !== 'growth')) {
+            throw new common_1.ForbiddenException('Custom CSS and scripts injection requires Pro or Enterprise subscription plan');
+        }
+        store.customCodeConfig = {
+            customCss: input.customCss?.trim(),
+            headerScripts: input.headerScripts?.trim(),
+            footerScripts: input.footerScripts?.trim(),
+            active: input.active,
+        };
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'update_custom_code',
+            entity: 'store',
+            entityType: 'store',
+            entityId: storeId,
+            metadata: { active: input.active },
+        });
+        return store.customCodeConfig;
+    }
+    /**
+     * Blog Module: Post Management (FR-STB-013)
+     */
+    createBlogPost(storeId, actorId, input) {
+        this.database.getStoreOrThrow(storeId);
+        if (!input.titleAr?.trim())
+            throw new common_1.BadRequestException('Blog post Arabic title is required');
+        if (!input.slug?.trim())
+            throw new common_1.BadRequestException('Blog post slug is required');
+        const cleanSlug = input.slug.toLowerCase().replace(/[^a-z0-9\u0621-\u064A-]/g, '-').replace(/-+/g, '-');
+        const existing = Array.from(this.database.db.blogPosts.values()).find((p) => p.storeId === storeId && p.slug === cleanSlug);
+        if (existing) {
+            throw new common_1.ConflictException(`Blog post slug '${cleanSlug}' already exists`);
+        }
+        const post = {
+            id: `post_${(0, node_crypto_1.randomUUID)()}`,
+            storeId,
+            titleAr: input.titleAr.trim(),
+            titleEn: input.titleEn?.trim(),
+            slug: cleanSlug,
+            excerptAr: input.excerptAr?.trim(),
+            excerptEn: input.excerptEn?.trim(),
+            contentAr: input.contentAr,
+            contentEn: input.contentEn,
+            featuredImageUrl: input.featuredImageUrl,
+            tags: input.tags || [],
+            published: input.published ?? true,
+            publishedAt: input.published ? new Date().toISOString() : undefined,
+            authorName: input.authorName || 'فريق المتجر',
+            seoTitle: input.seoTitle || input.titleAr,
+            seoDescription: input.seoDescription || input.excerptAr,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        this.database.db.blogPosts.set(post.id, post);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'create_blog_post',
+            entity: 'blog_post',
+            entityType: 'blog_post',
+            entityId: post.id,
+            metadata: { titleAr: post.titleAr, slug: post.slug },
+        });
+        return post;
+    }
+    listBlogPosts(storeId, publicOnly = true) {
+        return Array.from(this.database.db.blogPosts.values())
+            .filter((p) => p.storeId === storeId && (!publicOnly || p.published))
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    getBlogPostBySlug(storeId, slug) {
+        const post = Array.from(this.database.db.blogPosts.values()).find((p) => p.storeId === storeId && p.slug === slug);
+        if (!post) {
+            throw new common_1.NotFoundException(`Blog post '${slug}' not found`);
+        }
+        return post;
+    }
+    deleteBlogPost(storeId, actorId, postId) {
+        const post = this.database.db.blogPosts.get(postId);
+        if (!post || post.storeId !== storeId) {
+            throw new common_1.NotFoundException(`Blog post '${postId}' not found`);
+        }
+        this.database.db.blogPosts.delete(postId);
+        this.database.recordAudit({
+            storeId,
+            actorType: 'merchant',
+            actorId,
+            action: 'delete_blog_post',
+            entity: 'blog_post',
+            entityType: 'blog_post',
+            entityId: postId,
+        });
+        return true;
+    }
+    /**
+     * Domain Purchase via Registrar Integration (FR-STB-009)
+     */
+    checkDomainAvailability(domainName) {
+        return this.database.adapters.registrar.checkAvailability(domainName);
+    }
+    purchaseDomain(storeId, actorId, input) {
+        const store = this.database.getStoreOrThrow(storeId);
+        const availability = this.checkDomainAvailability(input.domainName);
+        if (!availability.available) {
+            throw new common_1.ConflictException(`Domain '${input.domainName}' is not available for registration`);
+        }
+        const regResult = this.database.adapters.registrar.registerDomain({
+            domainName: input.domainName,
+            years: input.years || 1,
+            registrantEmail: store.contactEmail || 'admin@matjary.com',
+        });
+        const domainOrder = {
+            id: `dord_${(0, node_crypto_1.randomUUID)()}`,
+            storeId,
+            domainName: input.domainName.toLowerCase(),
+            years: input.years || 1,
+            pricePiasters: availability.priceEgp * 100,
+            status: 'active',
+            registrarRef: regResult.registrarRef,
+            autoRenew: true,
+            createdAt: new Date().toISOString(),
+        };
+        this.database.db.domainOrders.set(domainOrder.id, domainOrder);
+        // Automatically provision custom domain connection with Cloudflare DNS
+        const customDomain = this.connectCustomDomain(storeId, actorId, {
+            hostname: input.domainName,
+        });
+        return { domainOrder, customDomain };
     }
 };
 exports.StorefrontService = StorefrontService;

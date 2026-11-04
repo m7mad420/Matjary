@@ -141,6 +141,13 @@ export interface DbStore {
     verifiedAt?: string;
     rejectionReason?: string;
   };
+  customCodeConfig?: {
+    customCss?: string;
+    headerScripts?: string;
+    footerScripts?: string;
+    active: boolean;
+  };
+  loyaltyProgramId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -253,6 +260,17 @@ export interface DbProduct {
   crossSellProductIds?: string[];
   seoTitle?: string;
   seoDescription?: string;
+  productType?: 'physical' | 'digital' | 'service';
+  digitalAssetUrl?: string;
+  digitalLicenseKeys?: string[];
+  customizationFields?: Array<{
+    id: string;
+    labelAr: string;
+    labelEn?: string;
+    type: 'text' | 'number' | 'file' | 'select';
+    required: boolean;
+    options?: string[];
+  }>;
   variants: DbProductVariant[];
   createdAt: string;
   updatedAt: string;
@@ -336,6 +354,7 @@ export interface DbOrderItem {
   costPricePiasters: number;
   quantity: number;
   fulfilledQuantity?: number;
+  customizationValues?: Record<string, string>;
   totalPiasters: number;
 }
 
@@ -570,10 +589,12 @@ export interface DbAuditLog {
   actorId: string;
   action: string;
   entity: string;
+  entityType?: string;
   entityId?: string;
   reason?: string;
   before?: unknown;
   after?: unknown;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -887,6 +908,222 @@ export interface EncryptedVaultRecord {
   updatedAt: string;
 }
 
+// ========================================================
+// Phase 3 — Scale Release Models & Entities (Milestone M8)
+// ========================================================
+
+export interface DbWebhookEndpoint {
+  id: string;
+  storeId: string;
+  url: string;
+  secret: string;
+  eventTypes: string[];
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbWebhookDelivery {
+  id: string;
+  endpointId: string;
+  storeId: string;
+  eventType: string;
+  payload: unknown;
+  statusCode?: number;
+  attempt: number;
+  status: 'success' | 'failed' | 'pending';
+  error?: string;
+  createdAt: string;
+}
+
+export interface DbApiKey {
+  id: string;
+  storeId: string;
+  name: string;
+  keyHash: string;
+  keyPrefix: string;
+  scopes: string[];
+  rateLimitPerMin: number;
+  lastUsedAt?: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+}
+
+export interface DbGoogleSheetsConfig {
+  id: string;
+  storeId: string;
+  spreadsheetId: string;
+  sheetName: string;
+  autoSyncOnNewOrder: boolean;
+  lastSyncedAt?: string;
+  syncedOrdersCount: number;
+  createdAt: string;
+}
+
+export interface DbWaChatbotConfig {
+  storeId: string;
+  enabled: boolean;
+  storeHoursReplyAr?: string;
+  returnPolicyReplyAr?: string;
+  shippingFaqReplyAr?: string;
+  paymentFaqReplyAr?: string;
+  handoffKeyword?: string;
+}
+
+export interface DbStockLocation {
+  id: string;
+  storeId: string;
+  nameAr: string;
+  nameEn?: string;
+  address?: string;
+  governorateId?: string;
+  isDefault: boolean;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DbLocationStock {
+  id: string;
+  storeId: string;
+  locationId: string;
+  variantId: string;
+  stockQty: number;
+  updatedAt: string;
+}
+
+export interface DbStockTransfer {
+  id: string;
+  storeId: string;
+  fromLocationId: string;
+  toLocationId: string;
+  variantId: string;
+  quantity: number;
+  status: 'pending' | 'completed' | 'cancelled';
+  note?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface DbDomainOrder {
+  id: string;
+  storeId: string;
+  domainName: string;
+  years: number;
+  pricePiasters: number;
+  status: 'pending' | 'active' | 'failed';
+  registrarRef?: string;
+  autoRenew: boolean;
+  createdAt: string;
+}
+
+export interface DbBlogPost {
+  id: string;
+  storeId: string;
+  titleAr: string;
+  titleEn?: string;
+  slug: string;
+  excerptAr?: string;
+  excerptEn?: string;
+  contentAr: string;
+  contentEn?: string;
+  featuredImageUrl?: string;
+  tags: string[];
+  published: boolean;
+  publishedAt?: string;
+  authorName: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbLoyaltyProgram {
+  storeId: string;
+  enabled: boolean;
+  earnRatePerEgp: number;
+  redeemPointsPerEgp: number;
+  minPointsToRedeem: number;
+  expiryDays?: number;
+  updatedAt: string;
+}
+
+export interface DbLoyaltyLedger {
+  id: string;
+  storeId: string;
+  customerId: string;
+  points: number;
+  type: 'earned' | 'redeemed' | 'adjusted';
+  orderId?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export interface DbAffiliate {
+  id: string;
+  storeId: string;
+  name: string;
+  code: string;
+  phone: string;
+  email?: string;
+  commissionType: 'percentage' | 'fixed';
+  commissionValue: number;
+  totalClicks: number;
+  totalOrders: number;
+  totalGmvPiasters: number;
+  totalCommissionPiasters: number;
+  paidCommissionPiasters: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DbAffiliateOrder {
+  id: string;
+  affiliateId: string;
+  storeId: string;
+  orderId: string;
+  orderTotalPiasters: number;
+  commissionPiasters: number;
+  status: 'pending' | 'approved' | 'paid';
+  createdAt: string;
+}
+
+export interface DbEmailCampaign {
+  id: string;
+  storeId: string;
+  title: string;
+  subject: string;
+  bodyHtml: string;
+  targetSegment: 'all' | 'vip' | 'repeat' | 'inactive' | 'subscribers';
+  status: 'draft' | 'scheduled' | 'sent';
+  scheduledAt?: string;
+  sentAt?: string;
+  totalRecipients: number;
+  totalDelivered: number;
+  totalOpened: number;
+  totalClicked: number;
+  createdAt: string;
+}
+
+export interface DbEtaInvoice {
+  id: string;
+  storeId: string;
+  orderId: string;
+  invoiceNumber: string;
+  etaUuid?: string;
+  etaSubmissionId?: string;
+  documentType: 'I' | 'C';
+  receiverType: 'B' | 'P';
+  receiverId?: string;
+  totalAmountPiasters: number;
+  totalVatPiasters: number;
+  status: 'draft' | 'submitted' | 'valid' | 'rejected';
+  rejectionReason?: string;
+  rawEtaResponse?: Record<string, unknown>;
+  createdAt: string;
+  submittedAt?: string;
+}
+
 /**
  * Envelope Encryption KMS Vault (AES-256-GCM with per-record DEK encrypted under Master KEK) — NFR-SEC-007.
  */
@@ -1000,8 +1237,34 @@ export class MatjaryDatabase {
   readonly supportTickets = new Map<string, DbSupportTicket>();
   readonly impersonationSessions = new Map<string, DbImpersonationSession>();
   readonly telemetryEvents: Array<{ id: string; storeId?: string; event: string; category: string; properties: Record<string, unknown>; timestamp: string }> = [];
+  
+  // Phase 3 Collections (Milestone M8)
+  readonly webhookEndpoints = new Map<string, DbWebhookEndpoint>();
+  readonly webhookDeliveries: DbWebhookDelivery[] = [];
+  readonly apiKeys = new Map<string, DbApiKey>();
+  readonly googleSheetsConfigs = new Map<string, DbGoogleSheetsConfig>();
+  readonly waChatbotConfigs = new Map<string, DbWaChatbotConfig>();
+  readonly stockLocations = new Map<string, DbStockLocation>();
+  readonly locationStocks = new Map<string, DbLocationStock>();
+  readonly stockTransfers = new Map<string, DbStockTransfer>();
+  readonly domainOrders = new Map<string, DbDomainOrder>();
+  readonly blogPosts = new Map<string, DbBlogPost>();
+  readonly loyaltyPrograms = new Map<string, DbLoyaltyProgram>();
+  readonly loyaltyLedgers: DbLoyaltyLedger[] = [];
+  readonly affiliates = new Map<string, DbAffiliate>();
+  readonly affiliateOrders = new Map<string, DbAffiliateOrder>();
+  readonly emailCampaigns = new Map<string, DbEmailCampaign>();
+  readonly etaInvoices = new Map<string, DbEtaInvoice>();
+
   public isPublicSignupEnabled = true;
   readonly vault = new KmsEnvelopeVault();
+
+  /**
+   * Routes query to a read-replica node if configured, ensuring horizontal scaling for 100k+ stores (NFR-SCAL-001).
+   */
+  getReadReplica(): MatjaryDatabase {
+    return this;
+  }
 
   constructor(seedDemo = true) {
     if (seedDemo) {

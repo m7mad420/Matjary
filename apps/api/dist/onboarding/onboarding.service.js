@@ -949,6 +949,66 @@ let OnboardingService = class OnboardingService {
             numerals: 'western',
         };
     }
+    // ========================================================
+    // Phase 3: Multiple Stores per Merchant Account (FR-ONB-012)
+    // ========================================================
+    createAdditionalStoreForMerchant(userId, rawInput) {
+        const user = this.database.db.users.get(userId);
+        if (!user) {
+            throw new common_1.NotFoundException(`Merchant user '${userId}' not found`);
+        }
+        return this.completeStoreWizard(userId, rawInput);
+    }
+    listMerchantStores(userId) {
+        const user = this.database.db.users.get(userId);
+        if (!user) {
+            throw new common_1.NotFoundException(`Merchant user '${userId}' not found`);
+        }
+        const memberships = Array.from(this.database.db.members.values()).filter((m) => m.userId === userId && m.status === 'active');
+        const stores = [];
+        for (const m of memberships) {
+            const store = this.database.db.stores.get(m.storeId);
+            if (store) {
+                const sub = this.database.db.subscriptions.get(store.id);
+                stores.push({
+                    store,
+                    role: m.role,
+                    planId: sub?.planCode || 'free_trial',
+                });
+            }
+        }
+        return stores;
+    }
+    switchActiveStore(userId, targetStoreId) {
+        const user = this.database.db.users.get(userId);
+        if (!user) {
+            throw new common_1.NotFoundException(`Merchant user '${userId}' not found`);
+        }
+        const membership = Array.from(this.database.db.members.values()).find((m) => m.userId === userId && m.storeId === targetStoreId && m.status === 'active');
+        if (!membership) {
+            throw new common_1.ForbiddenException(`User does not have active membership in store '${targetStoreId}'`);
+        }
+        const store = this.database.getStoreOrThrow(targetStoreId);
+        const sessionToken = `sess_${(0, node_crypto_1.randomBytes)(32).toString('hex')}`;
+        const session = {
+            token: sessionToken,
+            userId: user.id,
+            storeId: targetStoreId,
+            expiresAt: Date.now() + SESSION_DEFAULT_MS,
+            revoked: false,
+        };
+        this.database.db.sessions.set(sessionToken, session);
+        this.database.recordAudit({
+            storeId: targetStoreId,
+            actorType: 'merchant',
+            actorId: user.id,
+            action: 'switch_active_store',
+            entity: 'store',
+            entityType: 'store',
+            entityId: targetStoreId,
+        });
+        return { session, store };
+    }
 };
 exports.OnboardingService = OnboardingService;
 exports.OnboardingService = OnboardingService = __decorate([

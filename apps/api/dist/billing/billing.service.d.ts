@@ -1,5 +1,5 @@
 import type { PlanDefinition } from '@matjary/schemas';
-import type { DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
+import type { DbEtaInvoice, DbStoreAddon, DbSubscriptionCoupon, DbSubscriptionInvoice } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 import { EntitlementsService } from '../core/entitlements.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -169,5 +169,14 @@ export declare class BillingService {
             }[];
         };
     };
+    submitMerchantOrderToEta(storeId: string, orderId: string, etaConfig: {
+        issuerTaxRegistrationNumber: string;
+        clientId: string;
+        clientSecret: string;
+        tokenPin: string;
+        receiverType?: 'B' | 'P';
+        receiverTaxOrNationalId?: string;
+    }): DbEtaInvoice;
+    getMerchantOrderEtaInvoice(storeId: string, orderId: string): DbEtaInvoice | null;
 }
 //# sourceMappingURL=billing.service.d.ts.map

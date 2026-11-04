@@ -1,4 +1,4 @@
-import type { DbCustomer } from '@matjary/database';
+import type { DbCustomer, DbLoyaltyLedger, DbLoyaltyProgram } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export declare class CustomersService {
     private readonly database;
@@ -156,5 +156,18 @@ export declare class CustomersService {
      */
     addSavedAddress(storeId: string, customerId: string, address: Record<string, unknown>): Array<Record<string, unknown>>;
     listSavedAddresses(storeId: string, customerId: string): Array<Record<string, unknown>>;
+    configureLoyalty(storeId: string, actorId: string, config: {
+        enabled: boolean;
+        earnRatePerEgp?: number;
+        redeemPointsPerEgp?: number;
+        minPointsToRedeem?: number;
+    }): DbLoyaltyProgram;
+    getLoyaltyConfig(storeId: string): DbLoyaltyProgram;
+    getLoyaltyBalance(storeId: string, customerId: string): number;
+    addLoyaltyPoints(storeId: string, customerId: string, orderTotalPiasters: number, orderId?: string): DbLoyaltyLedger;
+    redeemLoyaltyPoints(storeId: string, customerId: string, pointsToRedeem: number, orderId?: string): {
+        discountPiasters: number;
+        remainingPoints: number;
+    };
 }
 //# sourceMappingURL=customers.service.d.ts.map

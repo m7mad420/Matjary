@@ -1,4 +1,4 @@
-import type { DbStore } from '@matjary/database';
+import type { DbSession, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export declare class OnboardingService {
     private readonly database;
@@ -284,6 +284,30 @@ export declare class OnboardingService {
             notes?: "required" | "optional" | "hidden";
         };
         numerals?: "western" | "eastern";
+    };
+    createAdditionalStoreForMerchant(userId: string, rawInput: unknown): {
+        store: DbStore;
+        subscription: {
+            id: `${string}-${string}-${string}-${string}-${string}`;
+            storeId: `${string}-${string}-${string}-${string}-${string}`;
+            planCode: "free_trial";
+            billingCycle: "monthly";
+            status: "trialing";
+            trialEndsAt: string;
+            currentPeriodStart: string;
+            currentPeriodEnd: string;
+            creditsPiasters: number;
+        };
+        storefrontUrl: string;
+    };
+    listMerchantStores(userId: string): Array<{
+        store: DbStore;
+        role: string;
+        planId: string;
+    }>;
+    switchActiveStore(userId: string, targetStoreId: string): {
+        session: DbSession;
+        store: DbStore;
     };
 }
 //# sourceMappingURL=onboarding.service.d.ts.map

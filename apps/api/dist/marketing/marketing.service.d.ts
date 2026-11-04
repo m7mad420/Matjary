@@ -1,4 +1,4 @@
-import type { DbAbandonedCheckout, DbAutomaticDiscount, DbDiscountCode, DbNewsletterSubscriber, DbStore } from '@matjary/database';
+import type { DbAbandonedCheckout, DbAffiliate, DbAffiliateOrder, DbAutomaticDiscount, DbDiscountCode, DbEmailCampaign, DbNewsletterSubscriber, DbStore } from '@matjary/database';
 import { DatabaseService } from '../core/database.service.js';
 export declare class MarketingService {
     private readonly database;
@@ -320,5 +320,25 @@ export declare class MarketingService {
             pinterest: string;
         };
     };
+    createAffiliate(storeId: string, actorId: string, input: {
+        name: string;
+        code: string;
+        phone: string;
+        email?: string;
+        commissionType: 'percentage' | 'fixed';
+        commissionValue: number;
+    }): DbAffiliate;
+    listAffiliates(storeId: string): DbAffiliate[];
+    recordAffiliateClick(storeId: string, code: string): boolean;
+    attributeOrderToAffiliate(storeId: string, orderId: string, code: string, orderTotalPiasters: number): DbAffiliateOrder | null;
+    recordAffiliatePayout(storeId: string, actorId: string, affiliateId: string, payoutPiasters: number): DbAffiliate;
+    createEmailCampaign(storeId: string, actorId: string, input: {
+        title: string;
+        subject: string;
+        bodyHtml: string;
+        targetSegment?: 'all' | 'vip' | 'repeat' | 'inactive' | 'subscribers';
+    }): DbEmailCampaign;
+    listEmailCampaigns(storeId: string): DbEmailCampaign[];
+    sendEmailCampaign(storeId: string, actorId: string, campaignId: string): DbEmailCampaign;
 }
 //# sourceMappingURL=marketing.service.d.ts.map

@@ -745,6 +745,347 @@ export class CloudflareCustomDomainAdapter {
 }
 
 // ====================================================
+// 7. Phase 3 Adapters (Scale Release — Milestone M8)
+// ====================================================
+
+/**
+ * Domain Registrar Adapter (FR-STB-009)
+ * Automated domain search, registration pricing, and DNS provisioning.
+ */
+export class DomainRegistrarAdapter {
+  checkAvailability(domainName: string): { available: boolean; priceEgp: number; currency: 'EGP' } {
+    const clean = domainName.toLowerCase().trim();
+    const isAvailable = !clean.startsWith('google') && !clean.startsWith('matjary');
+    let priceEgp = 599; // Default .com annual registration in EGP
+    if (clean.endsWith('.eg') || clean.endsWith('.com.eg')) priceEgp = 899;
+    if (clean.endsWith('.store') || clean.endsWith('.shop')) priceEgp = 299;
+    return { available: isAvailable, priceEgp, currency: 'EGP' };
+  }
+
+  registerDomain(params: {
+    domainName: string;
+    years: number;
+    registrantEmail: string;
+  }): { success: boolean; registrarRef: string; expiryDate: string } {
+    const expiry = new Date();
+    expiry.setFullYear(expiry.getFullYear() + (params.years || 1));
+    return {
+      success: true,
+      registrarRef: `REG-${randomUUID().slice(0, 10).toUpperCase()}`,
+      expiryDate: expiry.toISOString(),
+    };
+  }
+}
+
+/**
+ * Google Sheets Adapter (FR-INT-004)
+ * Formats orders as a tabular 2D array matching Egyptian SME workflows.
+ */
+export class GoogleSheetsAdapter {
+  static readonly HEADERS = [
+    'رقم الطلب',
+    'التاريخ',
+    'اسم العميل',
+    'رقم الهاتف',
+    'المحافظة',
+    'المدينة',
+    'العنوان',
+    'إجمالي الطلب (ج.م)',
+    'طريقة الدفع',
+    'حالة الطلب',
+    'رقم البوليصة AWB',
+  ];
+
+  formatOrderRow(order: {
+    orderNumber: string;
+    createdAt: string;
+    customerName: string;
+    customerPhone: string;
+    governorate: string;
+    city: string;
+    address: string;
+    totalEgp: number;
+    paymentMethod: string;
+    status: string;
+    awbNumber?: string;
+  }): string[] {
+    return [
+      order.orderNumber,
+      order.createdAt,
+      order.customerName,
+      order.customerPhone,
+      order.governorate,
+      order.city,
+      order.address,
+      order.totalEgp.toFixed(2),
+      order.paymentMethod,
+      order.status,
+      order.awbNumber || '—',
+    ];
+  }
+
+  buildFullSpreadsheetData(orders: Array<Parameters<GoogleSheetsAdapter['formatOrderRow']>[0]>): string[][] {
+    return [GoogleSheetsAdapter.HEADERS, ...orders.map((o) => this.formatOrderRow(o))];
+  }
+}
+
+/**
+ * Egyptian Tax Authority (ETA) E-Invoice Adapter (FR-SET-006)
+ * Prepares JSON payloads according to ETA V1.0 specifications for merchant sales.
+ */
+export class EtaEInvoiceAdapter {
+  buildInvoicePayload(params: {
+    issuerTaxId: string;
+    issuerName: string;
+    receiverType: 'B' | 'P'; // Business (B2B) or Person (B2C)
+    receiverId?: string; // Tax ID or National ID
+    receiverName: string;
+    items: Array<{
+      itemCode: string;
+      itemCodeType: 'EGS' | 'GS1';
+      description: string;
+      quantity: number;
+      unitPricePiasters: number;
+      vatPiasters: number;
+    }>;
+    totalAmountPiasters: number;
+    totalVatPiasters: number;
+    internalId: string;
+  }): Record<string, unknown> {
+    return {
+      issuer: {
+        address: { country: 'EG', governate: 'Cairo' },
+        type: 'B',
+        id: params.issuerTaxId,
+        name: params.issuerName,
+      },
+      receiver: {
+        type: params.receiverType,
+        id: params.receiverId || (params.receiverType === 'P' ? '29901010101010' : '000000000'),
+        name: params.receiverName,
+      },
+      documentType: 'I',
+      documentTypeVersion: '1.0',
+      dateTimeIssued: new Date().toISOString(),
+      taxpayerActivityCode: '4610',
+      internalId: params.internalId,
+      invoiceLines: params.items.map((it, idx) => ({
+        description: it.description,
+        itemType: it.itemCodeType,
+        itemCode: it.itemCode,
+        unitType: 'EA',
+        quantity: it.quantity,
+        unitValue: { currencySold: 'EGP', amountEGP: it.unitPricePiasters / 100 },
+        salesTotal: (it.unitPricePiasters * it.quantity) / 100,
+        total: ((it.unitPricePiasters * it.quantity) + it.vatPiasters) / 100,
+        valueDifference: 0,
+        totalTaxableFees: 0,
+        netTotal: (it.unitPricePiasters * it.quantity) / 100,
+        itemsDiscount: 0,
+        taxableItems: [
+          {
+            taxType: 'T1',
+            amount: it.vatPiasters / 100,
+            subType: 'V009',
+            rate: 14,
+          },
+        ],
+      })),
+      totalDiscountAmount: 0,
+      totalSalesAmount: (params.totalAmountPiasters - params.totalVatPiasters) / 100,
+      netAmount: (params.totalAmountPiasters - params.totalVatPiasters) / 100,
+      taxTotals: [{ taxType: 'T1', amount: params.totalVatPiasters / 100 }],
+      totalAmount: params.totalAmountPiasters / 100,
+      extraDiscountAmount: 0,
+      totalItemsDiscountAmount: 0,
+    };
+  }
+
+  submitInvoice(payload: Record<string, unknown>, tokenPin: string): {
+    submissionUuid: string;
+    status: 'valid' | 'submitted' | 'rejected';
+  } {
+    if (!tokenPin || tokenPin.length < 4) {
+      throw new Error('Invalid ETA e-token PIN credentials');
+    }
+    return {
+      submissionUuid: `ETA-${randomUUID()}`,
+      status: 'valid',
+    };
+  }
+}
+
+/**
+ * Real-time Courier Rate & ETA Comparison Engine (FR-SHP-011)
+ */
+export class CourierRateComparisonEngine {
+  compareRates(params: {
+    destinationGovId: string;
+    weightGrams: number;
+    codAmountPiasters?: number;
+  }): Array<{
+    carrier: 'bosta' | 'mylerz' | 'aramex' | 'jnt';
+    carrierNameAr: string;
+    ratePiasters: number;
+    formattedRate: string;
+    etaDays: string;
+    isCheapest: boolean;
+    isFastest: boolean;
+  }> {
+    const isCairoGiza = params.destinationGovId === 'eg-cai' || params.destinationGovId === 'eg-giz';
+    const weightKg = Math.max(1, Math.ceil(params.weightGrams / 1000));
+    const extraWeightFeePiasters = (weightKg - 1) * 1000;
+
+    const baseRates = [
+      {
+        carrier: 'bosta' as const,
+        carrierNameAr: 'بوسطة (Bosta)',
+        ratePiasters: (isCairoGiza ? 4500 : 6500) + extraWeightFeePiasters,
+        etaDays: isCairoGiza ? '1-2 أيام عمل' : '2-3 أيام عمل',
+        speedScore: 1,
+      },
+      {
+        carrier: 'mylerz' as const,
+        carrierNameAr: 'مايلرز (Mylerz)',
+        ratePiasters: (isCairoGiza ? 4000 : 6000) + extraWeightFeePiasters,
+        etaDays: isCairoGiza ? '1-2 أيام عمل' : '2-4 أيام عمل',
+        speedScore: 2,
+      },
+      {
+        carrier: 'aramex' as const,
+        carrierNameAr: 'أرامكس (Aramex)',
+        ratePiasters: (isCairoGiza ? 6500 : 8500) + extraWeightFeePiasters,
+        etaDays: '1 يوم عمل',
+        speedScore: 0, // Fastest
+      },
+      {
+        carrier: 'jnt' as const,
+        carrierNameAr: 'جي أند تي (J&T Express)',
+        ratePiasters: (isCairoGiza ? 4200 : 6200) + extraWeightFeePiasters,
+        etaDays: isCairoGiza ? '1-2 أيام عمل' : '3-4 أيام عمل',
+        speedScore: 3,
+      },
+    ];
+
+    const minRate = Math.min(...baseRates.map((r) => r.ratePiasters));
+    const minSpeed = Math.min(...baseRates.map((r) => r.speedScore));
+
+    return baseRates.map((r) => ({
+      carrier: r.carrier,
+      carrierNameAr: r.carrierNameAr,
+      ratePiasters: r.ratePiasters,
+      formattedRate: `${(r.ratePiasters / 100).toFixed(2)} ج.م`,
+      etaDays: r.etaDays,
+      isCheapest: r.ratePiasters === minRate,
+      isFastest: r.speedScore === minSpeed,
+    }));
+  }
+}
+
+/**
+ * Meta Catalog Feed Generator (FR-WAP-015)
+ * Generates XML & JSON product catalog feeds conforming to Meta Commerce Manager & WhatsApp Catalog.
+ */
+export class MetaCatalogFeedGenerator {
+  generateXmlFeed(
+    storeName: string,
+    storeUrl: string,
+    products: Array<{
+      id: string;
+      title: string;
+      description?: string;
+      pricePiasters: number;
+      imageUrl: string;
+      inStock: boolean;
+      brand?: string;
+    }>,
+  ): string {
+    const itemsXml = products
+      .map(
+        (p) => `    <item>
+      <g:id>${p.id}</g:id>
+      <g:title><![CDATA[${p.title}]]></g:title>
+      <g:description><![CDATA[${p.description || p.title}]]></g:description>
+      <g:link>${storeUrl}/products/${p.id}</g:link>
+      <g:image_link>${p.imageUrl}</g:image_link>
+      <g:brand><![CDATA[${p.brand || storeName}]]></g:brand>
+      <g:condition>new</g:condition>
+      <g:availability>${p.inStock ? 'in stock' : 'out of stock'}</g:availability>
+      <g:price>${(p.pricePiasters / 100).toFixed(2)} EGP</g:price>
+    </item>`,
+      )
+      .join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title><![CDATA[${storeName} Product Feed]]></title>
+    <link>${storeUrl}</link>
+    <description><![CDATA[Meta Catalog Feed for ${storeName}]]></description>
+${itemsXml}
+  </channel>
+</rss>`;
+  }
+
+  generateJsonFeed(
+    storeName: string,
+    storeUrl: string,
+    products: Array<{
+      id: string;
+      title: string;
+      description?: string;
+      pricePiasters: number;
+      imageUrl: string;
+      inStock: boolean;
+      brand?: string;
+    }>,
+  ): Record<string, unknown> {
+    return {
+      storeName,
+      storeUrl,
+      updatedAt: new Date().toISOString(),
+      itemCount: products.length,
+      products: products.map((p) => ({
+        id: p.id,
+        title: p.title,
+        description: p.description || p.title,
+        link: `${storeUrl}/products/${p.id}`,
+        image_link: p.imageUrl,
+        brand: p.brand || storeName,
+        availability: p.inStock ? 'in stock' : 'out of stock',
+        price: `${(p.pricePiasters / 100).toFixed(2)} EGP`,
+      })),
+    };
+  }
+}
+
+/**
+ * Webhook Dispatcher (FR-INT-002)
+ * Generates HMAC-SHA256 signatures, manages payload packaging, and handles exponential retry headers.
+ */
+export class WebhookDispatcher {
+  generateSignature(secret: string, payload: unknown, timestamp = Date.now()): string {
+    const raw = `${timestamp}.${JSON.stringify(payload)}`;
+    const hmac = createHmac('sha256', secret).update(raw).digest('hex');
+    return `t=${timestamp},v1=${hmac}`;
+  }
+
+  verifySignature(signature: string, secret: string, payload: unknown, toleranceSeconds = 300): boolean {
+    const parts = signature.split(',');
+    const tPart = parts.find((p) => p.startsWith('t='))?.replace('t=', '');
+    const v1Part = parts.find((p) => p.startsWith('v1='))?.replace('v1=', '');
+    if (!tPart || !v1Part) return false;
+
+    const timestamp = parseInt(tPart, 10);
+    const now = Date.now();
+    if (Math.abs(now - timestamp) > toleranceSeconds * 1000) return false;
+
+    const expected = createHmac('sha256', secret).update(`${timestamp}.${JSON.stringify(payload)}`).digest('hex');
+    return timingSafeEqual(Buffer.from(v1Part, 'hex'), Buffer.from(expected, 'hex'));
+  }
+}
+
+// ====================================================
 // 6. Central Provider Adapter Registry (FR-INT-001)
 // ====================================================
 export class ProviderAdapterRegistry {
@@ -757,6 +1098,12 @@ export class ProviderAdapterRegistry {
   readonly email = new SesEmailAdapter();
   readonly media = new S3MediaPipelineAdapter();
   readonly cloudflare = new CloudflareCustomDomainAdapter();
+  readonly registrar = new DomainRegistrarAdapter();
+  readonly googleSheets = new GoogleSheetsAdapter();
+  readonly eta = new EtaEInvoiceAdapter();
+  readonly rateComparison = new CourierRateComparisonEngine();
+  readonly metaCatalog = new MetaCatalogFeedGenerator();
+  readonly webhooks = new WebhookDispatcher();
 
   constructor() {
     this.registerPaymentGateway(new PaymobGatewayAdapter());

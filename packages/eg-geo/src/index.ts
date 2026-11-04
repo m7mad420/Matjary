@@ -433,3 +433,130 @@ export function fuzzyArabicMatch(text: string, query: string, maxTypos = 1): boo
     return textTokens.some((tt) => levenshteinDistance(tt, qt) <= allowedTypos);
   });
 }
+
+// ========================================================
+// Regional Expansion: Saudi Arabia & UAE (NFR-L10N-003)
+// ========================================================
+
+export interface RegionalDivision {
+  id: string;
+  countryCode: 'EG' | 'SA' | 'AE';
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  cities: Array<{ id: string; nameAr: string; nameEn: string }>;
+}
+
+export const SAUDI_REGIONS: RegionalDivision[] = [
+  {
+    id: 'sa-riyadh',
+    countryCode: 'SA',
+    code: 'RUH',
+    nameAr: 'منطقة الرياض',
+    nameEn: 'Riyadh Region',
+    cities: [
+      { id: 'sa-c-riyadh', nameAr: 'الرياض', nameEn: 'Riyadh' },
+      { id: 'sa-c-kharj', nameAr: 'الخرج', nameEn: 'Al Kharj' },
+      { id: 'sa-c-diriyah', nameAr: 'الدرعية', nameEn: 'Diriyah' },
+    ],
+  },
+  {
+    id: 'sa-makkah',
+    countryCode: 'SA',
+    code: 'MAK',
+    nameAr: 'منطقة مكة المكرمة',
+    nameEn: 'Makkah Region',
+    cities: [
+      { id: 'sa-c-makkah', nameAr: 'مكة المكرمة', nameEn: 'Makkah' },
+      { id: 'sa-c-jeddah', nameAr: 'جدة', nameEn: 'Jeddah' },
+      { id: 'sa-c-taif', nameAr: 'الطائف', nameEn: 'Taif' },
+    ],
+  },
+  {
+    id: 'sa-eastern',
+    countryCode: 'SA',
+    code: 'EAS',
+    nameAr: 'المنطقة الشرقية',
+    nameEn: 'Eastern Province',
+    cities: [
+      { id: 'sa-c-dammam', nameAr: 'الدمام', nameEn: 'Dammam' },
+      { id: 'sa-c-khobar', nameAr: 'الخبر', nameEn: 'Al Khobar' },
+      { id: 'sa-c-jubail', nameAr: 'الجبيل', nameEn: 'Al Jubail' },
+    ],
+  },
+  {
+    id: 'sa-madinah',
+    countryCode: 'SA',
+    code: 'MED',
+    nameAr: 'منطقة المدينة المنورة',
+    nameEn: 'Madinah Region',
+    cities: [
+      { id: 'sa-c-madinah', nameAr: 'المدينة المنورة', nameEn: 'Madinah' },
+      { id: 'sa-c-yanbu', nameAr: 'ينبع', nameEn: 'Yanbu' },
+    ],
+  },
+];
+
+export const UAE_EMIRATES: RegionalDivision[] = [
+  {
+    id: 'ae-dubai',
+    countryCode: 'AE',
+    code: 'DXB',
+    nameAr: 'إمارة دبي',
+    nameEn: 'Dubai',
+    cities: [
+      { id: 'ae-c-dubai', nameAr: 'دبي', nameEn: 'Dubai' },
+      { id: 'ae-c-deira', nameAr: 'ديرة', nameEn: 'Deira' },
+      { id: 'ae-c-jumeirah', nameAr: 'جميرا', nameEn: 'Jumeirah' },
+    ],
+  },
+  {
+    id: 'ae-abu-dhabi',
+    countryCode: 'AE',
+    code: 'AUH',
+    nameAr: 'إمارة أبوظبي',
+    nameEn: 'Abu Dhabi',
+    cities: [
+      { id: 'ae-c-auh', nameAr: 'أبوظبي', nameEn: 'Abu Dhabi' },
+      { id: 'ae-c-alain', nameAr: 'العين', nameEn: 'Al Ain' },
+    ],
+  },
+  {
+    id: 'ae-sharjah',
+    countryCode: 'AE',
+    code: 'SHJ',
+    nameAr: 'إمارة الشارقة',
+    nameEn: 'Sharjah',
+    cities: [{ id: 'ae-c-shj', nameAr: 'الشارقة', nameEn: 'Sharjah' }],
+  },
+];
+
+export function normalizeSaudiPhone(raw: string): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('9665') && digits.length === 12) {
+    return `+${digits}`;
+  }
+  if (digits.startsWith('05') && digits.length === 10) {
+    return `+966${digits.slice(1)}`;
+  }
+  if (digits.startsWith('5') && digits.length === 9) {
+    return `+966${digits}`;
+  }
+  return null;
+}
+
+export function normalizeUaePhone(raw: string): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('9715') && digits.length === 12) {
+    return `+${digits}`;
+  }
+  if (digits.startsWith('05') && digits.length === 10) {
+    return `+971${digits.slice(1)}`;
+  }
+  if (digits.startsWith('5') && digits.length === 9) {
+    return `+971${digits}`;
+  }
+  return null;
+}

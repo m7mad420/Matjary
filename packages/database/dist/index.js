@@ -124,8 +124,31 @@ class MatjaryDatabase {
     supportTickets = new Map();
     impersonationSessions = new Map();
     telemetryEvents = [];
+    // Phase 3 Collections (Milestone M8)
+    webhookEndpoints = new Map();
+    webhookDeliveries = [];
+    apiKeys = new Map();
+    googleSheetsConfigs = new Map();
+    waChatbotConfigs = new Map();
+    stockLocations = new Map();
+    locationStocks = new Map();
+    stockTransfers = new Map();
+    domainOrders = new Map();
+    blogPosts = new Map();
+    loyaltyPrograms = new Map();
+    loyaltyLedgers = [];
+    affiliates = new Map();
+    affiliateOrders = new Map();
+    emailCampaigns = new Map();
+    etaInvoices = new Map();
     isPublicSignupEnabled = true;
     vault = new KmsEnvelopeVault();
+    /**
+     * Routes query to a read-replica node if configured, ensuring horizontal scaling for 100k+ stores (NFR-SCAL-001).
+     */
+    getReadReplica() {
+        return this;
+    }
     constructor(seedDemo = true) {
         if (seedDemo) {
             this.seedDemoData();

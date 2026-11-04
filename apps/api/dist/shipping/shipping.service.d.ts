@@ -119,5 +119,22 @@ export declare class ShippingService {
         order: DbOrder;
     }>;
     private buildShipmentRequest;
+    /**
+     * Real-time courier rate & delivery time comparison engine across Bosta, Mylerz, Aramex, J&T (FR-SHP-011).
+     */
+    compareCourierRates(params: {
+        storeId: string;
+        destinationGovId: string;
+        weightGrams: number;
+        codAmountPiasters?: number;
+    }): {
+        carrier: "bosta" | "mylerz" | "aramex" | "jnt";
+        carrierNameAr: string;
+        ratePiasters: number;
+        formattedRate: string;
+        etaDays: string;
+        isCheapest: boolean;
+        isFastest: boolean;
+    }[];
 }
 //# sourceMappingURL=shipping.service.d.ts.map

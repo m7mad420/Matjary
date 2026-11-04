@@ -125,7 +125,7 @@ export declare class OrdersController {
         status?: undefined;
     } | {
         updatedCount: number;
-        status: "cancelled" | "refunded" | "delivered" | "returned" | "pending_payment" | "new" | "pending_confirmation" | "completed" | "returned_to_sender" | "failed_attempt" | "confirmed" | "out_for_delivery" | "processing" | "ready_to_ship" | "shipped" | "return_requested";
+        status: "cancelled" | "refunded" | "delivered" | "returned" | "pending_payment" | "new" | "completed" | "pending_confirmation" | "returned_to_sender" | "failed_attempt" | "confirmed" | "out_for_delivery" | "processing" | "ready_to_ship" | "shipped" | "return_requested";
         format?: undefined;
         invoices?: undefined;
     }>;

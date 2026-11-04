@@ -1,55 +1,84 @@
-export type Piasters = number; // Integer representing 1/100 of EGP
+export type Piasters = number; // Integer representing 1/100 of EGP or minor unit of regional currency
+export type SupportedCurrency = 'EGP' | 'SAR' | 'AED' | 'USD';
+
+export const REGIONAL_VAT_RATES: Record<SupportedCurrency, number> = {
+  EGP: 14, // Egypt 14%
+  SAR: 15, // Saudi Arabia 15%
+  AED: 5,  // UAE 5%
+  USD: 0,  // Zero-rated
+};
 
 export class Money {
   readonly piasters: Piasters;
-  readonly currency = 'EGP';
+  readonly currency: SupportedCurrency;
 
-  constructor(piasters: number) {
+  constructor(piasters: number, currency: SupportedCurrency = 'EGP') {
     if (!Number.isInteger(piasters)) {
       throw new TypeError(`Piasters must be an integer, received: ${piasters}`);
     }
     this.piasters = piasters;
+    this.currency = currency;
   }
 
-  static fromPiasters(piasters: number): Money {
-    return new Money(Math.round(piasters));
+  static fromPiasters(piasters: number, currency: SupportedCurrency = 'EGP'): Money {
+    return new Money(Math.round(piasters), currency);
   }
 
   static fromEGP(egp: number): Money {
-    return new Money(Math.round(egp * 100));
+    return new Money(Math.round(egp * 100), 'EGP');
+  }
+
+  static fromMajorUnits(amount: number, currency: SupportedCurrency = 'EGP'): Money {
+    return new Money(Math.round(amount * 100), currency);
   }
 
   toEGP(): number {
     return this.piasters / 100;
   }
 
+  toMajorUnits(): number {
+    return this.piasters / 100;
+  }
+
   add(other: Money): Money {
-    return new Money(this.piasters + other.piasters);
+    if (this.currency !== other.currency) {
+      throw new Error(`Cannot add Money with different currencies: ${this.currency} vs ${other.currency}`);
+    }
+    return new Money(this.piasters + other.piasters, this.currency);
   }
 
   subtract(other: Money): Money {
-    return new Money(this.piasters - other.piasters);
+    if (this.currency !== other.currency) {
+      throw new Error(`Cannot subtract Money with different currencies: ${this.currency} vs ${other.currency}`);
+    }
+    return new Money(this.piasters - other.piasters, this.currency);
   }
 
   multiply(factor: number): Money {
-    return new Money(Math.round(this.piasters * factor));
+    return new Money(Math.round(this.piasters * factor), this.currency);
   }
 
   applyPercentage(percentage: number): Money {
-    return new Money(Math.round((this.piasters * percentage) / 100));
+    return new Money(Math.round((this.piasters * percentage) / 100), this.currency);
   }
 
   format(locale: 'ar' | 'en' = 'ar'): string {
-    const egpValue = this.toEGP();
+    const value = this.toMajorUnits();
     const formattedNum = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(egpValue);
+    }).format(value);
 
-    if (locale === 'ar') {
-      return `${formattedNum} ج.م`;
+    if (this.currency === 'EGP') {
+      return locale === 'ar' ? `${formattedNum} ج.م` : `EGP ${formattedNum}`;
     }
-    return `EGP ${formattedNum}`;
+    if (this.currency === 'SAR') {
+      return locale === 'ar' ? `${formattedNum} ر.س` : `SAR ${formattedNum}`;
+    }
+    if (this.currency === 'AED') {
+      return locale === 'ar' ? `${formattedNum} د.إ` : `AED ${formattedNum}`;
+    }
+    return `$${formattedNum}`;
   }
 }
 
@@ -141,4 +170,46 @@ export function calculateProratedUpgradePiasters(
   }
   const diff = newPlanPricePiasters - currentPlanPricePiasters;
   return Math.max(0, Math.round((diff * daysRemaining) / totalCycleDays));
+}
+
+/**
+ * Currency conversion for regional expansion (NFR-L10N-003).
+ * Base conversion rates relative to 1 EGP.
+ */
+export const DEFAULT_EXCHANGE_RATES_TO_EGP: Record<SupportedCurrency, number> = {
+  EGP: 1.0,
+  SAR: 13.0, // 1 SAR ~ 13.0 EGP
+  AED: 13.3, // 1 AED ~ 13.3 EGP
+  USD: 49.0, // 1 USD ~ 49.0 EGP
+};
+
+export function convertMinorUnits(
+  amountMinorUnits: number,
+  fromCurrency: SupportedCurrency,
+  toCurrency: SupportedCurrency,
+  customRates: Record<SupportedCurrency, number> = DEFAULT_EXCHANGE_RATES_TO_EGP,
+): number {
+  if (fromCurrency === toCurrency) return amountMinorUnits;
+  const fromRateInEgp = customRates[fromCurrency] ?? 1.0;
+  const toRateInEgp = customRates[toCurrency] ?? 1.0;
+  const egpAmount = amountMinorUnits * fromRateInEgp;
+  return Math.round(egpAmount / toRateInEgp);
+}
+
+/**
+ * Regional VAT calculation helper (NFR-L10N-003).
+ */
+export function calculateRegionalVat(
+  taxableMinorUnits: number,
+  currency: SupportedCurrency = 'EGP',
+  inclusive = true,
+): { vatMinorUnits: number; netMinorUnits: number; grossMinorUnits: number; vatRatePercent: number } {
+  const vatRate = REGIONAL_VAT_RATES[currency] ?? 14;
+  const res = calculateVatPiasters(taxableMinorUnits, vatRate, inclusive);
+  return {
+    vatMinorUnits: res.vatPiasters,
+    netMinorUnits: res.netAmountPiasters,
+    grossMinorUnits: res.grossAmountPiasters,
+    vatRatePercent: vatRate,
+  };
 }
