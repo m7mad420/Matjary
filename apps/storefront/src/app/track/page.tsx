@@ -7,7 +7,7 @@ import { getCityById, getGovernorateById, isValidEgyptianPhone } from '@matjary/
 import { formatCairoDateTime } from '@matjary/i18n';
 import { formatEgp } from '@matjary/money';
 import { getSavedLocalOrders, lookupTrackedOrder } from '@/lib/api-client';
-import { PRE_SEEDED_ORDERS, type TrackedOrder } from '@/lib/demo-catalog';
+import { type TrackedOrder } from '@/lib/demo-catalog';
 import { useStore } from '@/lib/store-context';
 
 function OrderTrackingContent() {
@@ -74,8 +74,6 @@ function OrderTrackingContent() {
       void performLookup(qOrder, qPhone);
     }
   }, [searchParams, performLookup]);
-
-  const demoOrderShortcuts = [...recentLocalOrders.slice(0, 2), ...PRE_SEEDED_ORDERS];
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
@@ -150,28 +148,30 @@ function OrderTrackingContent() {
           </div>
         </form>
 
-        {/* Quick Demo & Recent Orders Pills */}
-        <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">
-            {isAr ? 'طلبات جاهزة للتجربة السريعة:' : 'Quick lookup examples:'}
-          </span>
-          {demoOrderShortcuts.map((sample) => (
-            <button
-              key={sample.orderNumber}
-              type="button"
-              onClick={() => {
-                setOrderInput(sample.orderNumber);
-                setPhoneInput(sample.phone);
-                void performLookup(sample.orderNumber, sample.phone);
-              }}
-              className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 transition"
-            >
-              <span dir="ltr">
-                {sample.orderNumber} ({sample.phone})
-              </span>
-            </button>
-          ))}
-        </div>
+        {/* Recent Orders Pills */}
+        {recentLocalOrders.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">
+              {isAr ? 'طلباتك السابقة:' : 'Your recent orders:'}
+            </span>
+            {recentLocalOrders.slice(0, 3).map((sample) => (
+              <button
+                key={sample.orderNumber}
+                type="button"
+                onClick={() => {
+                  setOrderInput(sample.orderNumber);
+                  setPhoneInput(sample.phone);
+                  void performLookup(sample.orderNumber, sample.phone);
+                }}
+                className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 transition"
+              >
+                <span dir="ltr">
+                  {sample.orderNumber}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {errorMessage && (
           <div

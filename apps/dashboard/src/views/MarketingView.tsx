@@ -14,7 +14,7 @@ export function MarketingView() {
     useDashboard();
 
   // New Discount Code Form (FR-MKT-001)
-  const [code, setCode] = useState('RAMADAN20');
+  const [code, setCode] = useState('');
   const [type, setType] = useState<'percentage' | 'fixed_amount' | 'free_shipping'>('percentage');
   const [valueInput, setValueInput] = useState('20');
   const [minOrderEgp, setMinOrderEgp] = useState('500');

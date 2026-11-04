@@ -34,7 +34,7 @@ export function WhatsAppView() {
   const [wabaStep, setWabaStep] = useState<1 | 2 | 3>(1);
   const [wabaDisplayNameDraft, setWabaDisplayNameDraft] = useState(storeSettings.wabaDisplayName);
   const [codSimDecision, setCodSimDecision] = useState<'pending' | 'confirmed' | 'cancelled'>('pending');
-  const [testOptOutPhone, setTestOptOutPhone] = useState('01066554433');
+  const [testOptOutPhone, setTestOptOutPhone] = useState('');
   const [testOptOutKeyword, setTestOptOutKeyword] = useState<'إيقاف' | 'STOP'>('إيقاف');
 
   const currentPlan =

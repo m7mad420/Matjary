@@ -11,7 +11,7 @@
     "build:prod": "pnpm run build:packages && pnpm run build:apps",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "test": "node --test packages/money/test/money.test.mjs packages/eg-geo/test/eg-geo.test.mjs packages/database/test/database.test.mjs integrations/contracts/test/adapters.test.mjs apps/api/dist/test/phase1-mvp.test.js apps/api/dist/test/phase1b-beta-launch.test.js apps/api/dist/test/phase2-growth.test.js apps/api/dist/test/phase2-sprints12-13.test.js apps/api/dist/test/phase2-sprints14-15.test.js apps/api/dist/test/phase2-sprint16.test.js apps/api/dist/test/phase2-sprint17.test.js apps/worker/dist/worker.test.js",
+    "test": "node --test packages/money/test/money.test.mjs packages/eg-geo/test/eg-geo.test.mjs packages/database/test/database.test.mjs integrations/contracts/test/adapters.test.mjs apps/api/dist/test/phase1-mvp.test.js apps/api/dist/test/phase1b-beta-launch.test.js apps/api/dist/test/phase2-growth.test.js apps/api/dist/test/phase2-sprints12-13.test.js apps/api/dist/test/phase2-sprints14-15.test.js apps/api/dist/test/phase2-sprint16.test.js apps/api/dist/test/phase2-sprint17.test.js apps/api/dist/test/e2e-merchant-journey.test.js apps/worker/dist/worker.test.js",
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean && rimraf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",

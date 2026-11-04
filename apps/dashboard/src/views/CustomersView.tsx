@@ -41,8 +41,8 @@ export function CustomersView() {
 
   // Add / Deduplicate Customer Modal (FR-CRM-001)
   const [addOpen, setAddOpen] = useState(false);
-  const [newPhone, setNewPhone] = useState('٠١٠١٢٣٤٥٦٧٨');
-  const [newName, setNewName] = useState('سارة أحمد عبد الرحمن');
+  const [newPhone, setNewPhone] = useState('');
+  const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newGov, setNewGov] = useState('eg-cai');
 

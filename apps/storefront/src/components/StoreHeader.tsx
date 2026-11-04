@@ -47,9 +47,13 @@ export function StoreHeader() {
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <p className="font-medium truncate">
-            {isAr
-              ? `🚚 شحن مجاني للطلبات فوق ${freeShipText} لجميع محافظات مصر الـ ٢٧ | الدفع عند الاستلام متاح`
-              : `🚚 Free shipping on orders over ${freeShipText} across all 27 Egyptian governorates | COD Available`}
+            {storeProfile.freeShippingThresholdPiasters > 0
+              ? isAr
+                ? `🚚 شحن مجاني للطلبات فوق ${freeShipText} لجميع محافظات مصر الـ ٢٧ | الدفع عند الاستلام متاح`
+                : `🚚 Free shipping on orders over ${freeShipText} across all 27 Egyptian governorates | COD Available`
+              : isAr
+                ? '🚚 شحن وتوصيل سريع لجميع محافظات مصر الـ ٢٧ | الدفع عند الاستلام متاح'
+                : '🚚 Fast nationwide delivery across all 27 Egyptian governorates | COD Available'}
           </p>
 
           <div className="flex items-center gap-2 ms-auto">

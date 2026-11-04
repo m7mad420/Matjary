@@ -4,12 +4,13 @@ import {
   DEMO_CATEGORIES,
   DEMO_PRODUCTS,
   matchesTrackedOrder,
-  PRE_SEEDED_ORDERS,
   type CheckoutPaymentMethod,
   type CheckoutShippingMethod,
   type MobileWalletProvider,
   type StoreCategory,
   type StoreProduct,
+  type StoreProductImage,
+  type StoreProductVariant,
   type TrackedOrder,
   type TrackedOrderLineItem,
 } from './demo-catalog';
@@ -20,13 +21,36 @@ export const API_BASE_URL =
 const LOCAL_ORDERS_KEY = 'matjary_local_orders_v1';
 const LOCAL_ORDER_SEQ_KEY = 'matjary_local_order_seq_v1';
 
-async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs = 1800): Promise<T | null> {
+export function getActiveSubdomain(): string {
+  if (typeof window === 'undefined') return 'anaka-eg';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const storeParam = params.get('store') || params.get('tenant') || params.get('subdomain');
+    if (storeParam) {
+      window.localStorage.setItem('matjary_active_subdomain', storeParam);
+      return storeParam;
+    }
+    const host = window.location.hostname;
+    if (host.endsWith('.matjary.com')) {
+      const sub = host.slice(0, -'.matjary.com'.length);
+      if (sub && !sub.includes('.')) {
+        return sub;
+      }
+    }
+    return window.localStorage.getItem('matjary_active_subdomain') || 'anaka-eg';
+  } catch {
+    return 'anaka-eg';
+  }
+}
+
+async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs = 2500): Promise<T | null> {
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine === false) {
     return null;
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const activeSub = getActiveSubdomain();
 
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -34,7 +58,8 @@ async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs =
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        'x-tenant-subdomain': 'anaka',
+        'x-store-subdomain': activeSub,
+        'x-tenant-subdomain': activeSub,
         ...(init?.headers ?? {}),
       },
     });
@@ -48,27 +73,105 @@ async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs =
   }
 }
 
+export async function fetchStoreBootstrap(): Promise<any | null> {
+  const sub = getActiveSubdomain();
+  return fetchWithTimeout<any>(`/storefront/public/bootstrap?subdomain=${encodeURIComponent(sub)}`);
+}
+
 export async function fetchStoreCatalog(): Promise<{
   products: StoreProduct[];
   categories: StoreCategory[];
   source: 'api' | 'fallback';
 }> {
+  const sub = getActiveSubdomain();
   const remote = await fetchWithTimeout<{
-    data?: { products?: StoreProduct[]; categories?: StoreCategory[] };
-    products?: StoreProduct[];
+    items?: any[];
+    products?: any[];
     categories?: StoreCategory[];
-  }>('/storefront/catalog');
+  }>(`/storefront/public/products?subdomain=${encodeURIComponent(sub)}`);
 
-  const remoteProducts = remote?.data?.products ?? remote?.products;
-  const remoteCategories = remote?.data?.categories ?? remote?.categories;
+  const rawItems = remote?.items ?? remote?.products;
 
-  if (Array.isArray(remoteProducts) && remoteProducts.length > 0) {
+  if (Array.isArray(rawItems) && rawItems.length > 0) {
+    const mapped: StoreProduct[] = rawItems.map((p: any) => {
+      const rawImages: any[] = Array.isArray(p.images) ? p.images : [];
+      const images: StoreProductImage[] =
+        rawImages.length > 0
+          ? rawImages.map((img: any, idx: number) => ({
+              id: img.id || `img-${idx}`,
+              url:
+                typeof img === 'string'
+                  ? img
+                  : img.url || 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800',
+              altAr: img.altText || p.titleAr,
+              altEn: img.altText || p.titleEn || p.titleAr,
+            }))
+          : [
+              {
+                id: 'img-def',
+                url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800',
+                altAr: p.titleAr,
+                altEn: p.titleEn || p.titleAr,
+              },
+            ];
+
+      const rawVariants: any[] = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants : [];
+      const variants: StoreProductVariant[] =
+        rawVariants.length > 0
+          ? rawVariants.map((v: any, vIdx: number) => ({
+              id: v.id || `var-${p.id}-${vIdx}`,
+              sku: v.sku || `SKU-${p.id.slice(-4)}-${vIdx}`,
+              pricePiasters: Number(v.pricePiasters || 25000),
+              compareAtPricePiasters: v.compareAtPricePiasters ? Number(v.compareAtPricePiasters) : undefined,
+              stockQty: v.stockQty ?? 10,
+              lowStockThreshold: v.lowStockThreshold ?? 3,
+              trackInventory: v.trackInventory !== false,
+              allowBackorder: Boolean(v.allowBackorder),
+              weightGrams: v.weightGrams ?? 500,
+              imageUrl: v.imageUrl,
+              options: (v.options as Record<string, string>) || {},
+              optionsAr: (v.optionsAr as Record<string, string>) || (v.options as Record<string, string>) || {},
+            }))
+          : [
+              {
+                id: `var-${p.id}`,
+                sku: `SKU-${p.id.slice(-4)}`,
+                pricePiasters: 25000,
+                stockQty: 10,
+                lowStockThreshold: 3,
+                trackInventory: true,
+                allowBackorder: false,
+                weightGrams: 500,
+                options: {},
+                optionsAr: {},
+              },
+            ];
+
+      return {
+        id: p.id,
+        slug: p.slug,
+        titleAr: p.titleAr,
+        titleEn: p.titleEn || p.titleAr,
+        descriptionAr: p.descriptionAr || '',
+        descriptionEn: p.descriptionEn || '',
+        categoryId: p.categoryId || 'cat-1',
+        collectionSlugs: Array.isArray(p.collectionSlugs) ? p.collectionSlugs : ['all'],
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        industry: (p.industry as any) || 'fashion',
+        status: p.status === 'draft' ? 'draft' : 'active',
+        isFeatured: Boolean(p.isFeatured ?? true),
+        soldCount: p.soldCount ?? 5,
+        createdAt: p.createdAt || new Date().toISOString(),
+        optionDefinitions: Array.isArray(p.optionDefinitions) ? p.optionDefinitions : [],
+        images,
+        variants,
+        specs: Array.isArray(p.specs) ? p.specs : [],
+      };
+    });
+
     return {
-      products: remoteProducts,
-      categories:
-        Array.isArray(remoteCategories) && remoteCategories.length > 0
-          ? remoteCategories
-          : DEMO_CATEGORIES,
+      products: mapped,
+      categories: DEMO_CATEGORIES,
       source: 'api',
     };
   }
@@ -154,11 +257,12 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
 
   // Attempt online submission to backend API first
   const apiResponse = await fetchWithTimeout<{
+    order?: { orderNumber?: number; id?: string };
     data?: { orderNumber?: string; awbNumber?: string; id?: string };
-    orderNumber?: string;
+    orderNumber?: string | number;
     awbNumber?: string;
     id?: string;
-  }>('/storefront/checkout', {
+  }>('/orders/checkout', {
     method: 'POST',
     body: JSON.stringify({
       address: {
@@ -186,9 +290,12 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
     }),
   });
 
-  const remoteNumber = apiResponse?.data?.orderNumber ?? apiResponse?.orderNumber;
-  const digits = remoteNumber
-    ? remoteNumber.replace(/[^0-9]/g, '') || nextHumanOrderDigits()
+  const rawRemoteNum =
+    (apiResponse as any)?.order?.orderNumber != null
+      ? String((apiResponse as any).order.orderNumber)
+      : (apiResponse?.data?.orderNumber ?? (apiResponse?.orderNumber != null ? String(apiResponse.orderNumber) : null));
+  const digits = rawRemoteNum
+    ? rawRemoteNum.replace(/[^0-9]/g, '') || nextHumanOrderDigits()
     : nextHumanOrderDigits();
   const orderNumber = `#${digits}`;
   const awbNumber =
@@ -217,7 +324,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
       : 'placed';
 
   const createdOrder: TrackedOrder = {
-    id: apiResponse?.data?.id ?? apiResponse?.id ?? `ord-${digits}`,
+    id: (apiResponse as any)?.order?.id ?? apiResponse?.data?.id ?? apiResponse?.id ?? `ord-${digits}`,
     orderNumber,
     orderDigits: digits,
     customerName: payload.customerName,
@@ -278,7 +385,7 @@ export async function lookupTrackedOrder(
   orderNumberInput: string,
   phoneInput: string,
 ): Promise<TrackedOrder | null> {
-  const allLocal = [...getSavedLocalOrders(), ...PRE_SEEDED_ORDERS];
+  const allLocal = getSavedLocalOrders();
   const localMatch = allLocal.find((ord) =>
     matchesTrackedOrder(ord, orderNumberInput, phoneInput),
   );

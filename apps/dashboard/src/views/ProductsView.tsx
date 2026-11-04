@@ -38,6 +38,11 @@ export function ProductsView() {
     storeSettings,
     showToast,
     appendAuditLog,
+    createProductInApi,
+    updateProductInApi,
+    deleteProductInApi,
+    currentPlanLimits,
+    triggerPlanUpgrade,
   } = useDashboard();
 
   const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
@@ -146,6 +151,14 @@ export function ProductsView() {
   ]);
 
   const openNewProductEditor = () => {
+    if (products.length >= currentPlanLimits.maxProducts) {
+      triggerPlanUpgrade(
+        locale === 'ar'
+          ? `لقد بلغت الحد الأقصى للمنتجات (${currentPlanLimits.maxProducts}) في باقتك الحالية (${storeSettings.currentPlanCode.toUpperCase()}). يرجى الترقية لإضافة منتجات جديدة.`
+          : `Product limit (${currentPlanLimits.maxProducts}) reached on ${storeSettings.currentPlanCode.toUpperCase()} plan. Upgrade to add more.`,
+      );
+      return;
+    }
     setEditingId(null);
     setTitleAr('');
     setTitleEn('');
@@ -372,12 +385,11 @@ export function ProductsView() {
     };
 
     if (editingId) {
-      setProducts((prev) => prev.map((p) => (p.id === editingId ? record : p)));
+      updateProductInApi(editingId, record);
     } else {
-      setProducts((prev) => [record, ...prev]);
+      createProductInApi(record);
     }
     setEditorOpen(false);
-    showToast('تم حفظ المنتج بنجاح!', 'Product saved successfully!');
   };
 
   // Duplicate Product (FR-CAT-010)
@@ -404,6 +416,7 @@ export function ProductsView() {
   const runBulkAction = (action: 'activate' | 'deactivate' | 'delete' | 'price_pct' | 'add_tag') => {
     if (selectedIds.length === 0) return;
     if (action === 'delete') {
+      selectedIds.forEach((id) => deleteProductInApi(id).catch(() => {}));
       setProducts((prev) => prev.filter((p) => !selectedIds.includes(p.id)));
       appendAuditLog(`حذف جماعي لعدد (${selectedIds.length}) منتجات`, `Bulk deleted ${selectedIds.length} products`, 'products');
     } else if (action === 'activate' || action === 'deactivate') {

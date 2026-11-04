@@ -31,6 +31,8 @@ export function BillingView() {
     setSubscriptionInvoices,
     showToast,
     appendAuditLog,
+    changePlanInApi,
+    isPlanExpired,
   } = useDashboard();
 
   const [cycleToggle, setCycleToggle] = useState<'monthly' | 'annual'>(storeSettings.billingCycle);
@@ -112,6 +114,8 @@ export function BillingView() {
         scheduledDowngradePlan: undefined,
         inGracePeriod: false,
       });
+      // Sync subscription upgrade with API
+      changePlanInApi(plan.code as 'starter' | 'growth' | 'pro', cycleToggle, renewalMethod);
       appendAuditLog(
         `ترقية فورية للباقة إلى (${plan.nameEn}) مع تحصيل فرق الترقية النسبي ${formatEgp(charge, 'ar')}`,
         `Immediate prorated upgrade to ${plan.nameEn} (${formatEgp(charge, 'en')})`,
@@ -137,6 +141,36 @@ export function BillingView() {
 
   return (
     <div className="space-y-6">
+      {/* Expired Subscription Banner */}
+      {isPlanExpired && (
+        <div className="p-4 rounded-2xl bg-rose-600 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md animate-pulse">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="text-white shrink-0" size={24} />
+            <div>
+              <p className="font-extrabold text-sm">
+                {tr(
+                  'انتهى اشتراك متجرك — تم إيقاف المميزات المدفوعة',
+                  'Subscription Expired — Premium Features Suspended',
+                )}
+              </p>
+              <p className="text-xs text-rose-100 mt-0.5">
+                {tr(
+                  'تم إيقاف إضافة المنتجات الجديدة والمميزات المدفوعة وفقاً لشروط الباقة. جدّد اشتراكك فوراً لاستعادة كامل الصلاحيات.',
+                  'Adding products and premium features are locked. Renew now to restore full access.',
+                )}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSelectPlan(currentPlan)}
+            className="px-4 py-2 rounded-xl bg-white text-rose-700 font-extrabold text-xs shrink-0 shadow-xs hover:bg-rose-50"
+          >
+            {tr('تجديد الاشتراك الآن', 'Renew Subscription Now')}
+          </button>
+        </div>
+      )}
+
       {/* 7-Day Grace Period Notice Banner (FR-SUB-008) */}
       {storeSettings.inGracePeriod && (
         <div className="bg-rose-600 text-white p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">

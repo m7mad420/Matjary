@@ -1,5 +1,6 @@
 import { DashboardProvider, useDashboard } from './state/DashboardContext';
 import { DashboardShell } from './components/DashboardShell';
+import { PlanGateModal } from './components/PlanGateModal';
 import { AuthAndWizardView } from './views/AuthAndWizardView';
 import { HomeOverview } from './views/HomeOverview';
 import { OrdersView } from './views/OrdersView';
@@ -33,6 +34,7 @@ function DashboardRouter() {
       {activeSection === 'staff' && <StaffAndSettingsView initialFocus="staff" />}
       {activeSection === 'settings' && <StaffAndSettingsView initialFocus="settings" />}
       {activeSection === 'billing' && <BillingView />}
+      <PlanGateModal />
     </DashboardShell>
   );
 }

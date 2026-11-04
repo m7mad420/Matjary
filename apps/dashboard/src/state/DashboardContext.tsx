@@ -12,7 +12,9 @@ import {
 import { getLocaleDirection, type SupportedLocale } from '@matjary/i18n';
 import { calculateVatPiasters, formatEgp } from '@matjary/money';
 import { normalizeEgyptianPhone } from '@matjary/eg-geo';
+import { DEFAULT_PLANS, type PlanDefinition } from '@matjary/schemas';
 import type { StockAdjustmentReasons } from '@matjary/schemas';
+import { apiClient, type AuthSession } from '../services/apiClient';
 import type {
   AppNotification,
   AuditLogEntry,
@@ -137,6 +139,28 @@ interface DashboardContextValue {
   checklistSteps: Record<string, boolean>;
   toggleChecklistStep: (stepId: string) => void;
   simulateNewOrderPush: () => void;
+
+  // Live API & Session state
+  session: AuthSession | null;
+  setSession: (sess: AuthSession | null) => void;
+  isApiOnline: boolean;
+  syncWithApi: () => Promise<void>;
+  createProductInApi: (data: any) => Promise<boolean>;
+  updateProductInApi: (id: string, updates: any) => Promise<boolean>;
+  deleteProductInApi: (id: string) => Promise<boolean>;
+  updateOrderStatusInApi: (id: string, toStatus: string, notes?: string) => Promise<boolean>;
+  updateStoreSettingsInApi: (patch: Partial<StoreSettingsState>) => Promise<boolean>;
+  changePlanInApi: (
+    targetPlanCode: 'starter' | 'growth' | 'pro',
+    billingCycle?: 'monthly' | 'annual',
+    paymentMethod?: 'card' | 'wallet' | 'fawry',
+  ) => Promise<boolean>;
+  planGateModalOpen: boolean;
+  setPlanGateModalOpen: (open: boolean) => void;
+  planGateReason: string;
+  triggerPlanUpgrade: (reason?: string) => void;
+  currentPlanLimits: PlanDefinition['limits'];
+  isPlanExpired: boolean;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -190,6 +214,29 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     step_whatsapp: false,
     step_launch: false,
   });
+
+  const [session, setSessionState] = useState<AuthSession | null>(() => apiClient.getSession());
+  const [isApiOnline, setIsApiOnline] = useState<boolean>(false);
+  const [planGateModalOpen, setPlanGateModalOpen] = useState<boolean>(false);
+  const [planGateReason, setPlanGateReason] = useState<string>('');
+
+  const currentPlan = useMemo(
+    () => DEFAULT_PLANS.find((p) => p.code === storeSettings.currentPlanCode) ?? DEFAULT_PLANS[0],
+    [storeSettings.currentPlanCode],
+  );
+  const currentPlanLimits = currentPlan.limits;
+  const isPlanExpired =
+    storeSettings.inGracePeriod === false && storeSettings.daysRemainingInCycle <= 0;
+
+  const setSession = useCallback((sess: AuthSession | null) => {
+    setSessionState(sess);
+    apiClient.setSession(sess);
+  }, []);
+
+  const triggerPlanUpgrade = useCallback((reason?: string) => {
+    setPlanGateReason(reason || '');
+    setPlanGateModalOpen(true);
+  }, []);
 
   const isRtl = locale === 'ar';
 
@@ -348,8 +395,216 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const updateStoreSettings = useCallback((patch: Partial<StoreSettingsState>) => {
-    setStoreSettings((prev) => ({ ...prev, ...patch }));
+    setStoreSettings((prev) => {
+      const updated = { ...prev, ...patch };
+      // Transparently sync branding, colors, logo and WhatsApp with the backend
+      apiClient
+        .updateActiveTheme({
+          themeId: updated.activeThemeId,
+          primaryColor: updated.branding?.primaryColor,
+          accentColor: updated.branding?.accentColor,
+          logoUrl: updated.branding?.logoUrl,
+          whatsappNumber: updated.whatsappClickToChatPhone,
+        })
+        .catch(() => {});
+      return updated;
+    });
   }, []);
+
+  const syncWithApi = useCallback(async () => {
+    const online = await apiClient.checkHealth();
+    setIsApiOnline(online);
+    if (!online) return;
+
+    const sess = apiClient.getSession();
+    if (!sess?.token) return;
+
+    // Fetch products
+    const prods = await apiClient.listProducts();
+    if (prods.ok && Array.isArray(prods.data) && prods.data.length > 0) {
+      setProducts(prods.data as DashboardProduct[]);
+    }
+
+    // Fetch orders
+    const ords = await apiClient.listOrders();
+    if (ords.ok && Array.isArray(ords.data) && ords.data.length > 0) {
+      setOrders(ords.data as DashboardOrder[]);
+    }
+
+    // Fetch billing overview
+    const bill = await apiClient.getBillingOverview();
+    if (bill.ok && bill.data) {
+      if (bill.data.subscription) {
+        setStoreSettings((prev) => ({
+          ...prev,
+          currentPlanCode: bill.data!.subscription.planCode || prev.currentPlanCode,
+        }));
+      }
+      if (Array.isArray(bill.data.invoices) && bill.data.invoices.length > 0) {
+        setSubscriptionInvoices(bill.data.invoices as any);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    syncWithApi();
+  }, [syncWithApi]);
+
+  const createProductInApi = useCallback(
+    async (data: any) => {
+      if (products.length >= currentPlanLimits.maxProducts) {
+        triggerPlanUpgrade(
+          locale === 'ar'
+            ? `لقد بلغت الحد الأقصى للمنتجات (${currentPlanLimits.maxProducts}) في باقتك الحالية. يرجى الترقية لإضافة منتجات جديدة.`
+            : `Product limit (${currentPlanLimits.maxProducts}) reached on your plan. Upgrade to add more.`,
+        );
+        return false;
+      }
+
+      const res = await apiClient.createProduct(data);
+      if (res.ok && res.data) {
+        setProducts((prev) => [res.data, ...prev]);
+        showToast('تمت إضافة المنتج بنجاح ومزامنته مع المتجر', 'Product created and synced with storefront');
+        setChecklistSteps((prev) => ({ ...prev, step_product: true }));
+        return true;
+      }
+
+      // Offline / fallback local creation
+      const localProd: DashboardProduct = {
+        id: `prod-${Date.now()}`,
+        titleAr: data.titleAr || 'منتج جديد',
+        titleEn: data.titleEn || 'New Product',
+        descriptionAr: data.descriptionAr || '',
+        descriptionEn: data.descriptionEn || '',
+        slug: data.slug || `prod-${Date.now()}`,
+        categoryId: data.categoryId || 'cat-1',
+        tags: data.tags || [],
+        status: data.status || 'active',
+        images: data.images || [
+          { url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800', altText: data.titleAr },
+        ],
+        optionDefinitions: data.optionDefinitions || [],
+        variants: data.variants || [
+          {
+            id: `var-${Date.now()}`,
+            sku: data.sku || `SKU-${Date.now()}`,
+            options: {},
+            pricePiasters: data.pricePiasters || 25000,
+            weightGrams: 500,
+            stockQty: data.stockQty ?? 10,
+            lowStockThreshold: 3,
+            trackInventory: true,
+            allowBackorder: false,
+          },
+        ],
+        seoTitle: data.titleAr || '',
+        seoDescription: data.descriptionAr || '',
+        updatedAt: new Date().toISOString(),
+      };
+      setProducts((prev) => [localProd, ...prev]);
+      showToast('تم حفظ المنتج محلياً وسيتم مزامنته عند الاتصال', 'Product saved locally');
+      setChecklistSteps((prev) => ({ ...prev, step_product: true }));
+      return true;
+    },
+    [currentPlanLimits.maxProducts, locale, products.length, showToast, triggerPlanUpgrade],
+  );
+
+  const updateProductInApi = useCallback(
+    async (id: string, updates: any) => {
+      await apiClient.updateProduct(id, updates);
+      setProducts((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p)),
+      );
+      showToast('تم تحديث بيانات المنتج بنجاح', 'Product updated successfully');
+      return true;
+    },
+    [showToast],
+  );
+
+  const deleteProductInApi = useCallback(
+    async (id: string) => {
+      await apiClient.deleteProduct(id);
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      showToast('تم حذف المنتج', 'Product deleted');
+      return true;
+    },
+    [showToast],
+  );
+
+  const updateOrderStatusInApi = useCallback(
+    async (id: string, toStatus: string, notes?: string) => {
+      await apiClient.updateOrderStatus(id, toStatus, notes);
+      setOrders((prev) =>
+        prev.map((o) => {
+          if (o.id !== id) return o;
+          return {
+            ...o,
+            status: toStatus as any,
+            timeline: [
+              ...o.timeline,
+              {
+                id: `ev-${Date.now()}`,
+                timestamp: new Date().toISOString(),
+                actor: 'التاجر (Dashboard)',
+                titleAr: `تم تحديث حالة الطلب إلى: ${toStatus}`,
+                titleEn: `Order status updated to: ${toStatus}`,
+                detail: notes,
+              },
+            ],
+          };
+        }),
+      );
+      showToast(`تم تحديث حالة الطلب إلى ${toStatus}`, `Order status updated to ${toStatus}`);
+      return true;
+    },
+    [showToast],
+  );
+
+  const updateStoreSettingsInApi = useCallback(
+    async (patch: Partial<StoreSettingsState>) => {
+      setStoreSettings((prev) => ({ ...prev, ...patch }));
+      await apiClient.updateActiveTheme({
+        themeId: patch.activeThemeId || storeSettings.activeThemeId,
+        primaryColor: patch.branding?.primaryColor || storeSettings.branding.primaryColor,
+        accentColor: patch.branding?.accentColor || storeSettings.branding.accentColor,
+        logoUrl: patch.branding?.logoUrl || storeSettings.branding.logoUrl,
+        whatsappNumber: patch.whatsappClickToChatPhone || storeSettings.whatsappClickToChatPhone,
+      });
+      showToast('تم حفظ وتحديث إعدادات وهوية المتجر', 'Store settings and branding updated');
+      return true;
+    },
+    [
+      showToast,
+      storeSettings.activeThemeId,
+      storeSettings.branding.accentColor,
+      storeSettings.branding.logoUrl,
+      storeSettings.branding.primaryColor,
+      storeSettings.whatsappClickToChatPhone,
+    ],
+  );
+
+  const changePlanInApi = useCallback(
+    async (
+      targetPlanCode: 'starter' | 'growth' | 'pro',
+      billingCycle: 'monthly' | 'annual' = 'monthly',
+      paymentMethod: 'card' | 'wallet' | 'fawry' = 'card',
+    ) => {
+      const res = await apiClient.changePlan({ targetPlanCode, billingCycle, paymentMethod });
+      setStoreSettings((prev) => ({
+        ...prev,
+        currentPlanCode: targetPlanCode,
+        billingCycle,
+        daysRemainingInCycle: billingCycle === 'annual' ? 365 : 30,
+        inGracePeriod: false,
+      }));
+      showToast(
+        `تمت ترقية الاشتراك بنجاح إلى باقة ${targetPlanCode.toUpperCase()}`,
+        `Successfully upgraded to ${targetPlanCode.toUpperCase()} Plan`,
+      );
+      return res.ok;
+    },
+    [showToast],
+  );
 
   const toggleChecklistStep = useCallback((stepId: string) => {
     setChecklistSteps((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
@@ -535,6 +790,22 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       checklistSteps,
       toggleChecklistStep,
       simulateNewOrderPush,
+      session,
+      setSession,
+      isApiOnline,
+      syncWithApi,
+      createProductInApi,
+      updateProductInApi,
+      deleteProductInApi,
+      updateOrderStatusInApi,
+      updateStoreSettingsInApi,
+      changePlanInApi,
+      planGateModalOpen,
+      setPlanGateModalOpen,
+      planGateReason,
+      triggerPlanUpgrade,
+      currentPlanLimits,
+      isPlanExpired,
     }),
     [
       activeSection,
@@ -542,19 +813,29 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       appendAuditLog,
       auditLog,
       categories,
+      changePlanInApi,
       checklistSteps,
+      createProductInApi,
+      currentPlanLimits,
       customRoles,
       customers,
+      deleteProductInApi,
       discounts,
       footerMenu,
       headerMenu,
+      isApiOnline,
+      isPlanExpired,
       isRtl,
       locale,
       notificationPrefs,
       notifications,
       orders,
       pixels,
+      planGateModalOpen,
+      planGateReason,
       products,
+      session,
+      setSession,
       shippingZones,
       showToast,
       simulateNewOrderPush,
@@ -563,10 +844,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       stockMovements,
       storeSettings,
       subscriptionInvoices,
+      syncWithApi,
       toast,
       toggleChecklistStep,
       tr,
+      triggerPlanUpgrade,
+      updateOrderStatusInApi,
+      updateProductInApi,
       updateStoreSettings,
+      updateStoreSettingsInApi,
       upsertCustomerByPhone,
       whatsappOptOuts,
       whatsappTemplates,

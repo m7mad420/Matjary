@@ -45,6 +45,7 @@ export function OrdersView() {
     storeSettings,
     showToast,
     appendAuditLog,
+    updateOrderStatusInApi,
   } = useDashboard();
 
   // Search & Filter states
@@ -234,6 +235,8 @@ export function OrdersView() {
           : o,
       ),
     );
+    // Sync order transition with database API
+    updateOrderStatusInApi(order.id, nextStatus);
     showToast(
       `تم تحديث حالة الطلب #${order.orderNumber} إلى ${t('ar', `common.status.${nextStatus}`)}`,
       `Order #${order.orderNumber} updated to ${t('en', `common.status.${nextStatus}`)}`,

@@ -226,6 +226,7 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
             }
 
             case 'category_grid': {
+              if (categories.length === 0) return null;
               const title = isAr
                 ? String(settings.titleAr ?? 'تسوق حسب القسم')
                 : String(settings.titleEn ?? 'Shop by Category');
@@ -279,6 +280,7 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
             }
 
             case 'collections': {
+              if (collections.length === 0) return null;
               const title = isAr
                 ? String(settings.titleAr ?? 'المجموعات المختارة')
                 : String(settings.titleEn ?? 'Curated Collections');
@@ -364,7 +366,12 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
                           : 'We are currently adding our latest products and collections. Contact us directly on WhatsApp for inquiries or orders.'}
                       </p>
                       <a
-                        href={waHref}
+                        href={
+                          storeProfile.whatsappChatUrl ||
+                          `https://wa.me/${storeProfile.whatsappNumber || '201012345678'}?text=${encodeURIComponent(
+                            isAr ? 'مرحباً، أود الاستفسار عن المنتجات' : 'Hello, I want to inquire about products',
+                          )}`
+                        }
                         target="_blank"
                         rel="noopener noreferrer"
                         className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-6 text-white font-extrabold text-sm shadow-md hover:opacity-95 ${buttonRadiusClass}`}
@@ -434,6 +441,7 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
             }
 
             case 'testimonials': {
+              if (DEMO_TESTIMONIALS.length === 0) return null;
               const title = isAr
                 ? String(settings.titleAr ?? 'تقييمات عملائنا في مصر')
                 : String(settings.titleEn ?? 'What Egyptian Shoppers Say');

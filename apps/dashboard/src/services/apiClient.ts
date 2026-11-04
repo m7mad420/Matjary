@@ -1,0 +1,302 @@
+/**
+ * Matjary Dashboard Unified API Client
+ * Manages authentication, multi-tenant headers (x-store-id, Bearer token),
+ * and transparent fallback between live API and local persistence.
+ */
+
+export const API_BASE_URL =
+  (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000/api/v1';
+
+const TOKEN_KEY = 'matjary_auth_token_v1';
+const STORE_ID_KEY = 'matjary_active_store_id_v1';
+const USER_KEY = 'matjary_auth_user_v1';
+
+export interface AuthSession {
+  token: string;
+  storeId?: string;
+  user?: {
+    id: string;
+    email: string;
+    fullName: string;
+    phone?: string;
+    role?: string;
+  };
+}
+
+class ApiClient {
+  private token: string | null = null;
+  private storeId: string | null = null;
+  private isOnlineCache: boolean | null = null;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      this.token = window.localStorage.getItem(TOKEN_KEY);
+      this.storeId = window.localStorage.getItem(STORE_ID_KEY);
+    }
+  }
+
+  setSession(session: AuthSession | null) {
+    if (typeof window === 'undefined') return;
+    if (session) {
+      this.token = session.token;
+      this.storeId = session.storeId ?? null;
+      window.localStorage.setItem(TOKEN_KEY, session.token);
+      if (session.storeId) {
+        window.localStorage.setItem(STORE_ID_KEY, session.storeId);
+      }
+      if (session.user) {
+        window.localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+      }
+    } else {
+      this.token = null;
+      this.storeId = null;
+      window.localStorage.removeItem(TOKEN_KEY);
+      window.localStorage.removeItem(STORE_ID_KEY);
+      window.localStorage.removeItem(USER_KEY);
+    }
+  }
+
+  getSession(): AuthSession | null {
+    if (typeof window === 'undefined') return null;
+    const token = this.token || window.localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    const storeId = this.storeId || window.localStorage.getItem(STORE_ID_KEY) || undefined;
+    const rawUser = window.localStorage.getItem(USER_KEY);
+    let user = undefined;
+    if (rawUser) {
+      try {
+        user = JSON.parse(rawUser);
+      } catch {
+        // ignore parse error
+      }
+    }
+    return { token, storeId, user };
+  }
+
+  getStoreId(): string | null {
+    return this.storeId || (typeof window !== 'undefined' ? window.localStorage.getItem(STORE_ID_KEY) : null);
+  }
+
+  setStoreId(id: string) {
+    this.storeId = id;
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(STORE_ID_KEY, id);
+    }
+  }
+
+  async checkHealth(): Promise<boolean> {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1200);
+      const res = await fetch(`${API_BASE_URL.replace('/api/v1', '')}/health`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      this.isOnlineCache = res.ok;
+      return res.ok;
+    } catch {
+      this.isOnlineCache = false;
+      return false;
+    }
+  }
+
+  isApiOnline(): boolean {
+    return this.isOnlineCache ?? false;
+  }
+
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    timeoutMs = 4000,
+  ): Promise<{ data: T | null; error: string | null; ok: boolean }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    if (this.storeId) {
+      headers['x-store-id'] = this.storeId;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        signal: controller.signal,
+        headers,
+      });
+
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        let errMessage = `Request failed (${res.status})`;
+        try {
+          const errBody = await res.json();
+          errMessage = errBody.message || errBody.messageAr || errBody.messageEn || errMessage;
+        } catch {
+          // ignore json parse error
+        }
+        return { data: null, error: errMessage, ok: false };
+      }
+
+      const json = (await res.json()) as T;
+      this.isOnlineCache = true;
+      return { data: json, error: null, ok: true };
+    } catch (err: any) {
+      clearTimeout(timer);
+      this.isOnlineCache = false;
+      return {
+        data: null,
+        error: err.name === 'AbortError' ? 'Network timeout' : (err.message || 'Connection failed'),
+        ok: false,
+      };
+    }
+  }
+
+  // ==================== AUTH & ONBOARDING ====================
+
+  async signupEmail(body: { email: string; password: string; fullName: string; phone?: string }) {
+    return this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async login(body: { identifier: string; password: string }) {
+    return this.request<{ sessionToken: string; user: any; storeId?: string }>('/onboarding/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async logout() {
+    const res = await this.request('/onboarding/auth/logout', { method: 'POST' });
+    this.setSession(null);
+    return res;
+  }
+
+  async checkSubdomainAvailability(subdomain: string) {
+    return this.request<{ available: boolean; reason?: string }>(
+      `/onboarding/subdomain/check?subdomain=${encodeURIComponent(subdomain)}`,
+    );
+  }
+
+  async completeWizard(payload: any) {
+    return this.request<{ storeId: string; store: any }>('/onboarding/wizard/complete', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async launchStore() {
+    return this.request<{ success: boolean; store: any }>('/onboarding/launch', {
+      method: 'POST',
+    });
+  }
+
+  // ==================== CATALOG ====================
+
+  async listProducts(filters?: { search?: string; status?: string; categoryId?: string }) {
+    const query = new URLSearchParams();
+    if (filters?.search) query.set('search', filters.search);
+    if (filters?.status) query.set('status', filters.status);
+    if (filters?.categoryId) query.set('categoryId', filters.categoryId);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<any[]>(`/catalog/products${qs}`);
+  }
+
+  async createProduct(productData: any) {
+    return this.request<any>('/catalog/products', {
+      method: 'POST',
+      body: JSON.stringify(productData),
+    });
+  }
+
+  async updateProduct(id: string, updates: any) {
+    return this.request<any>(`/catalog/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteProduct(id: string) {
+    return this.request<{ success: boolean }>(`/catalog/products/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ==================== ORDERS ====================
+
+  async listOrders(filters?: { status?: string; search?: string }) {
+    const query = new URLSearchParams();
+    if (filters?.status) query.set('status', filters.status);
+    if (filters?.search) query.set('search', filters.search);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<any[]>(`/orders${qs}`);
+  }
+
+  async getOrderDetail(id: string) {
+    return this.request<any>(`/orders/${id}`);
+  }
+
+  async updateOrderStatus(id: string, toStatus: string, notes?: string) {
+    return this.request<any>(`/orders/${id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ toStatus, notes }),
+    });
+  }
+
+  // ==================== STORE BUILDER & THEMES ====================
+
+  async getBootstrap(subdomain?: string) {
+    const qs = subdomain ? `?subdomain=${encodeURIComponent(subdomain)}` : '';
+    return this.request<any>(`/storefront/public/bootstrap${qs}`);
+  }
+
+  async updateActiveTheme(themePayload: any) {
+    return this.request<any>('/storefront/themes/active', {
+      method: 'PUT',
+      body: JSON.stringify(themePayload),
+    });
+  }
+
+  // ==================== BILLING & PLANS ====================
+
+  async listPlans() {
+    return this.request<any[]>('/billing/plans');
+  }
+
+  async getBillingOverview() {
+    return this.request<{
+      subscription: any;
+      plan: any;
+      usage: any;
+      invoices: any[];
+    }>('/billing/overview');
+  }
+
+  async changePlan(payload: {
+    targetPlanCode: 'starter' | 'growth' | 'pro';
+    billingCycle?: 'monthly' | 'quarterly' | 'annual';
+    paymentMethod: 'card' | 'wallet' | 'fawry';
+    savedCardToken?: string;
+  }) {
+    return this.request<any>('/billing/change-plan', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getTaxInvoice(id: string) {
+    return this.request<any>(`/billing/invoices/${id}`);
+  }
+}
+
+export const apiClient = new ApiClient();
+

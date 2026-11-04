@@ -30,7 +30,7 @@ export function CatalogExplorer({
   initialQuery = '',
   initialCategoryId = 'all',
   scopedCollectionSlug,
-  showSearchExamples = true,
+  showSearchExamples = false,
 }: CatalogExplorerProps) {
   const { locale, products, categories, activeTheme, buttonRadiusClass } = useStore();
   const isAr = locale === 'ar';

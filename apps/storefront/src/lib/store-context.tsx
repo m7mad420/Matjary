@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { getLocaleDirection, type SupportedLocale } from '@matjary/i18n';
 import { calculateDiscountPiasters, formatEgp } from '@matjary/money';
 import { CORE_THEMES, getThemeById, type ThemeConfig } from '@matjary/themes';
-import { fetchStoreCatalog } from './api-client';
+import { fetchStoreBootstrap, fetchStoreCatalog } from './api-client';
 import {
   DEMO_CATEGORIES,
   DEMO_COLLECTIONS,
@@ -143,6 +143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [consentStatus, setConsentStatusState] = useState<ConsentStatus>('unset');
   const [lastToast, setLastToast] = useState<{ id: number; textAr: string; textEn: string } | null>(null);
   const [hydrated, setHydrated] = useState<boolean>(false);
+  const [customProfile, setCustomProfile] = useState<Partial<StoreProfile> | null>(null);
 
   // Hydrate URL query flags (?theme=..., ?maintenance=1, ?suspended=1, ?lang=ar|en) & localStorage
   useEffect(() => {
@@ -216,6 +217,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCategories(res.categories);
       setCatalogSource(res.source);
     });
+
+    // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors)
+    void fetchStoreBootstrap().then((bootstrap) => {
+      if (bootstrap && bootstrap.name) {
+        setCustomProfile({
+          nameAr: bootstrap.name,
+          nameEn: bootstrap.name,
+          logoUrl: bootstrap.logoUrl,
+          supportPhone: bootstrap.whatsappNumber || '01012345678',
+          whatsappChatUrl: bootstrap.whatsappChatUrl || 'https://wa.me/201012345678',
+          primaryColor: bootstrap.themeConfig?.primaryColor,
+          accentColor: bootstrap.themeConfig?.accentColor,
+        });
+        if (bootstrap.themeConfig?.themeId && getThemeById(bootstrap.themeConfig.themeId)) {
+          setThemeIdState(bootstrap.themeConfig.themeId);
+        }
+      }
+    });
   }, []);
 
   // Persist cart with refreshed 30-day TTL whenever items or discountCode change
@@ -242,15 +261,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [cart, appliedDiscountCode, hydrated]);
 
-  const activeTheme = useMemo<ThemeConfig>(
-    () => getThemeById(themeId) ?? CORE_THEMES[0],
-    [themeId],
-  );
+  const activeTheme = useMemo<ThemeConfig>(() => {
+    const base = getThemeById(themeId) ?? CORE_THEMES[0];
+    if (customProfile?.primaryColor || customProfile?.accentColor) {
+      return {
+        ...base,
+        defaultPrimaryColor: customProfile.primaryColor || base.defaultPrimaryColor,
+        defaultAccentColor: customProfile.accentColor || base.defaultAccentColor,
+      };
+    }
+    return base;
+  }, [themeId, customProfile]);
 
-  const storeProfile = useMemo<StoreProfile>(
-    () => THEME_STORE_PROFILES[activeTheme.id] ?? THEME_STORE_PROFILES['theme-rawnaq'],
-    [activeTheme.id],
-  );
+  const storeProfile = useMemo<StoreProfile>(() => {
+    const base = THEME_STORE_PROFILES[activeTheme.id] ?? THEME_STORE_PROFILES['theme-rawnaq'];
+    if (!customProfile) return base;
+    return {
+      ...base,
+      nameAr: customProfile.nameAr || base.nameAr,
+      nameEn: customProfile.nameEn || base.nameEn,
+      logoUrl: customProfile.logoUrl || base.logoUrl,
+      supportPhone: customProfile.supportPhone || base.supportPhone,
+      whatsappChatUrl: customProfile.whatsappChatUrl || base.whatsappChatUrl,
+    };
+  }, [activeTheme.id, customProfile]);
 
   const dir = getLocaleDirection(locale);
 

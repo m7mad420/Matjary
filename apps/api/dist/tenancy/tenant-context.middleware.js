@@ -20,7 +20,8 @@ let TenantContextMiddleware = class TenantContextMiddleware {
     }
     use(req, _res, next) {
         const headerStoreId = (0, types_js_1.getHeader)(req, 'x-store-id');
-        const headerSubdomain = (0, types_js_1.getHeader)(req, 'x-store-subdomain');
+        const querySubdomain = req.query?.subdomain || req.query?.store;
+        const headerSubdomain = (0, types_js_1.getHeader)(req, 'x-store-subdomain') || (0, types_js_1.getHeader)(req, 'x-tenant-subdomain') || querySubdomain;
         const host = (0, types_js_1.getHeader)(req, 'host');
         const authHeader = (0, types_js_1.getHeader)(req, 'authorization');
         const bearerToken = authHeader && authHeader.toLowerCase().startsWith('bearer ')

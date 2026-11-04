@@ -41,10 +41,13 @@ export function BetaLaunchTab() {
 
   const totalOrders = betaMerchants.reduce((sum, m) => sum + m.ordersCount, 0);
   const liveCount = betaMerchants.filter((m) => m.liveStore).length;
-  const livePct = Math.round((liveCount / betaMerchants.length) * 100);
-  const avgCsat = (betaMerchants.reduce((sum, m) => sum + m.csat, 0) / betaMerchants.length).toFixed(2);
+  const livePct = betaMerchants.length > 0 ? Math.round((liveCount / betaMerchants.length) * 100) : 0;
+  const avgCsat =
+    betaMerchants.length > 0
+      ? (betaMerchants.reduce((sum, m) => sum + m.csat, 0) / betaMerchants.length).toFixed(2)
+      : '0.00';
   const waCodCount = betaMerchants.filter((m) => m.whatsappCod).length;
-  const waCodPct = Math.round((waCodCount / betaMerchants.length) * 100);
+  const waCodPct = betaMerchants.length > 0 ? Math.round((waCodCount / betaMerchants.length) * 100) : 0;
 
   const kpis = [
     {

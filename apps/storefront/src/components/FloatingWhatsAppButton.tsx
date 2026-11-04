@@ -7,6 +7,8 @@ export function FloatingWhatsAppButton() {
   const { locale, storeProfile } = useStore();
   const isAr = locale === 'ar';
 
+  if (!storeProfile.whatsappNumber) return null;
+
   const message = isAr ? storeProfile.whatsappGreetingAr : storeProfile.whatsappGreetingEn;
   const waHref = `https://wa.me/${storeProfile.whatsappNumber}?text=${encodeURIComponent(message)}`;
 

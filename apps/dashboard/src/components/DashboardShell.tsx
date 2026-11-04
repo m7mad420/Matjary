@@ -22,7 +22,6 @@ import {
   UserCog,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import { formatCairoDateTime, t } from '@matjary/i18n';
 import { DEFAULT_PLANS } from '@matjary/schemas';
@@ -43,7 +42,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     setNotifications,
     storeSettings,
     toast,
-    simulateNewOrderPush,
     showToast,
   } = useDashboard();
 
@@ -258,17 +256,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {/* Simulate New Order Push (FR-ORD-003, FR-NTF-001) */}
-            <button
-              type="button"
-              onClick={simulateNewOrderPush}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold transition"
-              title={tr('محاكاة وصول طلب جديد مع إشعار فوري', 'Simulate incoming live order push')}
-            >
-              <Zap size={14} className="text-emerald-600" />
-              <span className="hidden sm:inline">{tr('محاكاة طلب فوري', 'Simulate Order Push')}</span>
-            </button>
-
             {/* Auth & Wizard Quick Switch */}
             <button
               type="button"

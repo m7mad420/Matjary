@@ -61,20 +61,8 @@ export const INITIAL_MODERATION_QUEUE: ModerationQueueItem[] = [];
 // Zero-State: 0 past subscription ledgers
 export const INITIAL_SUBSCRIPTION_LEDGER: SubscriptionLedgerEntry[] = [];
 
-// Zero-State: Initial system audit log entry
-export const INITIAL_ADMIN_AUDIT_LOG: AdminAuditLogItem[] = [
-  {
-    id: 'aud-001',
-    timestamp: new Date().toISOString(),
-    adminEmail: 'admin@matjary.com',
-    adminRole: 'super_admin',
-    actionAr: 'تهيئة نظام متجري وتجهيزه لاستقبال التجار والعملاء الفعليين',
-    actionEn: 'Initialized Matjary platform for live production merchants',
-    entityType: 'platform_config',
-    entityId: 'sys-init',
-    ipAddress: '127.0.0.1',
-  },
-];
+// Zero-State: 0 admin audit log entries
+export const INITIAL_ADMIN_AUDIT_LOG: AdminAuditLogItem[] = [];
 
 // Zero-State: 0 beta cohort records
 export const INITIAL_BETA_COHORT: BetaCohortMerchant[] = [];
