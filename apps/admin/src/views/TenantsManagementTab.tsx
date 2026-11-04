@@ -305,7 +305,15 @@ export function TenantsManagementTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-700/60">
-              {filteredTenants.map((t) => {
+              {filteredTenants.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <p className="font-bold text-sm text-slate-200">{tr('لا يوجد متاجر مسجلة حتى الآن', 'No registered stores yet')}</p>
+                    <p className="text-xs text-slate-500 mt-1">{tr('ستظهر المتاجر هنا فور تسجيل التجار الجدد من صفحة التسجيل', 'New stores will appear here once registered')}</p>
+                  </td>
+                </tr>
+              ) : (
+                filteredTenants.map((t) => {
                 const gov = getGovernorateById(t.governorateId);
                 return (
                   <tr key={t.id} className="hover:bg-slate-700/30 transition">
@@ -370,7 +378,8 @@ export function TenantsManagementTab() {
                     </td>
                   </tr>
                 );
-              })}
+              })
+            )}
             </tbody>
           </table>
         </div>

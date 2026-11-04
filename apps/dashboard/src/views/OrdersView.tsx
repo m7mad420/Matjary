@@ -694,7 +694,15 @@ export function OrdersView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredOrders.map((order) => {
+              {filteredOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <p className="font-bold text-sm text-slate-700">{tr('لا توجد طلبات حتى الآن', 'No orders found')}</p>
+                    <p className="text-xs text-slate-400 mt-1">{tr('ستظهر هنا كافة طلبات العملاء بمجرد إتمام الشراء من متجرك', 'Customer orders will appear here once placed')}</p>
+                  </td>
+                </tr>
+              ) : (
+                filteredOrders.map((order) => {
                 const gov = getGovernorateById(order.governorateId);
                 const selected = selectedIds.includes(order.id);
                 return (
@@ -797,7 +805,8 @@ export function OrdersView() {
                     </td>
                   </tr>
                 );
-              })}
+              })
+            )}
             </tbody>
           </table>
         </div>

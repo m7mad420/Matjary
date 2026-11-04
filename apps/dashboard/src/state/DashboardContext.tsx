@@ -380,7 +380,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       },
     ];
     const buyer = sampleBuyers[orders.length % sampleBuyers.length];
-    const nextNum = String(1045 + orders.length - INITIAL_ORDERS.length);
+    const nextNum = String(1001 + orders.length);
     const firstProd = products[0];
     const firstVar = firstProd?.variants[0];
     const price = firstVar?.pricePiasters ?? 45000;

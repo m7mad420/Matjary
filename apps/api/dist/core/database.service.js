@@ -31,7 +31,9 @@ let DatabaseService = class DatabaseService {
         enabledPaymentGateways: ['paymob'],
     };
     constructor(customDb, customAdapters) {
-        this.db = customDb ?? new database_1.MatjaryDatabase(true);
+        const isProduction = process.env.NODE_ENV === 'production';
+        const seedDemo = !isProduction && process.env.SEED_DEMO !== 'false';
+        this.db = customDb ?? new database_1.MatjaryDatabase(seedDemo);
         this.adapters = customAdapters ?? new integrations_contracts_1.ProviderAdapterRegistry();
     }
     getStoreOrThrow(storeId) {

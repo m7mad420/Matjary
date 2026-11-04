@@ -758,7 +758,15 @@ export function ProductsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredProducts.map((prod) => {
+                  {filteredProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400">
+                        <p className="font-bold text-sm text-slate-700">{tr('لا توجد منتجات حتى الآن', 'No products yet')}</p>
+                        <p className="text-xs text-slate-400 mt-1">{tr('ابدأ بإضافة أول منتج لمتجرك لتفعيله للعملاء', 'Start by adding your first product to launch your store')}</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProducts.map((prod) => {
                     const totalStock = prod.variants.reduce((s, v) => s + v.stockQty, 0);
                     const minPrice = Math.min(...prod.variants.map((v) => v.pricePiasters));
                     const cat = categories.find((c) => c.id === prod.categoryId);
@@ -844,7 +852,8 @@ export function ProductsView() {
                         </td>
                       </tr>
                     );
-                  })}
+                  })
+                )}
                 </tbody>
               </table>
             </div>

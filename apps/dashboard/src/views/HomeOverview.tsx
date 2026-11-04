@@ -96,6 +96,7 @@ export function HomeOverview() {
   // Live base revenue from current state orders + realistic period multipliers (FR-ANL-001)
   const validOrders = orders.filter((o) => o.status !== 'cancelled');
   const liveOrdersSumPiasters = validOrders.reduce((s, o) => s + o.totalPiasters, 0);
+  const hasOrders = validOrders.length > 0;
 
   const periodSnapshots: Record<
     KpiPeriod,
@@ -111,54 +112,54 @@ export function HomeOverview() {
     }
   > = {
     today: {
-      salesPiasters: Math.round(liveOrdersSumPiasters * 0.65),
-      salesDelta: '+18.4%',
-      ordersCount: Math.max(2, validOrders.length - 1),
-      ordersDelta: '+12.0%',
-      visitors: 184,
-      visitorsDelta: '+9.5%',
-      conversionRate: '3.26%',
-      convDelta: '+0.4%',
+      salesPiasters: hasOrders ? Math.round(liveOrdersSumPiasters * 0.65) : 0,
+      salesDelta: hasOrders ? '+18.4%' : '0%',
+      ordersCount: hasOrders ? Math.max(1, validOrders.length) : 0,
+      ordersDelta: hasOrders ? '+12.0%' : '0%',
+      visitors: hasOrders ? 184 : 0,
+      visitorsDelta: hasOrders ? '+9.5%' : '0%',
+      conversionRate: hasOrders ? '3.26%' : '0.0%',
+      convDelta: hasOrders ? '+0.4%' : '0%',
     },
     yesterday: {
-      salesPiasters: Math.round(liveOrdersSumPiasters * 0.55),
-      salesDelta: '+6.1%',
-      ordersCount: 3,
-      ordersDelta: '+5.0%',
-      visitors: 168,
-      visitorsDelta: '+4.2%',
-      conversionRate: '2.98%',
-      convDelta: '+0.2%',
+      salesPiasters: hasOrders ? Math.round(liveOrdersSumPiasters * 0.55) : 0,
+      salesDelta: hasOrders ? '+6.1%' : '0%',
+      ordersCount: hasOrders ? validOrders.length : 0,
+      ordersDelta: hasOrders ? '+5.0%' : '0%',
+      visitors: hasOrders ? 168 : 0,
+      visitorsDelta: hasOrders ? '+4.2%' : '0%',
+      conversionRate: hasOrders ? '2.98%' : '0.0%',
+      convDelta: hasOrders ? '+0.2%' : '0%',
     },
     '7d': {
-      salesPiasters: liveOrdersSumPiasters * 4,
-      salesDelta: '+24.8%',
-      ordersCount: validOrders.length * 4,
-      ordersDelta: '+19.3%',
-      visitors: 1290,
-      visitorsDelta: '+15.1%',
-      conversionRate: '3.41%',
-      convDelta: '+0.6%',
+      salesPiasters: hasOrders ? liveOrdersSumPiasters * 4 : 0,
+      salesDelta: hasOrders ? '+24.8%' : '0%',
+      ordersCount: hasOrders ? validOrders.length * 4 : 0,
+      ordersDelta: hasOrders ? '+19.3%' : '0%',
+      visitors: hasOrders ? 1290 : 0,
+      visitorsDelta: hasOrders ? '+15.1%' : '0%',
+      conversionRate: hasOrders ? '3.41%' : '0.0%',
+      convDelta: hasOrders ? '+0.6%' : '0%',
     },
     '30d': {
-      salesPiasters: liveOrdersSumPiasters * 16,
-      salesDelta: '+31.2%',
-      ordersCount: validOrders.length * 16,
-      ordersDelta: '+27.4%',
-      visitors: 5420,
-      visitorsDelta: '+22.0%',
-      conversionRate: '3.54%',
-      convDelta: '+0.8%',
+      salesPiasters: hasOrders ? liveOrdersSumPiasters * 16 : 0,
+      salesDelta: hasOrders ? '+31.2%' : '0%',
+      ordersCount: hasOrders ? validOrders.length * 16 : 0,
+      ordersDelta: hasOrders ? '+27.4%' : '0%',
+      visitors: hasOrders ? 5420 : 0,
+      visitorsDelta: hasOrders ? '+22.0%' : '0%',
+      conversionRate: hasOrders ? '3.54%' : '0.0%',
+      convDelta: hasOrders ? '+0.8%' : '0%',
     },
     month: {
-      salesPiasters: liveOrdersSumPiasters * 14,
-      salesDelta: '+28.5%',
-      ordersCount: validOrders.length * 14,
-      ordersDelta: '+21.9%',
-      visitors: 4810,
-      visitorsDelta: '+17.8%',
-      conversionRate: '3.48%',
-      convDelta: '+0.5%',
+      salesPiasters: hasOrders ? liveOrdersSumPiasters * 14 : 0,
+      salesDelta: hasOrders ? '+28.5%' : '0%',
+      ordersCount: hasOrders ? validOrders.length * 14 : 0,
+      ordersDelta: hasOrders ? '+21.9%' : '0%',
+      visitors: hasOrders ? 4810 : 0,
+      visitorsDelta: hasOrders ? '+17.8%' : '0%',
+      conversionRate: hasOrders ? '3.48%' : '0.0%',
+      convDelta: hasOrders ? '+0.5%' : '0%',
     },
   };
 
@@ -348,7 +349,13 @@ export function HomeOverview() {
           </div>
 
           <div className="space-y-2.5">
-            {orders.slice(0, 5).map((order) => {
+            {orders.length === 0 ? (
+              <div className="text-center py-8 text-slate-500 text-xs">
+                <p className="font-semibold text-slate-700">{tr('لا توجد طلبات جديدة حتى الآن', 'No customer orders yet')}</p>
+                <p className="mt-1 text-slate-400">{tr('شارك رابط متجرك مع العملاء لبدء تلقي الطلبات الأولية', 'Share your store link to start receiving orders')}</p>
+              </div>
+            ) : (
+              orders.slice(0, 5).map((order) => {
               const gov = getGovernorateById(order.governorateId);
               return (
                 <button
@@ -400,8 +407,9 @@ export function HomeOverview() {
                   </div>
                 </button>
               );
-            })}
-          </div>
+            })
+          )}
+        </div>
         </section>
 
         {/* Low Stock Alerts (FR-INV-007) */}

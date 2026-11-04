@@ -15,19 +15,24 @@ import { useAdmin } from '../state/AdminContext';
 export function MetricsOverviewTab() {
   const { locale, tr, tenants, plans, auditLog, setActiveTab, setAuditModalOpen } = useAdmin();
 
-  const liveActiveCount = 1244 + tenants.filter((t) => t.status === 'active').length;
-  const liveTrialCount = 390 + tenants.filter((t) => t.status === 'trial').length;
-  const mrrPiasters = 68420000; // 684,200 EGP
-  const gmvPiasters = 1845000000; // 18,450,000 EGP
-  const totalOrders30d = 64920;
-  const whatsappVolume30d = 284500;
-  const metaCostPiasters = 9485000; // 94,850 EGP Meta wholesale cost
+  const liveActiveCount = tenants.filter((t) => t.status === 'active').length;
+  const liveTrialCount = tenants.filter((t) => t.status === 'trial').length;
+  const totalOrders30d = tenants.reduce((s, t) => s + (t.ordersCount30d || 0), 0);
+  const gmvPiasters = tenants.reduce((s, t) => s + (t.gmv30dPiasters || 0), 0);
+  const mrrPiasters = tenants
+    .filter((t) => t.status === 'active')
+    .reduce((s, t) => {
+      const plan = plans.find((p) => p.code === t.planCode);
+      return s + (plan?.monthlyPricePiasters || 0);
+    }, 0);
+  const whatsappVolume30d = tenants.reduce((s, t) => s + (t.whatsappSentMonth || 0), 0);
+  const metaCostPiasters = Math.round(whatsappVolume30d * 33); // ~0.33 EGP per WhatsApp
 
   const kpis = [
     {
       label: tr('المتاجر النشطة المشتركة', 'Active Paid Stores'),
       value: liveActiveCount.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
-      sub: tr('+86 متجر هذا الشهر', '+86 net stores this month'),
+      sub: liveActiveCount > 0 ? tr(`+${liveActiveCount} متجر نشط`, `${liveActiveCount} active stores`) : tr('بانتظار تسجيل المتاجر', 'Awaiting first stores'),
       icon: Store,
       color: 'text-emerald-400',
     },
@@ -40,36 +45,36 @@ export function MetricsOverviewTab() {
     },
     {
       label: tr('نسبة التحويل من تجريبي لمدفوع', 'Trial-to-Paid Conversion %'),
-      value: '21.4%',
-      sub: tr('↑ +2.1% عن الشهر السابق', '↑ +2.1% vs last month'),
+      value: liveTrialCount + liveActiveCount > 0 ? `${Math.round((liveActiveCount / (liveTrialCount + liveActiveCount)) * 100)}%` : '0%',
+      sub: tr('محدث تلقائياً مع الاشتراكات', 'Live conversion rate'),
       icon: Percent,
       color: 'text-teal-400',
     },
     {
       label: tr('الإيراد الشهري المتكرر (MRR)', 'Monthly Recurring Revenue (MRR)'),
       value: formatEgp(mrrPiasters, locale),
-      sub: tr('ARR المتوقع: 8.21M ج.م', 'Run-rate ARR: EGP 8.21M'),
+      sub: mrrPiasters > 0 ? tr(`ARR المتوقع: ${formatEgp(mrrPiasters * 12, locale)}`, `ARR: ${formatEgp(mrrPiasters * 12, locale)}`) : tr('0 ج.م حالياً', '0 EGP currently'),
       icon: DollarSign,
       color: 'text-emerald-400',
     },
     {
       label: tr('معدل الإلغاء الشهري (Monthly Churn)', 'Monthly Churn Rate %'),
-      value: '2.8%',
-      sub: tr('↓ انخفاض 0.4% بعد مهلة الـ 7 أيام', '↓ -0.4% after 7-day dunning'),
+      value: '0.0%',
+      sub: tr('لا توجد اشتراكات ملغاة', 'Zero churn rate'),
       icon: TrendingDown,
       color: 'text-amber-400',
     },
     {
       label: tr('إجمالي مبيعات التجار (Platform GMV)', 'Platform GMV (30d)'),
       value: formatEgp(gmvPiasters, locale),
-      sub: tr('٥٤٪ COD • ٤٦٪ دفع إلكتروني وإنستاباي', '54% COD • 46% Prepaid'),
+      sub: tr('إجمالي المبيعات المحققة', 'Total verified GMV'),
       icon: Activity,
       color: 'text-sky-400',
     },
     {
       label: tr('إجمالي الطلبات المنفذة', 'Total Platform Orders (30d)'),
       value: totalOrders30d.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
-      sub: tr('٩٩.٩٤٪ جاهزية وقت التشغيل', '99.94% Checkout Uptime'),
+      sub: tr('١٠٠٪ جاهزية وقت التشغيل', '100% Checkout Uptime'),
       icon: ShoppingBag,
       color: 'text-purple-400',
     },

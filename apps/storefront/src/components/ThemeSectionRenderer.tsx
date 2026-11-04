@@ -350,11 +350,36 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    {displayed.map((product) => (
-                      <ProductCard key={product.id} product={product} />
-                    ))}
-                  </div>
+                  {displayed.length === 0 ? (
+                    <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 text-center shadow-xs">
+                      <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-3xl mb-4">
+                        ✨
+                      </div>
+                      <h3 className="text-xl font-bold text-slate-900 mb-2">
+                        {isAr ? 'نعمل على إضافة تشكيلاتنا الجديدة قريباً!' : 'New Collections Coming Soon!'}
+                      </h3>
+                      <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+                        {isAr
+                          ? 'نقوم حالياً بتجهيز وإضافة أحدث المنتجات والأسعار إلى المتجر. للاستفسار أو الطلب المباشر، تواصلوا معنا عبر واتساب.'
+                          : 'We are currently adding our latest products and collections. Contact us directly on WhatsApp for inquiries or orders.'}
+                      </p>
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-6 text-white font-extrabold text-sm shadow-md hover:opacity-95 ${buttonRadiusClass}`}
+                        style={{ backgroundColor: '#25D366' }}
+                      >
+                        💬 {isAr ? 'تواصل معنا عبر واتساب' : 'Chat with us on WhatsApp'}
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                      {displayed.map((product) => (
+                        <ProductCard key={product.id} product={product} />
+                      ))}
+                    </div>
+                  )}
                 </section>
               );
             }

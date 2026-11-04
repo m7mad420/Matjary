@@ -30,7 +30,9 @@ export class DatabaseService {
   };
 
   constructor(@Optional() customDb?: MatjaryDatabase, @Optional() customAdapters?: ProviderAdapterRegistry) {
-    this.db = customDb ?? new MatjaryDatabase(true);
+    const isProduction = process.env.NODE_ENV === 'production';
+    const seedDemo = !isProduction && process.env.SEED_DEMO !== 'false';
+    this.db = customDb ?? new MatjaryDatabase(seedDemo);
     this.adapters = customAdapters ?? new ProviderAdapterRegistry();
   }
 
