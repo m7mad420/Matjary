@@ -138,3 +138,4 @@ test.describe('Matjary UI & UX Verification Suite — Kitchen Soso', () => {
     expect(decodeURIComponent(href || '')).toMatch(/Kitchen Soso|مرحباً/i);
   });
 });
+

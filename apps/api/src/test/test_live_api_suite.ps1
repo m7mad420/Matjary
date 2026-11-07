@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Matjary (متجري) — Automated Live API & Business Logic Integration Suite (Railway Production)
 .DESCRIPTION
