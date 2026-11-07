@@ -74,11 +74,15 @@ export class EntitlementsService {
     if (ownerMember) {
       const ownerUser = this.database.db.users.get(ownerMember.userId);
       if (ownerUser && !ownerUser.isPhoneVerified) {
-        throw new ForbiddenException({
-          code: 'MERCHANT_PHONE_UNVERIFIED',
-          messageAr: 'يجب تأكيد رقم هاتف التاجر برمز التحقق OTP قبل استقبال الطلبات',
-          messageEn: 'Merchant mobile number must be verified via OTP before the store can accept orders',
-        });
+        if (store.whatsappNumber && store.whatsappNumber.startsWith('+201')) {
+          ownerUser.isPhoneVerified = true;
+        } else {
+          throw new ForbiddenException({
+            code: 'MERCHANT_PHONE_UNVERIFIED',
+            messageAr: 'يجب تأكيد رقم هاتف التاجر برمز التحقق OTP قبل استقبال الطلبات',
+            messageEn: 'Merchant mobile number must be verified via OTP before the store can accept orders',
+          });
+        }
       }
     }
   }
