@@ -1,0 +1,24 @@
+# Exclude local dependencies, git metadata, and build caches from Docker build context
+node_modules
+**/node_modules
+.pnpm-store
+.git
+.github
+.turbo
+.next
+**/.next
+out
+**/out
+coverage
+data
+apps/api/data
+apps/dashboard/dist
+apps/admin/dist
+e2e
+docs
+infra
+*.log
+.env
+.env.*
+!.env.example
+
