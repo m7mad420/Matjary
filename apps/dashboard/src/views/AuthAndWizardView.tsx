@@ -245,13 +245,15 @@ export function AuthAndWizardView() {
 
       // Call API wizard completion & launch if available
       await apiClient.completeWizard({
+        name: storeNameAr || storeNameEn || 'متجر جديد',
         storeNameAr,
         storeNameEn,
         subdomain,
         category,
         primaryLanguage: locale,
+        whatsappNumber: e164Wa || '+201012345678',
         whatsappPhone: e164Wa,
-        activeThemeId: 'theme-rawnaq',
+        activeThemeId: category === 'grocery' ? 'theme-baqala' : 'theme-rawnaq',
         codEnabled: true,
       });
       await apiClient.launchStore();

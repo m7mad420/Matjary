@@ -116,13 +116,9 @@ export async function fetchStoreCatalog(): Promise<{
   source: 'api' | 'fallback';
 }> {
   const sub = getActiveSubdomain();
-  const remote = await fetchWithTimeout<{
-    items?: any[];
-    products?: any[];
-    categories?: StoreCategory[];
-  }>(`/storefront/public/products?subdomain=${encodeURIComponent(sub)}`);
+  const remote = await fetchWithTimeout<any>(`/storefront/public/products?subdomain=${encodeURIComponent(sub)}`);
 
-  const rawItems = remote?.items ?? remote?.products;
+  const rawItems = Array.isArray(remote) ? remote : (remote?.items ?? remote?.products);
 
   if (Array.isArray(rawItems) && rawItems.length > 0) {
     const mapped: StoreProduct[] = rawItems.map((p: any) => {
@@ -203,7 +199,16 @@ export async function fetchStoreCatalog(): Promise<{
 
     return {
       products: mapped,
-      categories: DEMO_CATEGORIES,
+      categories: Array.isArray(remote?.categories) ? remote.categories : DEMO_CATEGORIES,
+      source: 'api',
+    };
+  }
+
+  // If this is a registered merchant store that genuinely has 0 products yet
+  if (Array.isArray(rawItems) && rawItems.length === 0 && sub !== 'anaka-eg') {
+    return {
+      products: [],
+      categories: [],
       source: 'api',
     };
   }

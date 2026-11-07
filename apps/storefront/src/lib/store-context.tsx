@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getLocaleDirection, type SupportedLocale } from '@matjary/i18n';
 import { calculateDiscountPiasters, formatEgp } from '@matjary/money';
-import { CORE_THEMES, getThemeById, type ThemeConfig } from '@matjary/themes';
+import { CORE_THEMES, getThemeById, type ThemeConfig, type ThemeSection } from '@matjary/themes';
 import { fetchStoreBootstrap, fetchStoreCatalog } from './api-client';
 import {
   DEMO_CATEGORIES,
@@ -144,6 +144,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [lastToast, setLastToast] = useState<{ id: number; textAr: string; textEn: string } | null>(null);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [customProfile, setCustomProfile] = useState<Partial<StoreProfile> | null>(null);
+  const [customSections, setCustomSections] = useState<ThemeSection[] | null>(null);
 
   // Hydrate URL query flags (?theme=..., ?maintenance=1, ?suspended=1, ?lang=ar|en) & localStorage
   useEffect(() => {
@@ -218,20 +219,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCatalogSource(res.source);
     });
 
-    // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors)
+    // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors, sections)
     void fetchStoreBootstrap().then((bootstrap) => {
-      if (bootstrap && bootstrap.name) {
+      if (bootstrap && (bootstrap.name || bootstrap.store?.name)) {
+        const storeName = bootstrap.name || bootstrap.store?.name || '';
+        const initial = storeName.trim().charAt(0) || 'م';
+        const tc = bootstrap.themeConfig || bootstrap.store?.themeConfig;
+
         setCustomProfile({
-          nameAr: bootstrap.name,
-          nameEn: bootstrap.name,
-          logoUrl: bootstrap.logoUrl,
-          supportPhone: bootstrap.whatsappNumber || '01012345678',
-          whatsappChatUrl: bootstrap.whatsappChatUrl || 'https://wa.me/201012345678',
-          primaryColor: bootstrap.themeConfig?.primaryColor,
-          accentColor: bootstrap.themeConfig?.accentColor,
+          nameAr: storeName,
+          nameEn: storeName,
+          logoLetterAr: initial,
+          logoLetterEn: initial.toUpperCase(),
+          logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl,
+          supportPhone: bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '01012345678',
+          whatsappChatUrl: bootstrap.whatsappChatUrl || bootstrap.store?.whatsappChatUrl || 'https://wa.me/201012345678',
+          primaryColor: tc?.primaryColor,
+          accentColor: tc?.accentColor,
         });
-        if (bootstrap.themeConfig?.themeId && getThemeById(bootstrap.themeConfig.themeId)) {
-          setThemeIdState(bootstrap.themeConfig.themeId);
+
+        if (tc?.themeId && getThemeById(tc.themeId)) {
+          setThemeIdState(tc.themeId);
+        }
+
+        if (Array.isArray(tc?.sections) && tc.sections.length > 0) {
+          setCustomSections(tc.sections);
         }
       }
     });
@@ -263,15 +275,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const activeTheme = useMemo<ThemeConfig>(() => {
     const base = getThemeById(themeId) ?? CORE_THEMES[0];
-    if (customProfile?.primaryColor || customProfile?.accentColor) {
-      return {
-        ...base,
-        defaultPrimaryColor: customProfile.primaryColor || base.defaultPrimaryColor,
-        defaultAccentColor: customProfile.accentColor || base.defaultAccentColor,
-      };
-    }
-    return base;
-  }, [themeId, customProfile]);
+    const sections = customSections && customSections.length > 0 ? customSections : base.sections;
+    return {
+      ...base,
+      defaultPrimaryColor: customProfile?.primaryColor || base.defaultPrimaryColor,
+      defaultAccentColor: customProfile?.accentColor || base.defaultAccentColor,
+      sections,
+    };
+  }, [themeId, customProfile, customSections]);
 
   const storeProfile = useMemo<StoreProfile>(() => {
     const base = THEME_STORE_PROFILES[activeTheme.id] ?? THEME_STORE_PROFILES['theme-rawnaq'];
@@ -280,6 +291,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...base,
       nameAr: customProfile.nameAr || base.nameAr,
       nameEn: customProfile.nameEn || base.nameEn,
+      logoLetterAr: customProfile.logoLetterAr || base.logoLetterAr,
+      logoLetterEn: customProfile.logoLetterEn || base.logoLetterEn,
       logoUrl: customProfile.logoUrl || base.logoUrl,
       supportPhone: customProfile.supportPhone || base.supportPhone,
       whatsappChatUrl: customProfile.whatsappChatUrl || base.whatsappChatUrl,

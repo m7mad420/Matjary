@@ -56,42 +56,45 @@ export function StoreHeader() {
                 : '🚚 Fast nationwide delivery across all 27 Egyptian governorates | COD Available'}
           </p>
 
-          <div className="flex items-center gap-2 ms-auto">
-            <label htmlFor="theme-preview-select" className="sr-only">
-              {isAr ? 'معاينة القالب' : 'Theme Preview'}
-            </label>
-            <select
-              id="theme-preview-select"
-              aria-label={isAr ? 'معاينة قوالب متجري' : 'Preview Matjary Theme'}
-              value={activeTheme.id}
-              onChange={(e) => setThemeById(e.target.value)}
-              className="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer focus:bg-slate-900 focus:text-white"
-            >
-              {allThemes.map((th) => (
-                <option key={th.id} value={th.id} className="text-slate-900 bg-white">
-                  {isAr ? `قالب: ${th.nameAr} (${th.name})` : `Theme: ${th.name} (${th.industry})`}
-                </option>
-              ))}
-            </select>
+          {/* Theme preview controls only shown for platform demo, hidden for merchant stores */}
+          {(!storeProfile.nameAr || storeProfile.nameAr === 'متجر الأناقة للأزياء') && (
+            <div className="flex items-center gap-2 ms-auto">
+              <label htmlFor="theme-preview-select" className="sr-only">
+                {isAr ? 'معاينة القالب' : 'Theme Preview'}
+              </label>
+              <select
+                id="theme-preview-select"
+                aria-label={isAr ? 'معاينة قوالب متجري' : 'Preview Matjary Theme'}
+                value={activeTheme.id}
+                onChange={(e) => setThemeById(e.target.value)}
+                className="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer focus:bg-slate-900 focus:text-white"
+              >
+                {allThemes.map((th) => (
+                  <option key={th.id} value={th.id} className="text-slate-900 bg-white">
+                    {isAr ? `قالب: ${th.nameAr} (${th.name})` : `Theme: ${th.name} (${th.industry})`}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="button"
-              onClick={() => setMaintenanceMode(true)}
-              className="hidden lg:inline-flex items-center px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-medium transition"
-              title={isAr ? 'معاينة وضع الصيانة بكلمة مرور' : 'Preview Password Maintenance Gate'}
-            >
-              {isAr ? '🔒 معاينة الصيانة' : '🔒 Maintenance Gate'}
-            </button>
+              <button
+                type="button"
+                onClick={() => setMaintenanceMode(true)}
+                className="hidden lg:inline-flex items-center px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-medium transition"
+                title={isAr ? 'معاينة وضع الصيانة بكلمة مرور' : 'Preview Password Maintenance Gate'}
+              >
+                {isAr ? '🔒 معاينة الصيانة' : '🔒 Maintenance Gate'}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setSuspendedMode(true)}
-              className="hidden xl:inline-flex items-center px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-medium transition"
-              title={isAr ? 'معاينة شاشة إيقاف المتجر' : 'Preview Suspended Store Screen'}
-            >
-              {isAr ? '⏸️ معاينة الإيقاف' : '⏸️ Suspended View'}
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setSuspendedMode(true)}
+                className="hidden xl:inline-flex items-center px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-medium transition"
+                title={isAr ? 'معاينة شاشة إيقاف المتجر' : 'Preview Suspended Store Screen'}
+              >
+                {isAr ? '⏸️ معاينة الإيقاف' : '⏸️ Suspended View'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -127,7 +130,7 @@ export function StoreHeader() {
               {isAr ? storeProfile.nameAr : storeProfile.nameEn}
             </span>
             <span className="block text-xs text-slate-500 max-w-[230px] truncate">
-              {isAr ? activeTheme.nameAr : activeTheme.name} •{' '}
+              {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)} •{' '}
               {isAr ? 'متجر معتمد' : 'Verified Store'}
             </span>
           </div>

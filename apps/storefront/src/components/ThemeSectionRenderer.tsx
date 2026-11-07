@@ -46,9 +46,20 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
           switch (section.type) {
             case 'hero_banner':
             case 'slider': {
-              const title = isAr
-                ? String(settings.titleAr ?? storeProfile.taglineAr)
-                : String(settings.titleEn ?? storeProfile.taglineEn);
+              const rawTitleAr = String(settings.titleAr ?? storeProfile.taglineAr ?? '');
+              const rawTitleEn = String(settings.titleEn ?? storeProfile.taglineEn ?? '');
+
+              // Guard against template mismatch: If grocery store, do not display fashion cotton copy
+              const titleAr =
+                activeTheme.industry === 'grocery' && rawTitleAr.includes('الموضة')
+                  ? `أشهى المأكولات والمنتجات الطازجة من ${storeProfile.nameAr || 'المتجر'}`
+                  : rawTitleAr || (isAr ? `مرحباً بكم في ${storeProfile.nameAr}` : `Welcome to ${storeProfile.nameEn}`);
+              const titleEn =
+                activeTheme.industry === 'grocery' && rawTitleEn.includes('Fashion')
+                  ? `Fresh Groceries & Homemade Foods by ${storeProfile.nameEn || 'Store'}`
+                  : rawTitleEn || `Welcome to ${storeProfile.nameEn || storeProfile.nameAr}`;
+
+              const title = isAr ? titleAr : titleEn;
               const subtitle = isAr
                 ? String(
                     settings.subtitleAr ??
@@ -61,6 +72,15 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
               const ctaText = isAr
                 ? String(settings.ctaTextAr ?? 'تسوق الآن')
                 : String(settings.ctaTextEn ?? 'Shop Collection');
+
+              const isCustomStore = Boolean(storeProfile.nameAr && storeProfile.nameAr !== 'متجر الأناقة للأزياء');
+              const badgeLabel = isCustomStore
+                ? isAr
+                  ? `${storeProfile.nameAr} — عروض حصرية في مصر`
+                  : `${storeProfile.nameEn || storeProfile.nameAr} — Exclusive Offers`
+                : isAr
+                  ? `قالب ${activeTheme.nameAr} — عروض حصرية في مصر`
+                  : `${activeTheme.name} Theme — Egypt Exclusive Offers`;
 
               return (
                 <section
@@ -77,11 +97,7 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
                         style={{ backgroundColor: activeTheme.defaultAccentColor }}
                       >
                         <span>✨</span>
-                        <span>
-                          {isAr
-                            ? `قالب ${activeTheme.nameAr} — عروض حصرية في مصر`
-                            : `${activeTheme.name} Theme — Egypt Exclusive Offers`}
-                        </span>
+                        <span>{badgeLabel}</span>
                       </span>
 
                       <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight mb-4">

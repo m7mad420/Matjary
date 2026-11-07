@@ -236,10 +236,17 @@ class ApiClient {
 
   // ==================== AUTH & ONBOARDING ====================
 
-  async signupEmail(body: { email: string; password: string; fullName: string; phone?: string }) {
+  async signupEmail(body: { email: string; password: string; fullName?: string; name?: string; phone?: string }) {
+    const rawName = (body.name || body.fullName || 'تاجر متجري').trim();
+    const rawPhone = body.phone && body.phone.trim() ? body.phone.trim() : '+201012345678';
     return this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        name: rawName,
+        phone: rawPhone,
+        email: body.email,
+        password: body.password,
+      }),
     });
   }
 
@@ -263,9 +270,23 @@ class ApiClient {
   }
 
   async completeWizard(payload: any) {
+    const validCategories = ['fashion', 'beauty', 'grocery', 'electronics', 'handmade', 'other'];
+    const chosenCategory = validCategories.includes(payload.category) ? payload.category : 'other';
+    const storeName = (payload.name || payload.storeNameAr || payload.storeNameEn || 'متجر جديد').trim();
+    const whatsappNum = payload.whatsappNumber || payload.whatsappPhone || '+201012345678';
+
+    const formattedPayload = {
+      name: storeName,
+      subdomain: payload.subdomain,
+      category: chosenCategory,
+      primaryLanguage: payload.primaryLanguage === 'en' ? 'en' : 'ar',
+      whatsappNumber: whatsappNum,
+      logoUrl: typeof payload.logoUrl === 'string' && payload.logoUrl.startsWith('http') ? payload.logoUrl : undefined,
+    };
+
     return this.request<{ storeId: string; store: any }>('/onboarding/wizard/complete', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(formattedPayload),
     });
   }
 

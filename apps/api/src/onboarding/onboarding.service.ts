@@ -525,7 +525,15 @@ export class OnboardingService {
       throw new BadRequestException('Invalid WhatsApp Egyptian mobile number');
     }
 
-    const defaultTheme = CORE_THEMES.find((t) => t.id === 'theme-rawnaq') ?? CORE_THEMES[0];
+    const themeForCategory: Record<string, string> = {
+      fashion: 'theme-rawnaq',
+      grocery: 'theme-baqala',
+      electronics: 'theme-tekno',
+      handmade: 'theme-sanaa',
+      beauty: 'theme-nawaem',
+    };
+    const targetThemeId = themeForCategory[input.category] || 'theme-rawnaq';
+    const defaultTheme = CORE_THEMES.find((t) => t.id === targetThemeId) ?? CORE_THEMES[0];
     const now = new Date().toISOString();
     const storeId = randomUUID();
 
@@ -570,12 +578,24 @@ export class OnboardingService {
         accentColor: defaultTheme.defaultAccentColor,
         arabicFont: 'Cairo',
         buttonStyle: defaultTheme.defaultButtonStyle,
-        sections: defaultTheme.sections.map((s) => ({
-          id: s.id,
-          type: s.type,
-          visible: s.visible ?? true,
-          settings: structuredClone(s.settings),
-        })),
+        sections: defaultTheme.sections.map((s) => {
+          const sSettings = structuredClone(s.settings);
+          if (s.type === 'hero_banner') {
+            if (input.category === 'grocery') {
+              sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${input.name.trim()}`;
+              sSettings.titleEn = `Fresh Products and Delicious Foods by ${input.name.trim()}`;
+            } else {
+              sSettings.titleAr = `أحدث تشكيلات ${input.name.trim()}`;
+              sSettings.titleEn = `Latest Collections from ${input.name.trim()}`;
+            }
+          }
+          return {
+            id: s.id,
+            type: s.type,
+            visible: s.visible ?? true,
+            settings: sSettings,
+          };
+        }),
       },
       navigationMenus: {
         header: [
