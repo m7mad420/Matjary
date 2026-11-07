@@ -41,6 +41,47 @@ export const API_BASE_URL = normalizeDashboardApiBase(
   import.meta.env.VITE_API_URL as string | undefined,
 );
 
+export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: string): string {
+  const cleanSub = (subdomain || 'anaka-eg').trim().toLowerCase();
+
+  // If merchant has a verified custom domain
+  if (customDomain && customDomain.trim()) {
+    const cleanCustom = customDomain.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    return `https://${cleanCustom}`;
+  }
+
+  if (typeof window === 'undefined') {
+    return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
+  }
+
+  // Check explicit environment variable if set
+  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_STOREFRONT_URL?.trim();
+  if (envUrl && !envUrl.includes('localhost')) {
+    const base = envUrl.replace(/\/+$/, '');
+    return `${base}/?store=${encodeURIComponent(cleanSub)}`;
+  }
+
+  const hostname = window.location.hostname.toLowerCase();
+
+  // If running locally in development
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return `http://localhost:3000/?store=${encodeURIComponent(cleanSub)}`;
+  }
+
+  // If running on Vercel preview or production
+  if (hostname.includes('vercel.app')) {
+    return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
+  }
+
+  // If running on custom platform domain or Railway
+  if (hostname.includes('matjary.com')) {
+    return `https://${encodeURIComponent(cleanSub)}.matjary.com`;
+  }
+
+  // Default live Vercel storefront
+  return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
+}
+
 const TOKEN_KEY = 'matjary_auth_token_v1';
 const STORE_ID_KEY = 'matjary_active_store_id_v1';
 const USER_KEY = 'matjary_auth_user_v1';

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { formatCairoDateTime, t } from '@matjary/i18n';
 import { DEFAULT_PLANS } from '@matjary/schemas';
+import { resolveLiveStorefrontUrl } from '../services/apiClient';
 import { useDashboard } from '../state/DashboardContext';
 import type { DashboardSection } from '../state/types';
 import { FeedbackWidget } from './FeedbackWidget';
@@ -240,10 +241,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => handleSelectSection('storefront')}
-                className="text-[11px] text-emerald-700 hover:underline inline-flex items-center gap-1"
+              <a
+                href={resolveLiveStorefrontUrl(
+                  storeSettings.subdomain,
+                  storeSettings.customDomainDnsVerified ? storeSettings.customDomain : undefined,
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                title={locale === 'ar' ? 'فتح واجهة المتجر الحية' : 'Open live storefront in new tab'}
               >
                 <span>
                   {storeSettings.customDomainDnsVerified && storeSettings.customDomain
@@ -251,7 +257,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     : `${storeSettings.subdomain}.matjary.com`}
                 </span>
                 <ExternalLink size={11} />
-              </button>
+              </a>
             </div>
           </div>
 

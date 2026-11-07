@@ -20,7 +20,7 @@ import {
 import { ReservedSubdomains, SubdomainSchema } from '@matjary/schemas';
 import { isValidEgyptianPhone, normalizeEgyptianPhone } from '@matjary/eg-geo';
 import { useDashboard } from '../state/DashboardContext';
-import { apiClient } from '../services/apiClient';
+import { apiClient, resolveLiveStorefrontUrl } from '../services/apiClient';
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -263,8 +263,8 @@ export function AuthAndWizardView() {
     }
   };
 
-  // Live Storefront Link (Supports query param for local dev testing)
-  const storefrontUrl = `http://localhost:3000/?store=${encodeURIComponent(subdomain)}`;
+  // Dynamically resolve live storefront link based on environment (Vercel vs Localhost vs Custom Domain)
+  const storefrontUrl = resolveLiveStorefrontUrl(subdomain);
 
   const stepLabels = [
     { num: 1, ar: 'إنشاء الحساب', en: 'Account' },

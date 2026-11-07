@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
@@ -24,6 +25,7 @@ import {
   type ThemeSection,
   type ThemeSectionType,
 } from '@matjary/themes';
+import { resolveLiveStorefrontUrl } from '../services/apiClient';
 import { useDashboard } from '../state/DashboardContext';
 
 type BuilderTab = 'themes_editor' | 'pages' | 'menus' | 'domains_lock';
@@ -551,10 +553,24 @@ export function StoreBuilderView() {
 
             {/* Right Live Preview Frame: Mobile (360px) / Desktop Toggle */}
             <div className="xl:col-span-7 bg-slate-200/70 rounded-2xl border border-slate-300 p-4 flex flex-col items-center space-y-3">
-              <div className="w-full flex items-center justify-between">
-                <span className="text-xs font-extrabold text-slate-700">
-                  {tr('معاينة حية للمتجر', 'Live Storefront Preview')}
-                </span>
+              <div className="w-full flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-extrabold text-slate-700">
+                    {tr('معاينة حية للمتجر', 'Live Storefront Preview')}
+                  </span>
+                  <a
+                    href={resolveLiveStorefrontUrl(
+                      storeSettings.subdomain,
+                      storeSettings.customDomainDnsVerified ? storeSettings.customDomain : undefined,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold transition"
+                  >
+                    <span>{tr('فتح المتجر المباشر', 'Open Live Store')}</span>
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
                 <div className="flex gap-1 bg-white p-1 rounded-xl border border-slate-300">
                   <button
                     type="button"
