@@ -1820,6 +1820,149 @@ export class MatjaryDatabase {
     this.telemetryEvents.push(record);
     return record;
   }
+
+  private static readonly MAP_KEYS = [
+    'stores',
+    'users',
+    'members',
+    'customRoles',
+    'sessions',
+    'otps',
+    'resetTokens',
+    'categories',
+    'collections',
+    'products',
+    'productReviews',
+    'variants',
+    'customers',
+    'shippingZones',
+    'discountCodes',
+    'orders',
+    'payments',
+    'shipments',
+    'courierPickups',
+    'returnRequests',
+    'codSettlements',
+    'abandonedCheckouts',
+    'customNotificationTemplates',
+    'domains',
+    'pages',
+    'waConnections',
+    'waTemplates',
+    'waConversations',
+    'waBroadcastCampaigns',
+    'subscriptions',
+    'subscriptionInvoices',
+    'credentials',
+    'notificationPrefs',
+    'moderationFlags',
+    'feedbacks',
+    'betaParticipants',
+    'backInStockAlerts',
+    'themeVersions',
+    'automaticDiscounts',
+    'newsletterSubscribers',
+    'subscriptionCoupons',
+    'storeAddons',
+    'platformAnnouncements',
+    'supportTickets',
+    'impersonationSessions',
+    'webhookEndpoints',
+    'apiKeys',
+    'googleSheetsConfigs',
+    'waChatbotConfigs',
+    'stockLocations',
+    'locationStocks',
+    'stockTransfers',
+    'domainOrders',
+    'blogPosts',
+    'loyaltyPrograms',
+    'affiliates',
+    'affiliateOrders',
+    'emailCampaigns',
+    'etaInvoices',
+  ] as const;
+
+  private static readonly ARRAY_KEYS = [
+    'stockMovements',
+    'dsrRequests',
+    'waMessages',
+    'notifications',
+    'outboxEvents',
+    'auditLogs',
+    'telemetryEvents',
+    'webhookDeliveries',
+    'loyaltyLedgers',
+  ] as const;
+
+  /**
+   * Exports all multi-tenant collections into a JSON-serializable snapshot for durable disk/Postgres persistence.
+   */
+  serializeSnapshot(): MatjaryStateSnapshot {
+    const maps: Record<string, Array<[string, unknown]>> = {};
+    for (const key of MatjaryDatabase.MAP_KEYS) {
+      const collection = this[key] as Map<string, unknown>;
+      maps[key] = Array.from(collection.entries());
+    }
+
+    const arrays: Record<string, unknown[]> = {};
+    for (const key of MatjaryDatabase.ARRAY_KEYS) {
+      const list = this[key] as unknown[];
+      arrays[key] = [...list];
+    }
+
+    return {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      isPublicSignupEnabled: this.isPublicSignupEnabled,
+      maps,
+      arrays,
+    };
+  }
+
+  /**
+   * Restores all multi-tenant collections from a persisted JSON snapshot.
+   */
+  hydrateSnapshot(snapshot: Partial<MatjaryStateSnapshot>): void {
+    if (!snapshot || typeof snapshot !== 'object') return;
+
+    if (typeof snapshot.isPublicSignupEnabled === 'boolean') {
+      this.isPublicSignupEnabled = snapshot.isPublicSignupEnabled;
+    }
+
+    if (snapshot.maps && typeof snapshot.maps === 'object') {
+      for (const key of MatjaryDatabase.MAP_KEYS) {
+        const entries = snapshot.maps[key];
+        if (Array.isArray(entries)) {
+          const collection = this[key] as Map<string, unknown>;
+          collection.clear();
+          for (const pair of entries) {
+            if (Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string') {
+              collection.set(pair[0], pair[1]);
+            }
+          }
+        }
+      }
+    }
+
+    if (snapshot.arrays && typeof snapshot.arrays === 'object') {
+      for (const key of MatjaryDatabase.ARRAY_KEYS) {
+        const items = snapshot.arrays[key];
+        if (Array.isArray(items)) {
+          const list = this[key] as unknown[];
+          list.splice(0, list.length, ...items);
+        }
+      }
+    }
+  }
+}
+
+export interface MatjaryStateSnapshot {
+  version: number;
+  savedAt: string;
+  isPublicSignupEnabled: boolean;
+  maps: Record<string, Array<[string, unknown]>>;
+  arrays: Record<string, unknown[]>;
 }
 
 export const defaultDb = new MatjaryDatabase(true);

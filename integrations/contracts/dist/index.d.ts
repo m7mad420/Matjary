@@ -1,3 +1,10 @@
+export interface PaymobMerchantCredentials {
+    apiKey?: string;
+    integrationIdCard?: string;
+    integrationIdWallet?: string;
+    integrationIdFawry?: string;
+    iframeId?: string;
+}
 export interface PaymentIntentRequest {
     storeId: string;
     orderId: string;
@@ -10,6 +17,7 @@ export interface PaymentIntentRequest {
     walletMsisdn?: string;
     savedCardToken?: string;
     redirectUrl: string;
+    credentials?: PaymobMerchantCredentials;
 }
 export interface PaymentIntentResult {
     paymentId: string;
@@ -28,7 +36,7 @@ export interface IPaymentGatewayAdapter {
         status: 'paid' | 'failed';
     }>;
     verifyWebhookSignature(rawPayload: string, signature: string, hmacSecret: string): boolean;
-    refundPayment(providerRef: string, amountPiasters: number): Promise<{
+    refundPayment(providerRef: string, amountPiasters: number, apiKeyOverride?: string): Promise<{
         success: boolean;
         refundId: string;
     }>;
@@ -37,14 +45,19 @@ export declare class PaymobGatewayAdapter implements IPaymentGatewayAdapter {
     readonly providerName = "paymob";
     private simulateOutage;
     setOutageMode(outage: boolean): void;
+    private obtainAuthToken;
     validateCredentials(apiKey: string, integrationId: string): Promise<boolean>;
     createPaymentIntent(req: PaymentIntentRequest): Promise<PaymentIntentResult>;
-    chargeSavedCardToken(token: string, amountPiasters: number, _reference: string): Promise<{
+    chargeSavedCardToken(token: string, amountPiasters: number, reference: string): Promise<{
         providerRef: string;
         status: 'paid' | 'failed';
     }>;
+    /**
+     * Verifies BOTH Paymob Accept's official 20-field lexicographical HMAC-SHA512 (`{ type: "TRANSACTION", obj: ... }`)
+     * AND raw JSON body HMAC-SHA512 signatures in constant time.
+     */
     verifyWebhookSignature(rawPayload: string, signature: string, hmacSecret: string): boolean;
-    refundPayment(providerRef: string, amountPiasters: number): Promise<{
+    refundPayment(providerRef: string, amountPiasters: number, apiKeyOverride?: string): Promise<{
         success: boolean;
         refundId: string;
     }>;
@@ -113,6 +126,7 @@ export interface CreateShipmentRequest {
     codAmountPiasters: number;
     packageWeightGrams?: number;
     notes?: string;
+    apiKey?: string;
 }
 export interface CreateShipmentResult {
     awbNumber: string;
@@ -168,7 +182,7 @@ export declare class BostaCourierAdapter implements ICourierAdapter {
             timestamp: Date;
         }>;
     }>;
-    cancelShipment(_awbNumber: string): Promise<boolean>;
+    cancelShipment(awbNumber: string): Promise<boolean>;
     createPickupRequest(input: CreatePickupRequestInput): Promise<CreatePickupResult>;
 }
 export declare class MylerzCourierAdapter implements ICourierAdapter {
@@ -226,12 +240,17 @@ export interface SendMessageRequest {
     storeId: string;
     recipientPhone: string;
     templateName?: string;
+    templateLanguage?: 'ar' | 'en';
     templateVariables?: Record<string, string>;
     interactiveButtons?: Array<{
         id: string;
         title: string;
     }>;
     messageText?: string;
+    credentials?: {
+        accessToken?: string;
+        phoneNumberId?: string;
+    };
 }
 export interface SendMessageResult {
     messageId: string;
@@ -360,6 +379,18 @@ export declare class EtaEInvoiceAdapter {
         submissionUuid: string;
         status: 'valid' | 'submitted' | 'rejected';
     };
+    /**
+     * Submits a 14% VAT E-Invoice directly to the Egyptian Tax Authority (ETA) OAuth2 + Document Submissions API
+     * when live ETA_CLIENT_ID and ETA_CLIENT_SECRET credentials are configured (Milestone 4.2).
+     */
+    submitInvoiceLive(payload: Record<string, unknown>, options?: {
+        clientId?: string;
+        clientSecret?: string;
+        tokenPin?: string;
+    }): Promise<{
+        submissionUuid: string;
+        status: 'valid' | 'submitted' | 'rejected';
+    }>;
 }
 /**
  * Real-time Courier Rate & ETA Comparison Engine (FR-SHP-011)

@@ -51,8 +51,20 @@ let WhatsappController = class WhatsappController {
     getQuota(req) {
         return this.whatsapp.getQuotaUsage(req.storeId);
     }
+    verifyMetaWebhook(mode, verifyToken, challenge, res) {
+        const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN || 'matjary-wa-verify-token';
+        if (mode === 'subscribe' && verifyToken === expectedToken && challenge) {
+            res.status(200).type('text/plain').send(challenge);
+            return;
+        }
+        throw new common_1.ForbiddenException('Invalid Meta WhatsApp webhook verification token');
+    }
     ingestWebhook(req, body) {
-        const raw = typeof body === 'string' ? body : JSON.stringify(body);
+        const raw = req.rawBody && req.rawBody.length > 0
+            ? req.rawBody.toString('utf8')
+            : typeof body === 'string'
+                ? body
+                : JSON.stringify(body);
         const sig = (0, types_js_1.getHeader)(req, 'x-hub-signature-256') ?? '';
         return this.whatsapp.handleMetaWebhook(raw, sig);
     }
@@ -184,7 +196,19 @@ __decorate([
 ], WhatsappController.prototype, "getQuota", null);
 __decorate([
     (0, auth_decorators_js_1.Public)(),
-    (0, common_1.Post)('webhooks/meta'),
+    (0, common_1.Get)(['webhooks/meta', 'webhook']),
+    (0, swagger_1.ApiOperation)({ summary: 'Meta WhatsApp Cloud API hub.challenge webhook verification handshake' }),
+    __param(0, (0, common_1.Query)('hub.mode')),
+    __param(1, (0, common_1.Query)('hub.verify_token')),
+    __param(2, (0, common_1.Query)('hub.challenge')),
+    __param(3, (0, common_1.Res)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object, Object, Object]),
+    __metadata("design:returntype", void 0)
+], WhatsappController.prototype, "verifyMetaWebhook", null);
+__decorate([
+    (0, auth_decorators_js_1.Public)(),
+    (0, common_1.Post)(['webhooks/meta', 'webhook']),
     (0, swagger_1.ApiOperation)({ summary: 'Ingest X-Hub-Signature-256 verified Meta WhatsApp webhook' }),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),

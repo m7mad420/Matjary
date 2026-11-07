@@ -100,6 +100,7 @@ export class PaymentsService {
     this.entitlements.assertOnlinePaymentsAllowed(params.storeId);
     const store = this.database.getStoreOrThrow(params.storeId);
     const gw = this.database.adapters.getPaymentGateway('paymob');
+    const merchantCreds = this.resolveMerchantPaymobCredentials(params.storeId);
 
     try {
       return await gw.createPaymentIntent({
@@ -112,6 +113,7 @@ export class PaymentsService {
         customerPhone: params.customerPhone,
         customerEmail: params.customerEmail,
         redirectUrl: `https://${store.subdomain}.matjary.com/checkout/callback?orderId=${params.orderId}`,
+        credentials: merchantCreds,
       });
     } catch (err) {
       throw new ServiceUnavailableException({
@@ -255,32 +257,113 @@ export class PaymentsService {
 
   /**
    * HMAC-SHA512 verified, idempotent Paymob webhook callback reconciliation (FR-PAY-012, COM-003).
+   * Supports both Matjary normalized webhook JSON and native Paymob Accept { type, obj } callbacks
+   * (including SaaS subscription renewals and card tokenization).
    */
   async handlePaymobWebhook(rawPayload: string, hmacSignature: string, explicitStoreId?: string) {
-    const parsed = JSON.parse(rawPayload) as {
-      eventId: string;
-      storeId?: string;
-      orderId?: string;
-      providerRef: string;
-      success: boolean;
-      amountPiasters: number;
-    };
+    const rawJson = JSON.parse(rawPayload) as Record<string, any>;
+    const gw = this.database.adapters.getPaymentGateway('paymob');
 
-    const payment = this.findPaymentByProviderRef(parsed.providerRef, parsed.orderId);
-    if (!payment) {
-      throw new NotFoundException(`Payment for providerRef '${parsed.providerRef}' not found`);
+    // 1. Handle Paymob Card Tokenization callback ({ type: 'TOKEN', obj: { token, order_id, email } })
+    if (rawJson.type === 'TOKEN' && rawJson.obj?.token) {
+      const platformHmac = this.database.globalConfig.platformPaymobHmacSecret;
+      if (hmacSignature && !gw.verifyWebhookSignature(rawPayload, hmacSignature, platformHmac)) {
+        throw new UnauthorizedException('Invalid Paymob TOKEN webhook signature');
+      }
+      const tokenStr = String(rawJson.obj.token);
+      const targetStoreId = explicitStoreId ?? String(rawJson.obj.merchant_store_id || '');
+      if (targetStoreId) {
+        const sub = this.database.db.subscriptions.get(targetStoreId);
+        if (sub) {
+          sub.savedCardToken = tokenStr;
+        }
+      }
+      return { tokenized: true, storeId: targetStoreId || undefined };
     }
 
-    const storeId = explicitStoreId ?? parsed.storeId ?? payment.storeId;
+    // 2. Normalize Paymob Accept native { type: 'TRANSACTION', obj: ... } vs internal webhook payload
+    let eventId: string;
+    let providerRef: string;
+    let orderIdHint: string | undefined;
+    let storeIdHint: string | undefined = explicitStoreId;
+    let success: boolean;
+    let savedCardToken: string | undefined;
+
+    if (rawJson.obj && typeof rawJson.obj === 'object') {
+      const obj = rawJson.obj as Record<string, any>;
+      eventId = `paymob_tx_${obj.id ?? Date.now()}`;
+      providerRef = String(obj.order?.id ?? obj.id ?? '');
+      const merchantOrderId = String(obj.order?.merchant_order_id ?? '');
+      // Strip timestamp suffix if formatted as `${id}_${timestamp}`
+      const cleanMerchantRef = merchantOrderId.replace(/_\d{10,15}$/, '');
+      orderIdHint = cleanMerchantRef || undefined;
+      success = obj.success === true || obj.success === 'true';
+      savedCardToken =
+        typeof obj.data?.card_token === 'string'
+          ? obj.data.card_token
+          : typeof obj.token === 'string'
+            ? obj.token
+            : undefined;
+
+      // Check if this is a SaaS Corporate Subscription payment (`sub_<subscriptionId>`)
+      if (cleanMerchantRef.startsWith('sub_')) {
+        const platformSecret = this.database.globalConfig.platformPaymobHmacSecret;
+        if (!hmacSignature || !gw.verifyWebhookSignature(rawPayload, hmacSignature, platformSecret)) {
+          throw new UnauthorizedException('Invalid Paymob corporate subscription HMAC-SHA512 signature');
+        }
+        const subId = cleanMerchantRef.slice(4);
+        const targetSub = Array.from(this.database.db.subscriptions.values()).find(
+          (s) => s.id === subId || s.storeId === subId,
+        );
+        if (targetSub) {
+          if (savedCardToken) {
+            targetSub.savedCardToken = savedCardToken;
+          }
+          const pendingInv = Array.from(this.database.db.subscriptionInvoices.values()).find(
+            (inv) => inv.subscriptionId === targetSub.id && inv.status === 'pending',
+          );
+          if (success) {
+            targetSub.status = 'active';
+            targetSub.graceEndsAt = undefined;
+            if (pendingInv) pendingInv.status = 'paid';
+            const store = this.database.db.stores.get(targetSub.storeId);
+            if (store && (store.status === 'trial' || store.status === 'suspended')) {
+              store.status = 'active';
+              store.updatedAt = new Date().toISOString();
+            }
+          } else if (pendingInv) {
+            pendingInv.status = 'failed';
+          }
+          this.database.scheduleSave();
+          return {
+            subscriptionHandled: true,
+            storeId: targetSub.storeId,
+            status: targetSub.status,
+          };
+        }
+      }
+    } else {
+      eventId = String(rawJson.eventId ?? `evt_${Date.now()}`);
+      providerRef = String(rawJson.providerRef ?? '');
+      orderIdHint = typeof rawJson.orderId === 'string' ? rawJson.orderId : undefined;
+      storeIdHint = explicitStoreId ?? (typeof rawJson.storeId === 'string' ? rawJson.storeId : undefined);
+      success = Boolean(rawJson.success);
+    }
+
+    const payment = this.findPaymentByProviderRef(providerRef, orderIdHint);
+    if (!payment) {
+      throw new NotFoundException(`Payment for providerRef '${providerRef}' not found`);
+    }
+
+    const storeId = storeIdHint ?? payment.storeId;
     const hmacSecret = this.resolvePaymobHmacSecret(storeId);
-    const gw = this.database.adapters.getPaymentGateway('paymob');
 
     if (!hmacSignature || !gw.verifyWebhookSignature(rawPayload, hmacSignature, hmacSecret)) {
       throw new UnauthorizedException('Invalid Paymob HMAC-SHA512 webhook signature');
     }
 
     // Strict Idempotency Check (FR-PAY-012)
-    if (payment.processedEventIds.includes(parsed.eventId)) {
+    if (payment.processedEventIds.includes(eventId)) {
       return {
         idempotentDuplicate: true,
         paymentId: payment.id,
@@ -288,14 +371,14 @@ export class PaymentsService {
       };
     }
 
-    payment.processedEventIds.push(parsed.eventId);
+    payment.processedEventIds.push(eventId);
     const order = this.database.db.orders.get(payment.orderId);
     if (!order) {
       throw new NotFoundException('Associated order not found');
     }
 
     const now = new Date().toISOString();
-    if (parsed.success) {
+    if (success) {
       payment.status = 'paid';
       order.paymentStatus = 'paid';
       order.reservationExpiresAt = undefined;
@@ -442,6 +525,22 @@ export class PaymentsService {
       if (orderId && p.orderId === orderId) return p;
     }
     return undefined;
+  }
+
+  private resolveMerchantPaymobCredentials(storeId: string) {
+    const enc = this.database.db.credentials.get(`${storeId}:psp:paymob`);
+    if (!enc) return undefined;
+    try {
+      const dec = this.database.db.vault.decrypt(enc);
+      return {
+        apiKey: typeof dec.apiKey === 'string' ? dec.apiKey : undefined,
+        integrationIdCard: typeof dec.integrationIdCard === 'string' ? dec.integrationIdCard : undefined,
+        integrationIdWallet: typeof dec.integrationIdWallet === 'string' ? dec.integrationIdWallet : undefined,
+        iframeId: typeof dec.iframeId === 'string' ? dec.iframeId : undefined,
+      };
+    } catch {
+      return undefined;
+    }
   }
 
   private resolvePaymobHmacSecret(storeId: string): string {

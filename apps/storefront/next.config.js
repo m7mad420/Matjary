@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: process.env.VERCEL ? undefined : 'standalone',
+  output:
+    process.env.VERCEL || (process.platform === 'win32' && process.env.NEXT_STANDALONE !== 'true')
+      ? undefined
+      : 'standalone',
   reactStrictMode: true,
   transpilePackages: ['@matjary/ui', '@matjary/i18n', '@matjary/money', '@matjary/schemas', '@matjary/themes', '@matjary/eg-geo'],
   images: {

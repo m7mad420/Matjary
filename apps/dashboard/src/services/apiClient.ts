@@ -4,8 +4,14 @@
  * and transparent fallback between live API and local persistence.
  */
 
-export const API_BASE_URL =
-  (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000/api/v1';
+function normalizeDashboardApiBase(raw?: string): string {
+  const base = (raw || 'http://localhost:4000/api/v1').trim().replace(/\/+$/, '');
+  return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
+}
+
+export const API_BASE_URL = normalizeDashboardApiBase(
+  import.meta.env.VITE_API_URL as string | undefined,
+);
 
 const TOKEN_KEY = 'matjary_auth_token_v1';
 const STORE_ID_KEY = 'matjary_active_store_id_v1';

@@ -14,6 +14,24 @@ import { AdminService } from './admin.service.js';
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
+  @Get('session')
+  @AdminRoles('super_admin', 'support', 'finance', 'compliance')
+  @ApiOperation({ summary: 'Verify Platform Admin operator token + 2FA session & return active RBAC role' })
+  getSession(@Req() req: ApiRequest) {
+    return {
+      authenticated: true,
+      admin: req.admin,
+      serverTime: new Date().toISOString(),
+    };
+  }
+
+  @Get('audit-logs')
+  @AdminRoles('super_admin', 'support', 'finance', 'compliance')
+  @ApiOperation({ summary: 'List immutable platform audit logs (FR-ADM-011)' })
+  listAuditLogs(@Query('limit') limit?: string) {
+    return this.admin.listAuditLogs(limit ? Number(limit) : 100);
+  }
+
   @Get('tenants')
   @AdminRoles('super_admin', 'support', 'finance', 'compliance')
   @ApiOperation({ summary: 'List all platform stores/tenants with search & GMV/plan/status filters' })

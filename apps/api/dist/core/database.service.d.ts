@@ -1,3 +1,4 @@
+import { OnModuleDestroy } from '@nestjs/common';
 import { MatjaryDatabase, type DbAuditLog, type DbStore } from '@matjary/database';
 import { ProviderAdapterRegistry } from '@matjary/integrations-contracts';
 export interface PlatformGlobalConfig {
@@ -10,11 +11,18 @@ export interface PlatformGlobalConfig {
     enabledCouriers: string[];
     enabledPaymentGateways: string[];
 }
-export declare class DatabaseService {
+export declare class DatabaseService implements OnModuleDestroy {
     readonly db: MatjaryDatabase;
     readonly adapters: ProviderAdapterRegistry;
+    private readonly stateFilePath?;
+    private saveTimer?;
+    private periodicFlushTimer?;
     globalConfig: PlatformGlobalConfig;
     constructor(customDb?: MatjaryDatabase, customAdapters?: ProviderAdapterRegistry);
+    onModuleDestroy(): void;
+    private loadPersistedState;
+    scheduleSave(): void;
+    saveStateNow(): void;
     getStoreOrThrow(storeId: string): DbStore;
     findStoreBySubdomain(subdomain: string): DbStore | undefined;
     findStoreByVerifiedCustomDomain(hostname: string): DbStore | undefined;

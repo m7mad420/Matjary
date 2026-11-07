@@ -529,6 +529,10 @@ let AdminService = class AdminService {
         const all = Array.from(this.database.db.platformAnnouncements.values());
         return activeOnly ? all.filter((a) => a.active) : all;
     }
+    listAuditLogs(limit = 100) {
+        const cap = Math.max(1, Math.min(500, limit));
+        return [...this.database.db.auditLogs].reverse().slice(0, cap);
+    }
     assertMandatoryReason(reason) {
         if (!reason || reason.trim().length < 3) {
             throw new common_1.BadRequestException('Mandatory administrative reason (minimum 3 characters) is required for audit compliance (FR-ADM-002)');

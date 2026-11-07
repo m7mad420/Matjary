@@ -628,6 +628,11 @@ export class AdminService {
     return activeOnly ? all.filter((a) => a.active) : all;
   }
 
+  listAuditLogs(limit = 100) {
+    const cap = Math.max(1, Math.min(500, limit));
+    return [...this.database.db.auditLogs].reverse().slice(0, cap);
+  }
+
   private assertMandatoryReason(reason: string | undefined): void {
     if (!reason || reason.trim().length < 3) {
       throw new BadRequestException(

@@ -82,11 +82,12 @@ export function BillingView() {
       const vatSplit = calculateVatPiasters(charge, 14, true);
 
       if (renewalMethod === 'fawry') {
-        const ref = `9842-${Math.floor(1000 + Math.random() * 9000)}-33`;
+        void changePlanInApi(plan.code as 'starter' | 'growth' | 'pro', cycleToggle, 'fawry');
+        const ref = `988${Math.floor(1000000 + Math.random() * 8999999)}`;
         setFawryRefCode(ref);
         showToast(
-          `تم إصدار كود دفع فوري #${ref} صالح لمدة ٤٨ ساعة لترقية الباقة`,
-          `Generated Fawry Reference #${ref} (valid 48h) for upgrade`,
+          `تم إصدار كود دفع فوري #${ref} صالح لمدة ٧٢ ساعة لترقية الباقة`,
+          `Generated 10-digit Fawry Reference #${ref} (valid 72h) for upgrade`,
         );
         return;
       }

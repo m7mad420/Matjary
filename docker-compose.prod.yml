@@ -57,16 +57,34 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      MATJARY_STATE_FILE: /app/data/matjary-state.json
       DATABASE_URL: postgresql://${POSTGRES_USER:-matjary_prod}:${POSTGRES_PASSWORD:-matjary_prod_secure_pass!}@postgres:5432/${POSTGRES_DB:-matjary_production}?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD:-matjary_redis_secret!}@redis:6379
       KMS_MASTER_KEY: ${KMS_MASTER_KEY:-matjary-kms-production-master-key-32b!}
       JWT_SECRET: ${JWT_SECRET:-matjary_jwt_production_secret_key_change_me!}
+      ADMIN_SUPER_TOKEN: ${ADMIN_SUPER_TOKEN:-}
+      ADMIN_SUPPORT_TOKEN: ${ADMIN_SUPPORT_TOKEN:-}
+      ADMIN_FINANCE_TOKEN: ${ADMIN_FINANCE_TOKEN:-}
+      ADMIN_COMPLIANCE_TOKEN: ${ADMIN_COMPLIANCE_TOKEN:-}
+      ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
+      ADMIN_2FA_CODE: ${ADMIN_2FA_CODE:-246810}
       PAYMOB_API_KEY: ${PAYMOB_API_KEY:-mock_paymob_api_key}
       PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-mock_hmac}
+      PAYMOB_INTEGRATION_ID_CARD: ${PAYMOB_INTEGRATION_ID_CARD:-}
+      PAYMOB_INTEGRATION_ID_WALLET: ${PAYMOB_INTEGRATION_ID_WALLET:-}
+      PAYMOB_INTEGRATION_ID_FAWRY: ${PAYMOB_INTEGRATION_ID_FAWRY:-}
+      PAYMOB_IFRAME_ID: ${PAYMOB_IFRAME_ID:-}
       BOSTA_API_KEY: ${BOSTA_API_KEY:-mock_bosta_api_key}
+      BOSTA_WEBHOOK_SECRET: ${BOSTA_WEBHOOK_SECRET:-}
       WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-mock_wa_token}
       WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-mock_wa_phone_id}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-matjary-wa-verify-token}
+      WA_APP_SECRET: ${WA_APP_SECRET:-matjary-wa-app-secret}
+      ETA_CLIENT_ID: ${ETA_CLIENT_ID:-}
+      ETA_CLIENT_SECRET: ${ETA_CLIENT_SECRET:-}
       SMS_GATEWAY_KEY: ${SMS_GATEWAY_KEY:-mock_sms_key}
+    volumes:
+      - matjary_api_data:/app/data
     ports:
       - '4000:4000'
     depends_on:
@@ -166,4 +184,5 @@ networks:
 volumes:
   matjary_pg_data:
   matjary_redis_data:
+  matjary_api_data:
 

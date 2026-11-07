@@ -26,6 +26,7 @@ export default function GuestCheckoutPage() {
     activeTheme,
     storeProfile,
     buttonRadiusClass,
+    catalogSource,
     cart,
     cartSubtotalPiasters,
     clearCart,
@@ -214,9 +215,15 @@ export default function GuestCheckoutPage() {
         num_items: created.items.length,
       });
 
-      setConfirmedOrder(created);
       setPaymob3dsOpen(false);
       clearCart();
+
+      if (created.liveCheckoutUrl && typeof window !== 'undefined') {
+        window.location.assign(created.liveCheckoutUrl);
+        return;
+      }
+
+      setConfirmedOrder(created);
     } catch {
       setFormError(
         isAr
@@ -288,8 +295,9 @@ export default function GuestCheckoutPage() {
       return;
     }
 
-    // For Credit/Debit Card or Meeza -> open Paymob 3-D Secure Hosted Verification Modal
-    if (paymentMethod === 'card') {
+    // When connected to the live API, submit directly so Paymob hosted checkout / 3DS URL is generated;
+    // only show the local 3DS sandbox simulator when browsing in offline fallback mode.
+    if (paymentMethod === 'card' && catalogSource !== 'api') {
       setPaymob3dsOpen(true);
       return;
     }

@@ -14,11 +14,14 @@ import { formatCairoDateTime } from '@matjary/i18n';
 import { egpToPiasters, formatEgp } from '@matjary/money';
 import { EGYPTIAN_GOVERNORATES, fuzzyArabicMatch, getGovernorateById } from '@matjary/eg-geo';
 import type { PlanDefinition } from '@matjary/schemas';
+import { adminApiClient } from '../services/adminApiClient';
 import { useAdmin } from '../state/AdminContext';
 import type { PlatformTenant } from '../state/adminTypes';
 
 export function TenantsManagementTab() {
   const {
+    connectionMode,
+    refreshLiveSnapshot,
     locale,
     tr,
     tenants,
@@ -117,6 +120,12 @@ export function TenantsManagementTab() {
     if (actionType === 'suspend_toggle') {
       const suspending = activeTenant.status !== 'suspended';
       const nextStatus = suspending ? 'suspended' : 'active';
+      if (connectionMode === 'live_api') {
+        void (suspending
+          ? adminApiClient.suspendTenant(activeTenant.id, cleanReason)
+          : adminApiClient.reactivateTenant(activeTenant.id, cleanReason)
+        ).then(() => refreshLiveSnapshot());
+      }
       setTenants((prev) =>
         prev.map((t) =>
           t.id === activeTenant.id
@@ -144,6 +153,11 @@ export function TenantsManagementTab() {
         suspending ? 'Store suspended & logged to Audit Trail' : 'Store reactivated & logged',
       );
     } else if (actionType === 'extend_trial') {
+      if (connectionMode === 'live_api') {
+        void adminApiClient
+          .extendTrial(activeTenant.id, extendDays, cleanReason)
+          .then(() => refreshLiveSnapshot());
+      }
       const baseDate = activeTenant.trialEndsAt ? new Date(activeTenant.trialEndsAt) : new Date();
       baseDate.setDate(baseDate.getDate() + extendDays);
       const newExpiry = baseDate.toISOString();
@@ -163,6 +177,11 @@ export function TenantsManagementTab() {
       });
       showToast(`تم تمديد التجربة المجانية +${extendDays} أيام`, `Trial extended by +${extendDays} days`);
     } else if (actionType === 'change_plan') {
+      if (connectionMode === 'live_api') {
+        void adminApiClient
+          .changePlan(activeTenant.id, newPlanCode, cleanReason)
+          .then(() => refreshLiveSnapshot());
+      }
       const prevPlan = activeTenant.planCode;
       setTenants((prev) =>
         prev.map((t) =>
@@ -185,6 +204,11 @@ export function TenantsManagementTab() {
       showToast(`تم تغيير باقة المتجر إلى ${newPlanCode}`, `Plan changed to ${newPlanCode}`);
     } else if (actionType === 'apply_credit') {
       const deltaPiasters = egpToPiasters(Math.max(1, Number(creditEgp) || 0));
+      if (connectionMode === 'live_api') {
+        void adminApiClient
+          .applyCredits(activeTenant.id, deltaPiasters, cleanReason)
+          .then(() => refreshLiveSnapshot());
+      }
       setTenants((prev) =>
         prev.map((t) =>
           t.id === activeTenant.id

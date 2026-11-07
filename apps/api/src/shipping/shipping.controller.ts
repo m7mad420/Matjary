@@ -162,17 +162,35 @@ export class ShippingController {
   }
 
   @Public()
-  @Post('webhooks/bosta')
-  @ApiOperation({ summary: 'Ingest Bosta courier tracking webhook' })
-  bostaWebhook(
-    @Body()
-    body: {
-      awbNumber: string;
-      status: 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed_attempt' | 'returned';
-      descriptionAr?: string;
-      timestamp?: string;
-    },
-  ) {
-    return this.shipping.handleCourierWebhook(body);
+  @Post(['webhooks/bosta', 'webhook/bosta'])
+  @ApiOperation({ summary: 'Ingest Bosta courier tracking webhook (native Bosta v2 & normalized payloads)' })
+  bostaWebhook(@Body() body: Record<string, any>) {
+    // Normalize native Bosta webhook ({ trackingNumber, state: { value, code }, timeStamp }) or internal payload
+    const awbNumber = String(body.awbNumber ?? body.trackingNumber ?? body._id ?? '');
+    let status = body.status as
+      | 'picked_up'
+      | 'in_transit'
+      | 'out_for_delivery'
+      | 'delivered'
+      | 'failed_attempt'
+      | 'returned'
+      | undefined;
+
+    if (!status && body.state) {
+      const stateVal = String(body.state?.value ?? body.state ?? '').toLowerCase();
+      if (stateVal.includes('delivered')) status = 'delivered';
+      else if (stateVal.includes('out') || stateVal.includes('hub')) status = 'out_for_delivery';
+      else if (stateVal.includes('return')) status = 'returned';
+      else if (stateVal.includes('exception') || stateVal.includes('fail')) status = 'failed_attempt';
+      else if (stateVal.includes('pickup') || stateVal.includes('received')) status = 'picked_up';
+      else status = 'in_transit';
+    }
+
+    return this.shipping.handleCourierWebhook({
+      awbNumber,
+      status: status || 'in_transit',
+      descriptionAr: body.descriptionAr,
+      timestamp: body.timestamp ?? body.timeStamp,
+    });
   }
 }

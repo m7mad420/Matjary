@@ -30,10 +30,33 @@ export declare class PaymentsController {
         order: import("@matjary/database").DbOrder;
         payment: import("@matjary/database").DbPayment;
     }>;
-    paymobWebhook(req: ApiRequest, body: unknown, hmacQuery?: string): Promise<{
+    paymobWebhook(req: ApiRequest & {
+        rawBody?: Buffer;
+    }, body: unknown, hmacQuery?: string): Promise<{
+        tokenized: boolean;
+        storeId: string | undefined;
+        subscriptionHandled?: undefined;
+        status?: undefined;
+        idempotentDuplicate?: undefined;
+        paymentId?: undefined;
+        orderStatus?: undefined;
+        paymentStatus?: undefined;
+    } | {
+        subscriptionHandled: boolean;
+        storeId: string;
+        status: "active" | "suspended" | "trialing" | "past_due" | "cancelled";
+        tokenized?: undefined;
+        idempotentDuplicate?: undefined;
+        paymentId?: undefined;
+        orderStatus?: undefined;
+        paymentStatus?: undefined;
+    } | {
         idempotentDuplicate: boolean;
         paymentId: string;
         status: "pending" | "failed" | "paid" | "refunded" | "awaiting_manual_verification" | "partially_refunded";
+        tokenized?: undefined;
+        storeId?: undefined;
+        subscriptionHandled?: undefined;
         orderStatus?: undefined;
         paymentStatus?: undefined;
     } | {
@@ -42,6 +65,9 @@ export declare class PaymentsController {
         status: "failed" | "paid";
         orderStatus: string;
         paymentStatus: string;
+        tokenized?: undefined;
+        storeId?: undefined;
+        subscriptionHandled?: undefined;
     }>;
     refund(req: ApiRequest, orderId: string, body?: {
         amountPiasters?: number;

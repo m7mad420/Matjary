@@ -195,6 +195,39 @@ export class BillingService {
       status: invoiceStatus,
       issuedAt: nowIso,
     };
+    if (invoiceStatus === 'paid' && process.env.ETA_CLIENT_ID && process.env.ETA_CLIENT_SECRET) {
+      try {
+        const etaPayload = this.database.adapters.eta.buildInvoicePayload({
+          issuerTaxId: process.env.ETA_TAX_RIN || '714892305',
+          issuerName: 'Matjary SaaS Platform LLC',
+          receiverType: store.taxSettings?.taxRegistrationNumber ? 'B' : 'P',
+          receiverId: store.taxSettings?.taxRegistrationNumber,
+          receiverName: store.name,
+          items: [
+            {
+              itemCode: `EG-6201-${input.targetPlanCode.toUpperCase()}`,
+              itemCodeType: 'EGS',
+              description: `Matjary ${input.targetPlanCode.toUpperCase()} SaaS Subscription (${cycle})`,
+              quantity: 1,
+              unitPricePiasters: netPiasters,
+              vatPiasters,
+            },
+          ],
+          totalAmountPiasters: totalPiasters,
+          totalVatPiasters: vatPiasters,
+          internalId: invoice.invoiceNumber,
+        });
+        const etaRes = await this.database.adapters.eta.submitInvoiceLive(etaPayload);
+        invoice.etaSubmission = {
+          uuid: etaRes.submissionUuid,
+          status: etaRes.status,
+          submissionDate: nowIso,
+        };
+      } catch {
+        // Non-blocking: invoice remains queued for ETA background submission
+      }
+    }
+
     this.database.db.subscriptionInvoices.set(invoice.id, invoice);
 
     if (invoiceStatus === 'paid') {

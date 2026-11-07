@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
@@ -106,10 +119,32 @@ export class WhatsappController {
   }
 
   @Public()
-  @Post('webhooks/meta')
+  @Get(['webhooks/meta', 'webhook'])
+  @ApiOperation({ summary: 'Meta WhatsApp Cloud API hub.challenge webhook verification handshake' })
+  verifyMetaWebhook(
+    @Query('hub.mode') mode: string | undefined,
+    @Query('hub.verify_token') verifyToken: string | undefined,
+    @Query('hub.challenge') challenge: string | undefined,
+    @Res() res: Response,
+  ) {
+    const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN || 'matjary-wa-verify-token';
+    if (mode === 'subscribe' && verifyToken === expectedToken && challenge) {
+      res.status(200).type('text/plain').send(challenge);
+      return;
+    }
+    throw new ForbiddenException('Invalid Meta WhatsApp webhook verification token');
+  }
+
+  @Public()
+  @Post(['webhooks/meta', 'webhook'])
   @ApiOperation({ summary: 'Ingest X-Hub-Signature-256 verified Meta WhatsApp webhook' })
-  ingestWebhook(@Req() req: ApiRequest, @Body() body: unknown) {
-    const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  ingestWebhook(@Req() req: ApiRequest & { rawBody?: Buffer }, @Body() body: unknown) {
+    const raw =
+      req.rawBody && req.rawBody.length > 0
+        ? req.rawBody.toString('utf8')
+        : typeof body === 'string'
+          ? body
+          : JSON.stringify(body);
     const sig = getHeader(req, 'x-hub-signature-256') ?? '';
     return this.whatsapp.handleMetaWebhook(raw, sig);
   }

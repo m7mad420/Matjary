@@ -15,14 +15,17 @@ export declare class RbacGuard implements CanActivate {
     canActivate(context: ExecutionContext): boolean;
     resolveEffectivePermissions(storeId: string, role: string, explicitPermissions: string[]): string[];
 }
+export declare function verifyTotpCode(secretBase32: string, candidateCode: string, nowMs?: number): boolean;
 /**
- * Platform Admin Console Guard enforcing SSO/Token + 2FA + optional IP Allowlist + Admin RBAC (FR-ADM-010).
+ * Platform Admin Console Guard enforcing SSO/Token + TOTP 2FA + optional IP Allowlist + Admin RBAC (FR-ADM-010).
  */
 export declare class PlatformAdminGuard implements CanActivate {
     private readonly database;
     private readonly reflector;
-    private readonly validAdminTokens;
     constructor(database: DatabaseService, reflector: Reflector);
+    private resolveValidAdminTokens;
+    private extractAdminToken;
+    private verifyAdminTwoFactor;
     canActivate(context: ExecutionContext): boolean;
 }
 //# sourceMappingURL=guards.d.ts.map

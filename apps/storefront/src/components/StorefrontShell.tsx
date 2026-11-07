@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { StoreProvider, useStore } from '@/lib/store-context';
 import { StoreHeader } from './StoreHeader';
 import { StoreFooter } from './StoreFooter';
@@ -9,6 +10,7 @@ import { FloatingWhatsAppButton } from './FloatingWhatsAppButton';
 import { CookieConsentBanner } from './CookieConsentBanner';
 
 function StorefrontInnerShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const {
     locale,
     toggleLocale,
@@ -29,6 +31,16 @@ function StorefrontInnerShell({ children }: { children: React.ReactNode }) {
   const [passwordError, setPasswordError] = useState(false);
 
   const isAr = locale === 'ar';
+
+  // Standalone Public SaaS Marketing & Merchant Acquisition Funnel (/platform)
+  if (pathname?.startsWith('/platform')) {
+    return (
+      <>
+        <main id="main-content">{children}</main>
+        <CookieConsentBanner />
+      </>
+    );
+  }
 
   // 1. Suspended Store Screen (?suspended=1, FR-SUB-006)
   // Clean shopper-safe screen without leaking billing failure details

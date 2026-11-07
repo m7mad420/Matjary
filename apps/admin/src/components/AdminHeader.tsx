@@ -6,6 +6,7 @@ import {
   KeyRound,
   Layers,
   Lock,
+  LogOut,
   Rocket,
   Settings2,
   Shield,
@@ -17,6 +18,9 @@ import type { AdminRole, AdminTabId } from '../state/adminTypes';
 
 export function AdminHeader() {
   const {
+    connectionMode,
+    operatorEmail,
+    signOutOperator,
     locale,
     setLocale,
     tr,
@@ -89,41 +93,61 @@ export function AdminHeader() {
 
         {/* Security Posture Badges + Admin Role Selector */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Live API vs Sandbox Badge */}
+          <span
+            className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full border ${
+              connectionMode === 'live_api'
+                ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                : 'bg-amber-950 text-amber-300 border-amber-700'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                connectionMode === 'live_api' ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+            {connectionMode === 'live_api' ? 'Live API Connected' : 'Local Dev Sandbox'}
+          </span>
+
           {/* 2FA Verified Badge */}
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">
             <KeyRound size={12} />
-            2FA Verified (TOTP)
+            2FA Verified ({operatorEmail})
           </span>
 
           {/* IP Allow-list Indicator */}
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-slate-900 text-indigo-300 border border-slate-700">
             <Lock size={11} />
-            IP Allow-list: 197.55.142.18
+            IP Guard Active
           </span>
 
-          {/* Admin RBAC Role Selector */}
+          {/* Admin RBAC Role Selector (locked to server-issued role when connected to Live API) */}
           <div className="flex items-center gap-1.5 bg-slate-900 border border-indigo-500/40 rounded-xl px-2.5 py-1">
             <span className="text-[11px] text-slate-400 font-bold">
               {tr('الدور:', 'RBAC Role:')}
             </span>
-            <select
-              value={adminRole}
-              onChange={(e) => setAdminRole(e.target.value as AdminRole)}
-              className="bg-transparent text-xs font-extrabold text-amber-300 focus:outline-none cursor-pointer"
-            >
-              <option value="Super Admin" className="bg-slate-900 text-white">
-                Super Admin
-              </option>
-              <option value="Support" className="bg-slate-900 text-white">
-                Support
-              </option>
-              <option value="Finance" className="bg-slate-900 text-white">
-                Finance
-              </option>
-              <option value="Compliance" className="bg-slate-900 text-white">
-                Compliance
-              </option>
-            </select>
+            {connectionMode === 'live_api' ? (
+              <span className="text-xs font-extrabold text-amber-300">{adminRole}</span>
+            ) : (
+              <select
+                value={adminRole}
+                onChange={(e) => setAdminRole(e.target.value as AdminRole)}
+                className="bg-transparent text-xs font-extrabold text-amber-300 focus:outline-none cursor-pointer"
+              >
+                <option value="Super Admin" className="bg-slate-900 text-white">
+                  Super Admin
+                </option>
+                <option value="Support" className="bg-slate-900 text-white">
+                  Support
+                </option>
+                <option value="Finance" className="bg-slate-900 text-white">
+                  Finance
+                </option>
+                <option value="Compliance" className="bg-slate-900 text-white">
+                  Compliance
+                </option>
+              </select>
+            )}
           </div>
 
           {/* Immutable Audit Log Button */}
@@ -146,6 +170,16 @@ export function AdminHeader() {
           >
             <Globe size={14} />
             <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
+          </button>
+
+          {/* Operator Sign-Out */}
+          <button
+            type="button"
+            onClick={signOutOperator}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-bold border border-rose-800 cursor-pointer"
+          >
+            <LogOut size={14} />
+            <span>{tr('خروج', 'Lock')}</span>
           </button>
         </div>
       </div>

@@ -67,14 +67,19 @@ export class PaymentsController {
   }
 
   @Public()
-  @Post('webhooks/paymob')
+  @Post(['webhooks/paymob', 'webhook/paymob'])
   @ApiOperation({ summary: 'Idempotent HMAC-SHA512 verified Paymob webhook callback' })
   paymobWebhook(
-    @Req() req: ApiRequest,
+    @Req() req: ApiRequest & { rawBody?: Buffer },
     @Body() body: unknown,
     @Query('hmac') hmacQuery?: string,
   ) {
-    const raw = typeof body === 'string' ? body : JSON.stringify(body);
+    const raw =
+      req.rawBody && req.rawBody.length > 0
+        ? req.rawBody.toString('utf8')
+        : typeof body === 'string'
+          ? body
+          : JSON.stringify(body);
     const sig = hmacQuery ?? getHeader(req, 'x-paymob-hmac') ?? '';
     return this.payments.handlePaymobWebhook(raw, sig, req.storeId);
   }

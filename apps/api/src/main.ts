@@ -1,14 +1,108 @@
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module.js';
+import { DatabaseService } from './core/database.service.js';
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://matjary.com',
+  'https://www.matjary.com',
+  'https://dashboard.matjary.com',
+  'https://admin.matjary.com',
+  'https://matjary-admin.vercel.app',
+  'https://matjary-dashboard.vercel.app',
+  'https://storefront-alpha-wheat.vercel.app',
+];
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
+  app.enableShutdownHooks();
 
-  // Security & Cross-Origin
+  const databaseService = app.get(DatabaseService);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const allowVercelPreviews = process.env.ALLOW_VERCEL_PREVIEWS !== 'false';
+  const extraOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const exactOrigins = new Set<string>([...DEFAULT_ALLOWED_ORIGINS, ...extraOrigins]);
+
+  // Security Headers Middleware
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (isProduction) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  // Production Multi-Tenant CORS Whitelist (Milestone 1.2)
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow server-to-server webhooks, curl, and health probes without Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.trim().replace(/\/+$/, '');
+      if (exactOrigins.has(normalized)) {
+        callback(null, true);
+        return;
+      }
+
+      try {
+        const url = new URL(normalized);
+        const host = url.hostname.toLowerCase();
+
+        // Allow *.matjary.com tenant subdomains
+        if (host === 'matjary.com' || host.endsWith('.matjary.com')) {
+          callback(null, true);
+          return;
+        }
+
+        // Allow Vercel preview deployments when enabled
+        if (allowVercelPreviews && host.endsWith('.vercel.app')) {
+          callback(null, true);
+          return;
+        }
+
+        // Allow localhost / 127.0.0.1 in non-production
+        if (!isProduction && (host === 'localhost' || host === '127.0.0.1')) {
+          callback(null, true);
+          return;
+        }
+
+        // Allow verified merchant custom domains dynamically
+        if (databaseService.findStoreByVerifiedCustomDomain(host)) {
+          callback(null, true);
+          return;
+        }
+      } catch {
+        // Malformed origin falls through to rejection
+      }
+
+      callback(new Error(`Origin ${origin} not authorized by Matjary CORS policy`), false);
+    },
     credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'Accept-Language',
+      'x-session-token',
+      'x-store-id',
+      'x-store-subdomain',
+      'x-admin-token',
+      'x-admin-2fa-code',
+      'x-idempotency-key',
+      'x-api-key',
+      'x-paymob-hmac',
+      'x-hub-signature-256',
+      'x-bosta-secret',
+    ],
   });
 
   // Global API Prefix

@@ -25,7 +25,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 
-RUN addgroup -S matjary && adduser -S matjary -G matjary
+RUN addgroup -S matjary && adduser -S matjary -G matjary && mkdir -p /app/data && chown -R matjary:matjary /app/data
 
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules

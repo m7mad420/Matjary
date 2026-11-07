@@ -590,17 +590,33 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       paymentMethod: 'card' | 'wallet' | 'fawry' = 'card',
     ) => {
       const res = await apiClient.changePlan({ targetPlanCode, billingCycle, paymentMethod });
-      setStoreSettings((prev) => ({
-        ...prev,
-        currentPlanCode: targetPlanCode,
-        billingCycle,
-        daysRemainingInCycle: billingCycle === 'annual' ? 365 : 30,
-        inGracePeriod: false,
-      }));
-      showToast(
-        `تمت ترقية الاشتراك بنجاح إلى باقة ${targetPlanCode.toUpperCase()}`,
-        `Successfully upgraded to ${targetPlanCode.toUpperCase()} Plan`,
-      );
+      const payload = (res.data || {}) as {
+        checkoutUrl?: string;
+        fawryRefCode?: string;
+      };
+
+      if (
+        payload.checkoutUrl &&
+        typeof window !== 'undefined' &&
+        payload.checkoutUrl.includes('payment_token=')
+      ) {
+        window.location.assign(payload.checkoutUrl);
+        return true;
+      }
+
+      if (paymentMethod !== 'fawry') {
+        setStoreSettings((prev) => ({
+          ...prev,
+          currentPlanCode: targetPlanCode,
+          billingCycle,
+          daysRemainingInCycle: billingCycle === 'annual' ? 365 : 30,
+          inGracePeriod: false,
+        }));
+        showToast(
+          `تمت ترقية الاشتراك بنجاح إلى باقة ${targetPlanCode.toUpperCase()}`,
+          `Successfully upgraded to ${targetPlanCode.toUpperCase()} Plan`,
+        );
+      }
       return res.ok;
     },
     [showToast],

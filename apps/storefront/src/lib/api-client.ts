@@ -15,8 +15,12 @@ import {
   type TrackedOrderLineItem,
 } from './demo-catalog';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+function normalizeStorefrontApiBase(raw?: string): string {
+  const base = (raw || 'http://localhost:4000/api/v1').trim().replace(/\/+$/, '');
+  return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
+}
+
+export const API_BASE_URL = normalizeStorefrontApiBase(process.env.NEXT_PUBLIC_API_URL);
 
 const LOCAL_ORDERS_KEY = 'matjary_local_orders_v1';
 const LOCAL_ORDER_SEQ_KEY = 'matjary_local_order_seq_v1';
@@ -252,12 +256,34 @@ export interface SubmitGuestOrderPayload {
   items: TrackedOrderLineItem[];
 }
 
-export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promise<TrackedOrder> {
+export type SubmittedGuestOrder = TrackedOrder & {
+  liveCheckoutUrl?: string;
+  fawryReferenceCode?: string;
+};
+
+export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promise<SubmittedGuestOrder> {
   const normalizedPhone = normalizeEgyptianPhone(payload.phone) ?? payload.phone;
+  const syntheticReceiptUrl =
+    payload.paymentMethod === 'instapay_manual' && (payload.instapayReference || payload.instapayReceiptName)
+      ? `https://receipts.matjary.com/instapay/${encodeURIComponent(
+          (payload.instapayReference || payload.instapayReceiptName || 'transfer').trim(),
+        )}`
+      : undefined;
 
   // Attempt online submission to backend API first
   const apiResponse = await fetchWithTimeout<{
-    order?: { orderNumber?: number; id?: string };
+    order?: {
+      orderNumber?: number;
+      id?: string;
+      status?: string;
+      paymentStatus?: string;
+      fawryReferenceCode?: string;
+    };
+    payment?: {
+      checkoutUrl?: string;
+      providerRef?: string;
+      status?: string;
+    };
     data?: { orderNumber?: string; awbNumber?: string; id?: string };
     orderNumber?: string | number;
     awbNumber?: string;
@@ -280,6 +306,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
       paymentMethod: payload.paymentMethod,
       shippingMethod: payload.shippingMethod,
       discountCode: payload.discountCode || undefined,
+      instapayReceiptUrl: syntheticReceiptUrl,
       notes: payload.notes || undefined,
       language: payload.language,
       whatsappConsent: payload.whatsappConsent,
@@ -288,11 +315,11 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
         quantity: item.quantity,
       })),
     }),
-  });
+  }, 6000);
 
   const rawRemoteNum =
-    (apiResponse as any)?.order?.orderNumber != null
-      ? String((apiResponse as any).order.orderNumber)
+    apiResponse?.order?.orderNumber != null
+      ? String(apiResponse.order.orderNumber)
       : (apiResponse?.data?.orderNumber ?? (apiResponse?.orderNumber != null ? String(apiResponse.orderNumber) : null));
   const digits = rawRemoteNum
     ? rawRemoteNum.replace(/[^0-9]/g, '') || nextHumanOrderDigits()
@@ -304,27 +331,45 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
     `BST-8849${digits}`;
   const nowIso = new Date().toISOString();
 
+  const rawCheckoutUrl = apiResponse?.payment?.checkoutUrl;
+  const isRealExternalPaymobUrl =
+    typeof rawCheckoutUrl === 'string' &&
+    (rawCheckoutUrl.includes('payment_token=') || rawCheckoutUrl.includes('checkout.kashier.io'));
+
+  // If InstaPay receipt was provided and order was created on live API, also ensure receipt endpoint is synced
+  const createdOrderId = apiResponse?.order?.id ?? apiResponse?.data?.id ?? apiResponse?.id;
+  if (createdOrderId && syntheticReceiptUrl && !apiResponse?.order?.paymentStatus) {
+    await fetchWithTimeout(`/payments/instapay/${encodeURIComponent(createdOrderId)}/receipt`, {
+      method: 'POST',
+      body: JSON.stringify({ receiptUrl: syntheticReceiptUrl }),
+    });
+  }
+
   const paymentStatus =
-    payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
-      ? 'paid'
-      : payload.paymentMethod === 'instapay_manual'
-        ? 'awaiting_manual_verification'
-        : 'cod_pending';
+    isRealExternalPaymobUrl
+      ? 'pending'
+      : payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
+        ? 'paid'
+        : payload.paymentMethod === 'instapay_manual'
+          ? 'awaiting_manual_verification'
+          : 'cod_pending';
 
   const status =
-    payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
-      ? 'confirmed'
-      : payload.paymentMethod === 'instapay_manual'
-        ? 'pending_payment'
-        : 'pending_confirmation';
+    isRealExternalPaymobUrl
+      ? 'pending_payment'
+      : payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
+        ? 'confirmed'
+        : payload.paymentMethod === 'instapay_manual'
+          ? 'pending_payment'
+          : 'pending_confirmation';
 
   const timelineStage =
-    payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
+    !isRealExternalPaymobUrl && (payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet')
       ? 'confirmed_whatsapp'
       : 'placed';
 
-  const createdOrder: TrackedOrder = {
-    id: (apiResponse as any)?.order?.id ?? apiResponse?.data?.id ?? apiResponse?.id ?? `ord-${digits}`,
+  const createdOrder: SubmittedGuestOrder = {
+    id: createdOrderId ?? `ord-${digits}`,
     orderNumber,
     orderDigits: digits,
     customerName: payload.customerName,
@@ -375,6 +420,8 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
     createdAt: nowIso,
     items: payload.items,
     timeline: buildFulfilmentTimeline(timelineStage, nowIso),
+    liveCheckoutUrl: isRealExternalPaymobUrl ? rawCheckoutUrl : undefined,
+    fawryReferenceCode: apiResponse?.order?.fawryReferenceCode,
   };
 
   saveLocalOrder(createdOrder);
@@ -385,6 +432,87 @@ export async function lookupTrackedOrder(
   orderNumberInput: string,
   phoneInput: string,
 ): Promise<TrackedOrder | null> {
+  const cleanDigits = orderNumberInput.trim().replace(/^#/, '');
+  const cleanOrder = encodeURIComponent(cleanDigits);
+  const cleanPhone = encodeURIComponent(phoneInput.trim());
+
+  // 1. Query live backend public order tracking endpoint first
+  const liveTrack = await fetchWithTimeout<{
+    order?: any;
+    shipment?: any;
+    data?: TrackedOrder;
+  }>(`/orders/public/track?orderNumber=${cleanOrder}&phone=${cleanPhone}`);
+
+  if (liveTrack?.data) {
+    return liveTrack.data;
+  }
+
+  if (liveTrack?.order && liveTrack.order.orderNumber != null) {
+    const ord = liveTrack.order;
+    const ship = liveTrack.shipment;
+    const digits = String(ord.orderNumber).replace(/[^0-9]/g, '');
+    const stage: 'placed' | 'confirmed_whatsapp' | 'picked_up_bosta' | 'out_for_delivery' | 'delivered' =
+      ord.status === 'delivered'
+        ? 'delivered'
+        : ord.status === 'out_for_delivery'
+          ? 'out_for_delivery'
+          : ord.status === 'shipped'
+            ? 'picked_up_bosta'
+            : ord.status === 'processing' || ord.status === 'ready_to_ship' || ord.status === 'confirmed'
+              ? 'confirmed_whatsapp'
+              : 'placed';
+
+    const awb = ship?.awbNumber || `BST-8849${digits}`;
+    return {
+      id: String(ord.id),
+      orderNumber: `#${digits}`,
+      orderDigits: digits,
+      customerName: String(ord.customerName || ''),
+      phone: phoneInput.trim(),
+      normalizedPhone: String(ord.customerPhone || phoneInput.trim()),
+      status: String(ord.status || 'pending_confirmation') as TrackedOrder['status'],
+      paymentMethod: (ord.paymentMethod || 'cod') as CheckoutPaymentMethod,
+      paymentStatus: (ord.paymentStatus || 'cod_pending') as TrackedOrder['paymentStatus'],
+      shippingMethod: (ord.shippingMethod || 'courier') as CheckoutShippingMethod,
+      governorateId: String(ord.shippingAddress?.governorateId || 'eg-cai'),
+      cityId: String(ord.shippingAddress?.cityId || 'cai-nasr-city'),
+      streetAddress: String(ord.shippingAddress?.streetAddress || ''),
+      whatsappConsent: true,
+      marketingConsent: false,
+      subtotalPiasters: Number(ord.subtotalPiasters ?? ord.totalPiasters ?? 0),
+      discountPiasters: Number(ord.discountPiasters ?? 0),
+      shippingPiasters: Number(ord.shippingPiasters ?? 0),
+      codFeePiasters: Number(ord.codFeePiasters ?? 0),
+      vatPiasters: Number(ord.taxPiasters ?? 0),
+      totalPiasters: Number(ord.totalPiasters ?? 0),
+      awbNumber: awb,
+      courierNameAr: 'بوسطة للشحن السريع (Bosta)',
+      courierNameEn: 'Bosta Express Courier',
+      courierTrackingUrl: ship?.trackingUrl || `https://bosta.co/tracking-shipments?track_num=${awb}`,
+      estimatedDeliveryAr: '١-٣ أيام عمل',
+      estimatedDeliveryEn: '1-3 business days',
+      createdAt: String(ord.createdAt || new Date().toISOString()),
+      items: Array.isArray(ord.items)
+        ? ord.items.map((it: any) => ({
+            productId: String(it.productId || ''),
+            productSlug: String(it.productId || ''),
+            variantId: String(it.variantId || ''),
+            sku: String(it.skuSnapshot || ''),
+            titleAr: String(it.titleSnapshot || ''),
+            titleEn: String(it.titleSnapshot || ''),
+            variantLabelAr: '',
+            variantLabelEn: '',
+            quantity: Number(it.quantity ?? 1),
+            unitPricePiasters: Number(it.unitPricePiasters ?? 0),
+            lineTotalPiasters: Number(it.totalPiasters ?? 0),
+            imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=400',
+          }))
+        : [],
+      timeline: buildFulfilmentTimeline(stage, String(ord.createdAt || new Date().toISOString())),
+    };
+  }
+
+  // 2. Fallback to locally persisted browser orders when offline
   const allLocal = getSavedLocalOrders();
   const localMatch = allLocal.find((ord) =>
     matchesTrackedOrder(ord, orderNumberInput, phoneInput),
@@ -393,11 +521,9 @@ export async function lookupTrackedOrder(
     return localMatch;
   }
 
-  const cleanOrder = encodeURIComponent(orderNumberInput.trim());
-  const cleanPhone = encodeURIComponent(phoneInput.trim());
-  const remote = await fetchWithTimeout<{ data?: TrackedOrder; order?: TrackedOrder }>(
+  const legacyRemote = await fetchWithTimeout<{ data?: TrackedOrder; order?: TrackedOrder }>(
     `/storefront/orders/track?orderNumber=${cleanOrder}&phone=${cleanPhone}`,
   );
 
-  return remote?.data ?? remote?.order ?? null;
+  return legacyRemote?.data ?? legacyRemote?.order ?? null;
 }

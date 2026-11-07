@@ -2,19 +2,190 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProviderAdapterRegistry = exports.WebhookDispatcher = exports.MetaCatalogFeedGenerator = exports.CourierRateComparisonEngine = exports.EtaEInvoiceAdapter = exports.GoogleSheetsAdapter = exports.DomainRegistrarAdapter = exports.CloudflareCustomDomainAdapter = exports.S3MediaPipelineAdapter = exports.SesEmailAdapter = exports.EgyptianSmsOtpAdapter = exports.WhatsAppCloudAdapter = exports.JntExpressCourierAdapter = exports.AramexCourierAdapter = exports.MylerzCourierAdapter = exports.BostaCourierAdapter = exports.BnplProviderAdapter = exports.FawryOutletAdapter = exports.KashierGatewayAdapter = exports.PaymobGatewayAdapter = void 0;
 const node_crypto_1 = require("node:crypto");
+/**
+ * Determines whether a provider credential is a live production secret rather than a mock/test placeholder.
+ * Never triggers external network calls inside unit/integration test runners.
+ */
+function isLiveCredential(secret) {
+    if (!secret)
+        return false;
+    const clean = secret.trim();
+    if (clean.length < 16)
+        return false;
+    if (clean.startsWith('mock_') ||
+        clean.startsWith('test_') ||
+        clean.startsWith('paymob_live_test') ||
+        clean.startsWith('CHANGE_ME')) {
+        return false;
+    }
+    if (process.env.MATJARY_FORCE_MOCK_ADAPTERS === 'true' ||
+        process.env.NODE_ENV === 'test' ||
+        Boolean(process.env.NODE_TEST_CONTEXT)) {
+        return false;
+    }
+    return true;
+}
+const PAYMOB_API_BASE = 'https://accept.paymob.com/api';
 class PaymobGatewayAdapter {
     providerName = 'paymob';
     simulateOutage = false;
     setOutageMode(outage) {
         this.simulateOutage = outage;
     }
+    async obtainAuthToken(apiKey) {
+        const res = await fetch(`${PAYMOB_API_BASE}/auth/tokens`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_key: apiKey }),
+        });
+        if (!res.ok) {
+            throw new Error(`PAYMOB_AUTH_FAILED_${res.status}`);
+        }
+        const data = (await res.json());
+        if (!data.token) {
+            throw new Error('PAYMOB_AUTH_TOKEN_MISSING');
+        }
+        return data.token;
+    }
     async validateCredentials(apiKey, integrationId) {
-        return apiKey.trim().length >= 8 && /^\d+$/.test(integrationId.trim());
+        const basicValid = apiKey.trim().length >= 8 && /^\d+$/.test(integrationId.trim());
+        if (!basicValid)
+            return false;
+        if (isLiveCredential(apiKey)) {
+            try {
+                await this.obtainAuthToken(apiKey.trim());
+                return true;
+            }
+            catch {
+                return false;
+            }
+        }
+        return true;
     }
     async createPaymentIntent(req) {
         if (this.simulateOutage) {
             throw new Error('PAYMOB_UPSTREAM_UNAVAILABLE');
         }
+        const apiKey = req.credentials?.apiKey || process.env.PAYMOB_API_KEY;
+        const integrationId = req.method === 'wallet'
+            ? req.credentials?.integrationIdWallet || process.env.PAYMOB_INTEGRATION_ID_WALLET || req.credentials?.integrationIdCard || process.env.PAYMOB_INTEGRATION_ID_CARD
+            : req.method === 'fawry'
+                ? req.credentials?.integrationIdFawry || process.env.PAYMOB_INTEGRATION_ID_FAWRY || req.credentials?.integrationIdCard || process.env.PAYMOB_INTEGRATION_ID_CARD
+                : req.credentials?.integrationIdCard || process.env.PAYMOB_INTEGRATION_ID_CARD;
+        const iframeId = req.credentials?.iframeId || process.env.PAYMOB_IFRAME_ID;
+        if (isLiveCredential(apiKey) && integrationId && /^\d+$/.test(integrationId.trim())) {
+            const authToken = await this.obtainAuthToken(apiKey.trim());
+            // Step 2: Register Order on Paymob Accept
+            const orderRes = await fetch(`${PAYMOB_API_BASE}/ecommerce/orders`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    auth_token: authToken,
+                    delivery_needed: 'false',
+                    amount_cents: String(req.amountPiasters),
+                    currency: req.currency || 'EGP',
+                    merchant_order_id: `${req.orderId}_${Date.now()}`,
+                    items: [],
+                }),
+            });
+            if (!orderRes.ok) {
+                throw new Error(`PAYMOB_ORDER_REGISTRATION_FAILED_${orderRes.status}`);
+            }
+            const orderData = (await orderRes.json());
+            const paymobOrderId = String(orderData.id);
+            // Step 3: Request Payment Key
+            const nameParts = (req.customerName || 'Matjary Customer').trim().split(/\s+/);
+            const firstName = nameParts[0] || 'Customer';
+            const lastName = nameParts.slice(1).join(' ') || 'Matjary';
+            const keyRes = await fetch(`${PAYMOB_API_BASE}/acceptance/payment_keys`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    auth_token: authToken,
+                    amount_cents: String(req.amountPiasters),
+                    expiration: 3600,
+                    order_id: paymobOrderId,
+                    billing_data: {
+                        apartment: 'NA',
+                        email: req.customerEmail || 'customer@matjary.com',
+                        floor: 'NA',
+                        first_name: firstName,
+                        street: 'NA',
+                        building: 'NA',
+                        phone_number: req.customerPhone || '+201000000000',
+                        shipping_method: 'NA',
+                        postal_code: 'NA',
+                        city: 'Cairo',
+                        country: 'EG',
+                        last_name: lastName,
+                        state: 'Cairo',
+                    },
+                    currency: req.currency || 'EGP',
+                    integration_id: Number(integrationId.trim()),
+                    lock_order_when_paid: 'true',
+                }),
+            });
+            if (!keyRes.ok) {
+                throw new Error(`PAYMOB_PAYMENT_KEY_FAILED_${keyRes.status}`);
+            }
+            const keyData = (await keyRes.json());
+            const paymentKey = keyData.token;
+            if (req.method === 'fawry') {
+                const fawryRes = await fetch(`${PAYMOB_API_BASE}/acceptance/payments/pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        source: { identifier: 'AGGREGATOR', subtype: 'AGGREGATOR' },
+                        payment_token: paymentKey,
+                    }),
+                });
+                if (!fawryRes.ok) {
+                    throw new Error(`PAYMOB_FAWRY_PAY_FAILED_${fawryRes.status}`);
+                }
+                const fawryData = (await fawryRes.json());
+                const refCode = String(fawryData.data?.bill_reference ?? fawryData.id ?? '');
+                return {
+                    paymentId: (0, node_crypto_1.randomUUID)(),
+                    providerRef: paymobOrderId,
+                    referenceCode: refCode || `988${Math.floor(1000000 + Math.random() * 9000000)}`,
+                    threeDSecureRequired: false,
+                };
+            }
+            if (req.method === 'wallet') {
+                const walletPhone = (req.walletMsisdn || req.customerPhone).replace(/^\+20/, '0');
+                const walletRes = await fetch(`${PAYMOB_API_BASE}/acceptance/payments/pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        source: { identifier: walletPhone, subtype: 'WALLET' },
+                        payment_token: paymentKey,
+                    }),
+                });
+                if (!walletRes.ok) {
+                    throw new Error(`PAYMOB_WALLET_PAY_FAILED_${walletRes.status}`);
+                }
+                const walletData = (await walletRes.json());
+                return {
+                    paymentId: (0, node_crypto_1.randomUUID)(),
+                    providerRef: paymobOrderId,
+                    checkoutUrl: walletData.redirect_url ||
+                        walletData.iframe_redirection_url ||
+                        `${PAYMOB_API_BASE}/acceptance/wallets/${paymobOrderId}`,
+                    threeDSecureRequired: false,
+                };
+            }
+            const resolvedIframeUrl = iframeId
+                ? `${PAYMOB_API_BASE}/acceptance/iframes/${iframeId.trim()}?payment_token=${paymentKey}`
+                : `${PAYMOB_API_BASE}/acceptance/iframes/default?payment_token=${paymentKey}`;
+            return {
+                paymentId: (0, node_crypto_1.randomUUID)(),
+                providerRef: paymobOrderId,
+                iframeUrl: resolvedIframeUrl,
+                checkoutUrl: resolvedIframeUrl,
+                threeDSecureRequired: true,
+            };
+        }
+        // Deterministic offline / test sandbox behavior
         const providerRef = `paymob_txn_${(0, node_crypto_1.randomUUID)().slice(0, 12)}`;
         if (req.method === 'fawry') {
             return {
@@ -40,21 +211,166 @@ class PaymobGatewayAdapter {
             threeDSecureRequired: true,
         };
     }
-    async chargeSavedCardToken(token, amountPiasters, _reference) {
+    async chargeSavedCardToken(token, amountPiasters, reference) {
         if (this.simulateOutage || token === 'tok_fail' || amountPiasters <= 0) {
             return { providerRef: `paymob_rec_fail_${Date.now()}`, status: 'failed' };
         }
+        const apiKey = process.env.PAYMOB_API_KEY;
+        const integrationId = process.env.PAYMOB_INTEGRATION_ID_CARD;
+        if (isLiveCredential(apiKey) && integrationId && /^\d+$/.test(integrationId.trim())) {
+            try {
+                const authToken = await this.obtainAuthToken(apiKey.trim());
+                const orderRes = await fetch(`${PAYMOB_API_BASE}/ecommerce/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        auth_token: authToken,
+                        delivery_needed: 'false',
+                        amount_cents: String(amountPiasters),
+                        currency: 'EGP',
+                        merchant_order_id: `${reference}_${Date.now()}`,
+                        items: [],
+                    }),
+                });
+                if (!orderRes.ok) {
+                    return { providerRef: `paymob_rec_fail_${Date.now()}`, status: 'failed' };
+                }
+                const orderData = (await orderRes.json());
+                const keyRes = await fetch(`${PAYMOB_API_BASE}/acceptance/payment_keys`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        auth_token: authToken,
+                        amount_cents: String(amountPiasters),
+                        expiration: 3600,
+                        order_id: String(orderData.id),
+                        billing_data: {
+                            apartment: 'NA',
+                            email: 'billing@matjary.com',
+                            floor: 'NA',
+                            first_name: 'Matjary',
+                            street: 'NA',
+                            building: 'NA',
+                            phone_number: '+201000000000',
+                            shipping_method: 'NA',
+                            postal_code: 'NA',
+                            city: 'Cairo',
+                            country: 'EG',
+                            last_name: 'Subscriber',
+                            state: 'Cairo',
+                        },
+                        currency: 'EGP',
+                        integration_id: Number(integrationId.trim()),
+                    }),
+                });
+                if (!keyRes.ok) {
+                    return { providerRef: `paymob_rec_fail_${Date.now()}`, status: 'failed' };
+                }
+                const keyData = (await keyRes.json());
+                const chargeRes = await fetch(`${PAYMOB_API_BASE}/acceptance/payments/pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        source: { identifier: token, subtype: 'TOKEN' },
+                        payment_token: keyData.token,
+                    }),
+                });
+                const chargeData = (await chargeRes.json());
+                const succeeded = chargeRes.ok && (chargeData.success === true || chargeData.success === 'true');
+                return {
+                    providerRef: String(chargeData.id ?? orderData.id),
+                    status: succeeded ? 'paid' : 'failed',
+                };
+            }
+            catch {
+                return { providerRef: `paymob_rec_fail_${Date.now()}`, status: 'failed' };
+            }
+        }
         return { providerRef: `paymob_rec_${(0, node_crypto_1.randomUUID)().slice(0, 10)}`, status: 'paid' };
     }
+    /**
+     * Verifies BOTH Paymob Accept's official 20-field lexicographical HMAC-SHA512 (`{ type: "TRANSACTION", obj: ... }`)
+     * AND raw JSON body HMAC-SHA512 signatures in constant time.
+     */
     verifyWebhookSignature(rawPayload, signature, hmacSecret) {
-        const computed = (0, node_crypto_1.createHmac)('sha512', hmacSecret).update(rawPayload).digest('hex');
-        const a = Buffer.from(computed, 'utf8');
-        const b = Buffer.from(signature, 'utf8');
-        return a.length === b.length && (0, node_crypto_1.timingSafeEqual)(a, b);
+        if (!signature || !hmacSecret)
+            return false;
+        const cleanSig = signature.trim().toLowerCase();
+        // 1. Direct raw payload HMAC-SHA512 check
+        const rawDigest = (0, node_crypto_1.createHmac)('sha512', hmacSecret).update(rawPayload).digest('hex').toLowerCase();
+        const rawBufA = Buffer.from(rawDigest, 'utf8');
+        const sigBuf = Buffer.from(cleanSig, 'utf8');
+        if (rawBufA.length === sigBuf.length && (0, node_crypto_1.timingSafeEqual)(rawBufA, sigBuf)) {
+            return true;
+        }
+        // 2. Official Paymob Accept 20-field concatenated HMAC-SHA512 check
+        try {
+            const parsed = JSON.parse(rawPayload);
+            const obj = parsed?.obj;
+            if (obj && typeof obj === 'object') {
+                const concatenated = [
+                    obj.amount_cents,
+                    obj.created_at,
+                    obj.currency,
+                    obj.error_occured,
+                    obj.has_parent_transaction,
+                    obj.id,
+                    obj.integration_id,
+                    obj.is_3d_secure,
+                    obj.is_auth,
+                    obj.is_capture,
+                    obj.is_refunded,
+                    obj.is_standalone_payment,
+                    obj.is_voided,
+                    obj.order?.id ?? obj.order,
+                    obj.owner,
+                    obj.pending,
+                    obj.source_data?.pan,
+                    obj.source_data?.sub_type,
+                    obj.source_data?.type,
+                    obj.success,
+                ]
+                    .map((v) => (v === undefined || v === null ? '' : String(v)))
+                    .join('');
+                const paymobDigest = (0, node_crypto_1.createHmac)('sha512', hmacSecret)
+                    .update(concatenated)
+                    .digest('hex')
+                    .toLowerCase();
+                const paymobBuf = Buffer.from(paymobDigest, 'utf8');
+                if (paymobBuf.length === sigBuf.length && (0, node_crypto_1.timingSafeEqual)(paymobBuf, sigBuf)) {
+                    return true;
+                }
+            }
+        }
+        catch {
+            // Fall through if rawPayload is not JSON
+        }
+        return false;
     }
-    async refundPayment(providerRef, amountPiasters) {
+    async refundPayment(providerRef, amountPiasters, apiKeyOverride) {
         if (this.simulateOutage || amountPiasters <= 0) {
             throw new Error('PAYMOB_REFUND_FAILED');
+        }
+        const apiKey = apiKeyOverride || process.env.PAYMOB_API_KEY;
+        if (isLiveCredential(apiKey) && /^\d+$/.test(providerRef)) {
+            const authToken = await this.obtainAuthToken(apiKey.trim());
+            const res = await fetch(`${PAYMOB_API_BASE}/acceptance/void_refund/refund`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    auth_token: authToken,
+                    transaction_id: Number(providerRef),
+                    amount_cents: amountPiasters,
+                }),
+            });
+            if (!res.ok) {
+                throw new Error(`PAYMOB_REFUND_FAILED_${res.status}`);
+            }
+            const data = (await res.json());
+            return {
+                success: true,
+                refundId: String(data.id ?? `rfnd_${providerRef}`),
+            };
         }
         return {
             success: true,
@@ -200,6 +516,7 @@ class BnplProviderAdapter {
     }
 }
 exports.BnplProviderAdapter = BnplProviderAdapter;
+const BOSTA_API_BASE = 'https://app.bosta.co/api/v2';
 class BostaCourierAdapter {
     carrierName = 'bosta';
     simulateOutage = false;
@@ -207,11 +524,73 @@ class BostaCourierAdapter {
         this.simulateOutage = outage;
     }
     async validateApiKey(apiKey) {
-        return apiKey.trim().length >= 8;
+        const basic = apiKey.trim().length >= 8;
+        if (!basic)
+            return false;
+        if (isLiveCredential(apiKey)) {
+            try {
+                const res = await fetch(`${BOSTA_API_BASE}/cities?countryId=60e4482c7cb7d4bc4849c4d5`, {
+                    headers: { Authorization: apiKey.trim() },
+                });
+                return res.ok;
+            }
+            catch {
+                return false;
+            }
+        }
+        return true;
     }
     async createShipment(req) {
         if (this.simulateOutage) {
             throw new Error('BOSTA_API_UNAVAILABLE');
+        }
+        const apiKey = req.apiKey || process.env.BOSTA_API_KEY;
+        if (isLiveCredential(apiKey)) {
+            const nameParts = (req.recipientName || 'Customer').trim().split(/\s+/);
+            const firstName = nameParts[0] || 'Customer';
+            const lastName = nameParts.slice(1).join(' ') || 'Matjary';
+            const codEgp = Math.round(req.codAmountPiasters) / 100;
+            const res = await fetch(`${BOSTA_API_BASE}/deliveries`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: apiKey.trim(),
+                },
+                body: JSON.stringify({
+                    type: 10, // Deliver package
+                    specs: {
+                        packageType: 'Parcel',
+                        size: 'SMALL',
+                        packageDetails: {
+                            itemsCount: 1,
+                            description: req.notes || `Matjary Order #${req.orderNumber}`,
+                        },
+                    },
+                    notes: req.notes || '',
+                    cod: codEgp,
+                    dropOffAddress: {
+                        city: req.governorateCode,
+                        firstLine: req.streetAddress || req.city,
+                        secondLine: req.city,
+                    },
+                    receiver: {
+                        firstName,
+                        lastName,
+                        phone: req.recipientPhone.replace(/^\+20/, '0'),
+                    },
+                    businessReference: `${req.storeId.slice(0, 8)}-${req.orderNumber}`,
+                }),
+            });
+            if (!res.ok) {
+                throw new Error(`BOSTA_CREATE_DELIVERY_FAILED_${res.status}`);
+            }
+            const payload = (await res.json());
+            const awbNumber = String(payload.data?.trackingNumber ?? payload.trackingNumber ?? payload.data?._id ?? payload._id);
+            return {
+                awbNumber,
+                labelPdfUrl: `${BOSTA_API_BASE}/deliveries/awb/${awbNumber}`,
+                trackingUrl: `https://bosta.co/tracking-shipments?track_num=${awbNumber}`,
+            };
         }
         const awbNumber = `BST-${req.governorateCode.toUpperCase()}-${Math.floor(10000000 + Math.random() * 89999999)}`;
         return {
@@ -228,17 +607,85 @@ class BostaCourierAdapter {
         return out;
     }
     async trackShipment(awbNumber) {
+        const apiKey = process.env.BOSTA_API_KEY;
+        if (isLiveCredential(apiKey) && awbNumber) {
+            try {
+                const res = await fetch(`${BOSTA_API_BASE}/deliveries/business/${encodeURIComponent(awbNumber)}`, {
+                    headers: { Authorization: apiKey.trim() },
+                });
+                if (res.ok) {
+                    const body = (await res.json());
+                    const rawState = String(body.data?.state?.value || 'in_transit').toLowerCase();
+                    const history = (body.data?.transitEvents || []).map((ev) => ({
+                        status: String(ev.state || 'in_transit'),
+                        timestamp: ev.timestamp ? new Date(ev.timestamp) : new Date(),
+                    }));
+                    return { status: rawState, history };
+                }
+            }
+            catch {
+                // Fall through to deterministic status
+            }
+        }
         return {
             status: awbNumber ? 'in_transit' : 'unknown',
             history: [{ status: 'picked_up', timestamp: new Date() }],
         };
     }
-    async cancelShipment(_awbNumber) {
-        return !this.simulateOutage;
+    async cancelShipment(awbNumber) {
+        if (this.simulateOutage)
+            return false;
+        const apiKey = process.env.BOSTA_API_KEY;
+        if (isLiveCredential(apiKey) && awbNumber) {
+            try {
+                const res = await fetch(`${BOSTA_API_BASE}/deliveries/business/${encodeURIComponent(awbNumber)}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: apiKey.trim() },
+                });
+                return res.ok;
+            }
+            catch {
+                return false;
+            }
+        }
+        return true;
     }
     async createPickupRequest(input) {
         if (this.simulateOutage)
             throw new Error('BOSTA_API_UNAVAILABLE');
+        const apiKey = process.env.BOSTA_API_KEY;
+        if (isLiveCredential(apiKey)) {
+            const slotMap = {
+                morning: '10:00 to 13:00',
+                afternoon: '13:00 to 16:00',
+                evening: '16:00 to 19:00',
+            };
+            const res = await fetch(`${BOSTA_API_BASE}/pickups`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: apiKey.trim(),
+                },
+                body: JSON.stringify({
+                    scheduledDate: input.pickupDate,
+                    scheduledTimeSlot: slotMap[input.timeWindow] || '10:00 to 13:00',
+                    contactPerson: {
+                        name: 'Matjary Merchant Warehouse',
+                        phone: input.warehouseAddress.contactPhone,
+                    },
+                    notes: input.notes || `Packages: ${input.packageCount}`,
+                }),
+            });
+            if (res.ok) {
+                const data = (await res.json());
+                return {
+                    pickupId: String(data.data?._id ?? data._id ?? `PKP-BST-${Date.now()}`),
+                    carrierName: this.carrierName,
+                    scheduledDate: input.pickupDate,
+                    status: 'confirmed',
+                };
+            }
+        }
         return {
             pickupId: `PKP-BST-${Math.floor(100000 + Math.random() * 900000)}`,
             carrierName: this.carrierName,
@@ -389,6 +836,7 @@ class JntExpressCourierAdapter {
     }
 }
 exports.JntExpressCourierAdapter = JntExpressCourierAdapter;
+const META_GRAPH_API_BASE = 'https://graph.facebook.com/v21.0';
 class WhatsAppCloudAdapter {
     simulateOutage = false;
     setOutageMode(outage) {
@@ -403,6 +851,85 @@ class WhatsAppCloudAdapter {
     async sendMessage(req) {
         if (this.simulateOutage || !req.recipientPhone.startsWith('+20')) {
             return { messageId: `wamid.fail.${Date.now()}`, status: 'failed', providerUsed: 'meta_whatsapp_cloud' };
+        }
+        const accessToken = req.credentials?.accessToken || process.env.WHATSAPP_TOKEN;
+        const phoneNumberId = req.credentials?.phoneNumberId || process.env.WHATSAPP_PHONE_ID;
+        if (isLiveCredential(accessToken) && phoneNumberId && /^\d+$/.test(phoneNumberId.trim())) {
+            const toMsisdn = req.recipientPhone.replace(/^\+/, '');
+            let messagePayload;
+            if (req.interactiveButtons && req.interactiveButtons.length > 0) {
+                messagePayload = {
+                    messaging_product: 'whatsapp',
+                    recipient_type: 'individual',
+                    to: toMsisdn,
+                    type: 'interactive',
+                    interactive: {
+                        type: 'button',
+                        body: {
+                            text: req.messageText || 'يرجى تأكيد طلبك من متجري:',
+                        },
+                        action: {
+                            buttons: req.interactiveButtons.slice(0, 3).map((btn) => ({
+                                type: 'reply',
+                                reply: {
+                                    id: btn.id.slice(0, 256),
+                                    title: btn.title.slice(0, 20),
+                                },
+                            })),
+                        },
+                    },
+                };
+            }
+            else if (req.templateName && !req.messageText) {
+                const parameters = Object.values(req.templateVariables || {}).map((val) => ({
+                    type: 'text',
+                    text: String(val),
+                }));
+                messagePayload = {
+                    messaging_product: 'whatsapp',
+                    to: toMsisdn,
+                    type: 'template',
+                    template: {
+                        name: req.templateName,
+                        language: { code: req.templateLanguage || 'ar' },
+                        ...(parameters.length > 0 ? { components: [{ type: 'body', parameters }] } : {}),
+                    },
+                };
+            }
+            else {
+                messagePayload = {
+                    messaging_product: 'whatsapp',
+                    recipient_type: 'individual',
+                    to: toMsisdn,
+                    type: 'text',
+                    text: {
+                        preview_url: true,
+                        body: req.messageText || '',
+                    },
+                };
+            }
+            try {
+                const res = await fetch(`${META_GRAPH_API_BASE}/${phoneNumberId.trim()}/messages`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken.trim()}`,
+                    },
+                    body: JSON.stringify(messagePayload),
+                });
+                if (!res.ok) {
+                    return { messageId: `wamid.fail.${Date.now()}`, status: 'failed', providerUsed: 'meta_whatsapp_cloud' };
+                }
+                const data = (await res.json());
+                return {
+                    messageId: data.messages?.[0]?.id || `wamid.${(0, node_crypto_1.randomUUID)()}`,
+                    status: 'sent',
+                    providerUsed: 'meta_whatsapp_cloud',
+                };
+            }
+            catch {
+                return { messageId: `wamid.fail.${Date.now()}`, status: 'failed', providerUsed: 'meta_whatsapp_cloud' };
+            }
         }
         return {
             messageId: `wamid.${Buffer.from(`${req.storeId}:${Date.now()}:${(0, node_crypto_1.randomUUID)().slice(0, 6)}`).toString('base64')}`,
@@ -639,6 +1166,61 @@ class EtaEInvoiceAdapter {
             submissionUuid: `ETA-${(0, node_crypto_1.randomUUID)()}`,
             status: 'valid',
         };
+    }
+    /**
+     * Submits a 14% VAT E-Invoice directly to the Egyptian Tax Authority (ETA) OAuth2 + Document Submissions API
+     * when live ETA_CLIENT_ID and ETA_CLIENT_SECRET credentials are configured (Milestone 4.2).
+     */
+    async submitInvoiceLive(payload, options) {
+        const clientId = options?.clientId || process.env.ETA_CLIENT_ID;
+        const clientSecret = options?.clientSecret || process.env.ETA_CLIENT_SECRET;
+        const isPreprod = process.env.ETA_ENVIRONMENT === 'preprod';
+        if (isLiveCredential(clientSecret) && clientId) {
+            const idBase = isPreprod ? 'https://id.preprod.eta.gov.eg' : 'https://id.eta.gov.eg';
+            const apiBase = isPreprod
+                ? 'https://api.preprod.invoicing.eta.gov.eg'
+                : 'https://api.invoicing.eta.gov.eg';
+            const tokenRes = await fetch(`${idBase}/connect/token`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    grant_type: 'client_credentials',
+                    client_id: clientId.trim(),
+                    client_secret: clientSecret.trim(),
+                    scope: 'InvoicingAPI',
+                }).toString(),
+            });
+            if (!tokenRes.ok) {
+                throw new Error(`ETA_AUTH_FAILED_${tokenRes.status}`);
+            }
+            const tokenJson = (await tokenRes.json());
+            if (!tokenJson.access_token) {
+                throw new Error('ETA_ACCESS_TOKEN_MISSING');
+            }
+            const subRes = await fetch(`${apiBase}/api/v1/documentsubmissions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${tokenJson.access_token}`,
+                },
+                body: JSON.stringify({ documents: [payload] }),
+            });
+            if (!subRes.ok) {
+                throw new Error(`ETA_SUBMISSION_FAILED_${subRes.status}`);
+            }
+            const subJson = (await subRes.json());
+            if (subJson.rejectedDocuments && subJson.rejectedDocuments.length > 0 && !subJson.acceptedDocuments?.length) {
+                return {
+                    submissionUuid: subJson.submissionId || `ETA-REJ-${(0, node_crypto_1.randomUUID)()}`,
+                    status: 'rejected',
+                };
+            }
+            return {
+                submissionUuid: subJson.acceptedDocuments?.[0]?.uuid || subJson.submissionId || `ETA-${(0, node_crypto_1.randomUUID)()}`,
+                status: 'submitted',
+            };
+        }
+        return this.submitInvoice(payload, options?.tokenPin || '123456');
     }
 }
 exports.EtaEInvoiceAdapter = EtaEInvoiceAdapter;

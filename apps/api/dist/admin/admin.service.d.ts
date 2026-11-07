@@ -150,6 +150,7 @@ export declare class AdminService {
         expiresAt?: string;
     }): DbPlatformAnnouncement;
     listPlatformAnnouncements(activeOnly?: boolean): DbPlatformAnnouncement[];
+    listAuditLogs(limit?: number): import("@matjary/database").DbAuditLog[];
     private assertMandatoryReason;
 }
 //# sourceMappingURL=admin.service.d.ts.map

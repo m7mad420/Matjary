@@ -6,6 +6,12 @@ import { AdminService } from './admin.service.js';
 export declare class AdminController {
     private readonly admin;
     constructor(admin: AdminService);
+    getSession(req: ApiRequest): {
+        authenticated: boolean;
+        admin: import("../core/types.js").AdminPrincipal | undefined;
+        serverTime: string;
+    };
+    listAuditLogs(limit?: string): import("@matjary/database").DbAuditLog[];
     listTenants(search?: string, planCode?: string, status?: string, category?: string, minGmv?: string): {
         store: import("@matjary/database").DbStore;
         subscription: import("@matjary/database").DbSubscription | undefined;

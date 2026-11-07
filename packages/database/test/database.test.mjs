@@ -56,3 +56,42 @@ test('Atomic stock reservation prevents overselling', () => {
   assert.equal(db.variants.get(variantId).stockQty, 25);
 });
 
+test('MatjaryDatabase serializeSnapshot and hydrateSnapshot preserve multi-tenant state across restarts', () => {
+  const sourceDb = new MatjaryDatabase(true);
+  sourceDb.isPublicSignupEnabled = true;
+  sourceDb.stores.set('store-persist-1', {
+    id: 'store-persist-1',
+    name: 'متجر النيل',
+    subdomain: 'nile-store',
+    status: 'active',
+    category: 'fashion',
+    defaultLanguage: 'ar',
+    enabledLanguages: ['ar', 'en'],
+    currency: 'EGP',
+    timezone: 'Africa/Cairo',
+    whatsappNumber: '+201099887766',
+    maintenanceMode: false,
+    nextOrderNumber: 1050,
+    settings: sourceDb.stores.values().next().value.settings,
+    checklist: {
+      firstProductAdded: true,
+      shippingConfigured: true,
+      paymentConfigured: true,
+      themeCustomized: true,
+      whatsappConnected: true,
+      storeLaunched: true,
+    },
+    createdAt: new Date().toISOString(),
+  });
+
+  const snapshotJson = JSON.stringify(sourceDb.serializeSnapshot());
+  const restoredDb = new MatjaryDatabase(false);
+  assert.equal(restoredDb.stores.size, 0);
+
+  restoredDb.hydrateSnapshot(JSON.parse(snapshotJson));
+  assert.equal(restoredDb.isPublicSignupEnabled, true);
+  assert.equal(restoredDb.stores.get('store-persist-1')?.subdomain, 'nile-store');
+  assert.equal(restoredDb.stores.get('store-persist-1')?.nextOrderNumber, 1050);
+});
+
+

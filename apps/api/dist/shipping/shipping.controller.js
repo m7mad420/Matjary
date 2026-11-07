@@ -66,7 +66,30 @@ let ShippingController = class ShippingController {
         return this.shipping.fulfillOrderPartial(req.storeId, req.user.id, body.orderId, body);
     }
     bostaWebhook(body) {
-        return this.shipping.handleCourierWebhook(body);
+        // Normalize native Bosta webhook ({ trackingNumber, state: { value, code }, timeStamp }) or internal payload
+        const awbNumber = String(body.awbNumber ?? body.trackingNumber ?? body._id ?? '');
+        let status = body.status;
+        if (!status && body.state) {
+            const stateVal = String(body.state?.value ?? body.state ?? '').toLowerCase();
+            if (stateVal.includes('delivered'))
+                status = 'delivered';
+            else if (stateVal.includes('out') || stateVal.includes('hub'))
+                status = 'out_for_delivery';
+            else if (stateVal.includes('return'))
+                status = 'returned';
+            else if (stateVal.includes('exception') || stateVal.includes('fail'))
+                status = 'failed_attempt';
+            else if (stateVal.includes('pickup') || stateVal.includes('received'))
+                status = 'picked_up';
+            else
+                status = 'in_transit';
+        }
+        return this.shipping.handleCourierWebhook({
+            awbNumber,
+            status: status || 'in_transit',
+            descriptionAr: body.descriptionAr,
+            timestamp: body.timestamp ?? body.timeStamp,
+        });
     }
 };
 exports.ShippingController = ShippingController;
@@ -219,8 +242,8 @@ __decorate([
 ], ShippingController.prototype, "fulfillPartial", null);
 __decorate([
     (0, auth_decorators_js_1.Public)(),
-    (0, common_1.Post)('webhooks/bosta'),
-    (0, swagger_1.ApiOperation)({ summary: 'Ingest Bosta courier tracking webhook' }),
+    (0, common_1.Post)(['webhooks/bosta', 'webhook/bosta']),
+    (0, swagger_1.ApiOperation)({ summary: 'Ingest Bosta courier tracking webhook (native Bosta v2 & normalized payloads)' }),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),

@@ -90,12 +90,7 @@ export declare class ShippingController {
         shipment: import("@matjary/database").DbShipment;
         order: import("@matjary/database").DbOrder;
     }>;
-    bostaWebhook(body: {
-        awbNumber: string;
-        status: 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed_attempt' | 'returned';
-        descriptionAr?: string;
-        timestamp?: string;
-    }): Promise<{
+    bostaWebhook(body: Record<string, any>): Promise<{
         awbNumber: string;
         shipmentStatus: string;
         orderId: string;

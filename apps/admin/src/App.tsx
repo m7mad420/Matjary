@@ -2,6 +2,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { AdminProvider, useAdmin } from './state/AdminContext';
 import { AdminHeader } from './components/AdminHeader';
 import { AdminAuditLogModal } from './views/AdminAuditLogModal';
+import { AdminLoginGate } from './views/AdminLoginGate';
 import { MetricsOverviewTab } from './views/MetricsOverviewTab';
 import { TenantsManagementTab } from './views/TenantsManagementTab';
 import { PlansAndFlagsTab } from './views/PlansAndFlagsTab';
@@ -11,7 +12,11 @@ import { SubscriptionPaymentsTab } from './views/SubscriptionPaymentsTab';
 import { BetaLaunchTab } from './views/BetaLaunchTab';
 
 function AdminConsoleWorkspace() {
-  const { activeTab, toast, tr } = useAdmin();
+  const { isAuthenticated, activeTab, toast, tr } = useAdmin();
+
+  if (!isAuthenticated) {
+    return <AdminLoginGate />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">

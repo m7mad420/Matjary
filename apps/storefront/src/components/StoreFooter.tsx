@@ -209,15 +209,18 @@ export function StoreFooter() {
             {isAr ? 'جميع الحقوق محفوظة — الأسعار بالجنيه المصري شاملة ضريبة القيمة المضافة ١٤٪.' : 'All rights reserved — Prices in EGP inclusive of 14% VAT.'}
           </p>
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-slate-200 font-semibold shadow-sm">
+          <Link
+            href="/platform"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 hover:border-emerald-400 text-slate-200 font-semibold shadow-sm transition group"
+          >
             <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
             <span>
               {isAr ? 'مشغل بواسطة منصة ' : 'Powered by '}
-              <strong className="text-emerald-400">
-                {isAr ? 'متجري (Matjary)' : 'Matjary'}
+              <strong className="text-emerald-400 group-hover:text-emerald-300">
+                {isAr ? 'متجري — أنشئ متجرك مجاناً (٠٪ عمولة) ↗' : 'Matjary — Launch Your Store (0% Fee) ↗'}
               </strong>
             </span>
-          </div>
+          </Link>
         </div>
       </div>
     </footer>

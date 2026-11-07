@@ -1,3 +1,4 @@
+import type { Response } from 'express';
 import { type ApiRequest } from '../core/types.js';
 import { WhatsappService } from './whatsapp.service.js';
 export declare class WhatsappController {
@@ -51,7 +52,10 @@ export declare class WhatsappController {
         overageMessages: number;
         extraCostPiastersMonth: number;
     };
-    ingestWebhook(req: ApiRequest, body: unknown): Promise<{
+    verifyMetaWebhook(mode: string | undefined, verifyToken: string | undefined, challenge: string | undefined, res: Response): void;
+    ingestWebhook(req: ApiRequest & {
+        rawBody?: Buffer;
+    }, body: unknown): Promise<{
         processed: number;
         results: Record<string, unknown>[];
     }>;

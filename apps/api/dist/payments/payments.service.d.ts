@@ -62,11 +62,34 @@ export declare class PaymentsService {
     }>;
     /**
      * HMAC-SHA512 verified, idempotent Paymob webhook callback reconciliation (FR-PAY-012, COM-003).
+     * Supports both Matjary normalized webhook JSON and native Paymob Accept { type, obj } callbacks
+     * (including SaaS subscription renewals and card tokenization).
      */
     handlePaymobWebhook(rawPayload: string, hmacSignature: string, explicitStoreId?: string): Promise<{
+        tokenized: boolean;
+        storeId: string | undefined;
+        subscriptionHandled?: undefined;
+        status?: undefined;
+        idempotentDuplicate?: undefined;
+        paymentId?: undefined;
+        orderStatus?: undefined;
+        paymentStatus?: undefined;
+    } | {
+        subscriptionHandled: boolean;
+        storeId: string;
+        status: "active" | "suspended" | "trialing" | "past_due" | "cancelled";
+        tokenized?: undefined;
+        idempotentDuplicate?: undefined;
+        paymentId?: undefined;
+        orderStatus?: undefined;
+        paymentStatus?: undefined;
+    } | {
         idempotentDuplicate: boolean;
         paymentId: string;
         status: "pending" | "failed" | "paid" | "refunded" | "awaiting_manual_verification" | "partially_refunded";
+        tokenized?: undefined;
+        storeId?: undefined;
+        subscriptionHandled?: undefined;
         orderStatus?: undefined;
         paymentStatus?: undefined;
     } | {
@@ -75,6 +98,9 @@ export declare class PaymentsService {
         status: "failed" | "paid";
         orderStatus: string;
         paymentStatus: string;
+        tokenized?: undefined;
+        storeId?: undefined;
+        subscriptionHandled?: undefined;
     }>;
     /**
      * Full and partial refunds via Paymob API or manual refund record (FR-PAY-014).
@@ -88,6 +114,7 @@ export declare class PaymentsService {
     findPaymentByOrder(storeId: string, orderId: string): DbPayment | undefined;
     listPayments(storeId: string): DbPayment[];
     private findPaymentByProviderRef;
+    private resolveMerchantPaymobCredentials;
     private resolvePaymobHmacSecret;
     /**
      * Connects merchant's Kashier payment gateway credentials (FR-PAY-005 ext).

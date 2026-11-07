@@ -31,6 +31,7 @@ import {
   INITIAL_SUBSCRIPTION_LEDGER,
   INITIAL_TENANTS,
 } from './adminSeedData';
+import { adminApiClient, type AdminOperatorSession } from '../services/adminApiClient';
 
 interface AdminPermissions {
   canSuspendOrModerate: boolean;
@@ -40,6 +41,12 @@ interface AdminPermissions {
 }
 
 interface AdminContextValue {
+  isAuthenticated: boolean;
+  connectionMode: 'live_api' | 'local_sandbox' | 'unauthenticated';
+  operatorEmail: string;
+  signInOperator: (token: string, twoFactorCode: string, allowOfflineFallback?: boolean) => Promise<void>;
+  signOutOperator: () => void;
+  refreshLiveSnapshot: () => Promise<void>;
   locale: SupportedLocale;
   setLocale: (loc: SupportedLocale) => void;
   tr: (ar: string, en: string) => string;
@@ -90,8 +97,13 @@ const ROLE_EMAILS: Record<AdminRole, string> = {
 };
 
 export function AdminProvider({ children }: { children: ReactNode }) {
+  const [operatorSession, setOperatorSession] = useState<AdminOperatorSession | null>(() =>
+    adminApiClient.getSession(),
+  );
   const [locale, setLocale] = useState<SupportedLocale>('ar');
-  const [adminRole, setAdminRole] = useState<AdminRole>('Super Admin');
+  const [adminRole, setAdminRole] = useState<AdminRole>(
+    () => adminApiClient.getSession()?.role ?? 'Super Admin',
+  );
   const [activeTab, setActiveTab] = useState<AdminTabId>('metrics');
   const [toast, setToast] = useState<string | null>(null);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
@@ -113,6 +125,51 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [betaMerchants, setBetaMerchants] = useState<BetaCohortMerchant[]>(INITIAL_BETA_COHORT);
   const [feedbackTickets, setFeedbackTickets] = useState<FeedbackTicket[]>(INITIAL_FEEDBACK_TICKETS);
   const [isPublicSignupActive, setIsPublicSignupActive] = useState<boolean>(true);
+
+  const refreshLiveSnapshot = useCallback(async () => {
+    const active = adminApiClient.getSession();
+    if (!active || active.mode !== 'live_api') return;
+    const snap = await adminApiClient.fetchSnapshot();
+    if (snap.tenants.length > 0) setTenants(snap.tenants);
+    if (snap.invoices.length > 0) setSubscriptionLedger(snap.invoices);
+    if (snap.moderationQueue.length > 0) setModerationQueue(snap.moderationQueue);
+    if (snap.auditLogs.length > 0) setAuditLog(snap.auditLogs);
+  }, []);
+
+  useEffect(() => {
+    if (operatorSession?.mode === 'live_api') {
+      void refreshLiveSnapshot();
+    }
+  }, [operatorSession, refreshLiveSnapshot]);
+
+  const signInOperator = useCallback(
+    async (token: string, twoFactorCode: string, allowOfflineFallback = false) => {
+      try {
+        const session = await adminApiClient.signInLive(token, twoFactorCode);
+        setOperatorSession(session);
+        setAdminRole(session.role);
+        const snap = await adminApiClient.fetchSnapshot();
+        if (snap.tenants.length > 0) setTenants(snap.tenants);
+        if (snap.invoices.length > 0) setSubscriptionLedger(snap.invoices);
+        if (snap.moderationQueue.length > 0) setModerationQueue(snap.moderationQueue);
+        if (snap.auditLogs.length > 0) setAuditLog(snap.auditLogs);
+      } catch (liveErr) {
+        if (allowOfflineFallback) {
+          const sandboxSession = adminApiClient.signInOfflineSandbox(token, twoFactorCode);
+          setOperatorSession(sandboxSession);
+          setAdminRole(sandboxSession.role);
+          return;
+        }
+        throw liveErr;
+      }
+    },
+    [],
+  );
+
+  const signOutOperator = useCallback(() => {
+    adminApiClient.clearSession();
+    setOperatorSession(null);
+  }, []);
 
   useEffect(() => {
     const dir = getLocaleDirection(locale);
@@ -199,8 +256,18 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     [recordAdminAudit, showToast],
   );
 
+  const isAuthenticated = Boolean(operatorSession);
+  const connectionMode = operatorSession?.mode ?? 'unauthenticated';
+  const operatorEmail = operatorSession?.email ?? ROLE_EMAILS[adminRole];
+
   const value = useMemo<AdminContextValue>(
     () => ({
+      isAuthenticated,
+      connectionMode,
+      operatorEmail,
+      signInOperator,
+      signOutOperator,
+      refreshLiveSnapshot,
       locale,
       setLocale,
       tr,
@@ -240,16 +307,22 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       auditLog,
       auditModalOpen,
       betaMerchants,
+      connectionMode,
       convertBetaCohort,
       featureFlags,
       feedbackTickets,
+      isAuthenticated,
       isPublicSignupActive,
       locale,
       moderationQueue,
+      operatorEmail,
       permissions,
       plans,
       recordAdminAudit,
+      refreshLiveSnapshot,
       showToast,
+      signInOperator,
+      signOutOperator,
       subscriptionLedger,
       tenants,
       toast,

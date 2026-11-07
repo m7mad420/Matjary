@@ -23,6 +23,16 @@ let AdminController = class AdminController {
     constructor(admin) {
         this.admin = admin;
     }
+    getSession(req) {
+        return {
+            authenticated: true,
+            admin: req.admin,
+            serverTime: new Date().toISOString(),
+        };
+    }
+    listAuditLogs(limit) {
+        return this.admin.listAuditLogs(limit ? Number(limit) : 100);
+    }
     listTenants(search, planCode, status, category, minGmv) {
         return this.admin.listTenants({
             search,
@@ -100,6 +110,24 @@ let AdminController = class AdminController {
     }
 };
 exports.AdminController = AdminController;
+__decorate([
+    (0, common_1.Get)('session'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support', 'finance', 'compliance'),
+    (0, swagger_1.ApiOperation)({ summary: 'Verify Platform Admin operator token + 2FA session & return active RBAC role' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getSession", null);
+__decorate([
+    (0, common_1.Get)('audit-logs'),
+    (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support', 'finance', 'compliance'),
+    (0, swagger_1.ApiOperation)({ summary: 'List immutable platform audit logs (FR-ADM-011)' }),
+    __param(0, (0, common_1.Query)('limit')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "listAuditLogs", null);
 __decorate([
     (0, common_1.Get)('tenants'),
     (0, auth_decorators_js_1.AdminRoles)('super_admin', 'support', 'finance', 'compliance'),

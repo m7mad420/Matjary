@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, OnModuleDestroy, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { MatjaryDatabase, type DbAuditLog, type DbStore } from '@matjary/database';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import {
+  MatjaryDatabase,
+  type DbAuditLog,
+  type DbStore,
+  type MatjaryStateSnapshot,
+} from '@matjary/database';
 import { ProviderAdapterRegistry } from '@matjary/integrations-contracts';
 
 export interface PlatformGlobalConfig {
@@ -14,16 +21,28 @@ export interface PlatformGlobalConfig {
   enabledPaymentGateways: string[];
 }
 
+interface PersistedEnvelope {
+  snapshot: MatjaryStateSnapshot;
+  globalConfig?: Partial<PlatformGlobalConfig>;
+}
+
 @Injectable()
-export class DatabaseService {
+export class DatabaseService implements OnModuleDestroy {
   readonly db: MatjaryDatabase;
   readonly adapters: ProviderAdapterRegistry;
+  private readonly stateFilePath?: string;
+  private saveTimer?: ReturnType<typeof setTimeout>;
+  private periodicFlushTimer?: ReturnType<typeof setInterval>;
+
   globalConfig: PlatformGlobalConfig = {
     defaultTrialDays: 14,
     gracePeriodDays: 7,
-    adminIpAllowlist: [],
-    adminTwoFactorSecretCode: '246810',
-    whatsappWebhookAppSecret: process.env.WA_APP_SECRET || 'matjary-wa-app-secret',
+    adminIpAllowlist: process.env.ADMIN_IP_ALLOWLIST
+      ? process.env.ADMIN_IP_ALLOWLIST.split(',').map((s) => s.trim()).filter(Boolean)
+      : [],
+    adminTwoFactorSecretCode: process.env.ADMIN_2FA_CODE || '246810',
+    whatsappWebhookAppSecret:
+      process.env.WA_APP_SECRET || process.env.WHATSAPP_APP_SECRET || 'matjary-wa-app-secret',
     platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-paymob-hmac',
     enabledCouriers: ['bosta'],
     enabledPaymentGateways: ['paymob'],
@@ -31,9 +50,99 @@ export class DatabaseService {
 
   constructor(@Optional() customDb?: MatjaryDatabase, @Optional() customAdapters?: ProviderAdapterRegistry) {
     const isProduction = process.env.NODE_ENV === 'production';
-    const seedDemo = !isProduction && process.env.SEED_DEMO !== 'false';
+    const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+    const seedDemo =
+      process.env.SEED_DEMO === 'true' || (!isProduction && process.env.SEED_DEMO !== 'false');
+
     this.db = customDb ?? new MatjaryDatabase(seedDemo);
     this.adapters = customAdapters ?? new ProviderAdapterRegistry();
+
+    const persistenceDisabled = process.env.MATJARY_DISABLE_PERSISTENCE === 'true';
+    const configuredStateFile =
+      process.env.MATJARY_STATE_FILE || (isProduction && !customDb && !isTest ? './data/matjary-state.json' : undefined);
+
+    if (configuredStateFile && !persistenceDisabled && !customDb) {
+      this.stateFilePath = resolve(configuredStateFile);
+      this.loadPersistedState();
+
+      this.periodicFlushTimer = setInterval(() => {
+        this.saveStateNow();
+      }, 10_000);
+      this.periodicFlushTimer.unref?.();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+    }
+    if (this.periodicFlushTimer) {
+      clearInterval(this.periodicFlushTimer);
+      this.periodicFlushTimer = undefined;
+    }
+    this.saveStateNow();
+  }
+
+  private loadPersistedState(): void {
+    if (!this.stateFilePath) return;
+    try {
+      if (!existsSync(this.stateFilePath)) {
+        // Persist initial state so the data directory is verified writable immediately
+        this.saveStateNow();
+        return;
+      }
+      const raw = readFileSync(this.stateFilePath, 'utf8');
+      const parsed = JSON.parse(raw) as PersistedEnvelope | MatjaryStateSnapshot;
+      if ('snapshot' in parsed && parsed.snapshot) {
+        this.db.hydrateSnapshot(parsed.snapshot);
+        if (parsed.globalConfig) {
+          this.globalConfig = {
+            ...this.globalConfig,
+            ...parsed.globalConfig,
+            // Always prefer explicit runtime secrets from environment variables
+            whatsappWebhookAppSecret:
+              process.env.WA_APP_SECRET ||
+              process.env.WHATSAPP_APP_SECRET ||
+              parsed.globalConfig.whatsappWebhookAppSecret ||
+              this.globalConfig.whatsappWebhookAppSecret,
+            platformPaymobHmacSecret:
+              process.env.PAYMOB_HMAC_SECRET ||
+              parsed.globalConfig.platformPaymobHmacSecret ||
+              this.globalConfig.platformPaymobHmacSecret,
+          };
+        }
+      } else {
+        this.db.hydrateSnapshot(parsed as MatjaryStateSnapshot);
+      }
+    } catch (err) {
+      console.error(`[MatjaryPersistence] Failed to load state from ${this.stateFilePath}:`, err);
+    }
+  }
+
+  scheduleSave(): void {
+    if (!this.stateFilePath || this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      this.saveStateNow();
+    }, 250);
+    this.saveTimer.unref?.();
+  }
+
+  saveStateNow(): void {
+    if (!this.stateFilePath) return;
+    try {
+      mkdirSync(dirname(this.stateFilePath), { recursive: true });
+      const envelope: PersistedEnvelope = {
+        snapshot: this.db.serializeSnapshot(),
+        globalConfig: this.globalConfig,
+      };
+      const tmpFile = `${this.stateFilePath}.tmp`;
+      writeFileSync(tmpFile, JSON.stringify(envelope), 'utf8');
+      renameSync(tmpFile, this.stateFilePath);
+    } catch (err) {
+      console.error(`[MatjaryPersistence] Failed to persist state to ${this.stateFilePath}:`, err);
+    }
   }
 
   getStoreOrThrow(storeId: string): DbStore {
@@ -110,10 +219,13 @@ export class DatabaseService {
       createdAt: new Date().toISOString(),
     };
     this.db.outboxEvents.push(evt);
+    this.scheduleSave();
     return evt;
   }
 
   recordAudit(entry: Omit<DbAuditLog, 'id' | 'createdAt'>): DbAuditLog {
-    return this.db.recordAudit(entry);
+    const log = this.db.recordAudit(entry);
+    this.scheduleSave();
+    return log;
   }
 }

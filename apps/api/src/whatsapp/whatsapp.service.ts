@@ -366,13 +366,16 @@ export class WhatsappService {
             ]
         : undefined;
 
+    const wabaCreds = this.resolveWabaCredentials(storeId, conn);
     const sendRes = await this.database.adapters.whatsapp.sendMessage({
       storeId,
       recipientPhone: order.customerPhone,
       templateName: tpl.name,
+      templateLanguage: tpl.language,
       templateVariables: vars,
       interactiveButtons,
       messageText: renderedBody,
+      credentials: wabaCreds,
     });
 
     const costPiasters =
@@ -502,19 +505,92 @@ export class WhatsappService {
       throw new UnauthorizedException('Invalid WhatsApp X-Hub-Signature-256 signature');
     }
 
-    const payload = JSON.parse(rawPayload) as {
-      storeId?: string;
-      wabaId?: string;
-      statuses?: Array<{ waMessageId: string; status: 'sent' | 'delivered' | 'read' | 'failed' }>;
-      messages?: Array<{
-        waMessageId?: string;
-        from: string;
-        text?: string;
-        buttonReply?: { id?: string; title?: string };
-      }>;
+    const rawParsed = JSON.parse(rawPayload) as Record<string, any>;
+
+    // Normalize both Meta Graph API v21.0 `{ object: 'whatsapp_business_account', entry: [...] }`
+    // and Matjary simplified `{ storeId, wabaId, statuses, messages }` webhook envelopes
+    let resolvedWabaId: string | undefined =
+      typeof rawParsed.wabaId === 'string' ? rawParsed.wabaId : undefined;
+    let resolvedPhoneNumberId: string | undefined;
+    const normalizedStatuses: Array<{
+      waMessageId: string;
+      status: 'sent' | 'delivered' | 'read' | 'failed';
+    }> = Array.isArray(rawParsed.statuses) ? [...rawParsed.statuses] : [];
+    const normalizedMessages: Array<{
+      waMessageId?: string;
+      from: string;
+      text?: string;
+      buttonReply?: { id?: string; title?: string };
+    }> = Array.isArray(rawParsed.messages) ? [...rawParsed.messages] : [];
+
+    if (Array.isArray(rawParsed.entry)) {
+      for (const entry of rawParsed.entry) {
+        if (!resolvedWabaId && entry?.id) {
+          resolvedWabaId = String(entry.id);
+        }
+        if (Array.isArray(entry?.changes)) {
+          for (const change of entry.changes) {
+            const val = change?.value;
+            if (!val) continue;
+            if (!resolvedPhoneNumberId && val.metadata?.phone_number_id) {
+              resolvedPhoneNumberId = String(val.metadata.phone_number_id);
+            }
+            if (Array.isArray(val.statuses)) {
+              for (const st of val.statuses) {
+                if (st?.id && st?.status) {
+                  normalizedStatuses.push({
+                    waMessageId: String(st.id),
+                    status: st.status,
+                  });
+                }
+              }
+            }
+            if (Array.isArray(val.messages)) {
+              for (const msg of val.messages) {
+                const fromPhone = String(msg?.from || '');
+                if (!fromPhone) continue;
+                const buttonReply = msg?.interactive?.button_reply
+                  ? {
+                      id: String(msg.interactive.button_reply.id || ''),
+                      title: String(msg.interactive.button_reply.title || ''),
+                    }
+                  : msg?.button
+                    ? {
+                        id: String(msg.button.payload || ''),
+                        title: String(msg.button.text || ''),
+                      }
+                    : undefined;
+                const textBody =
+                  typeof msg?.text?.body === 'string'
+                    ? msg.text.body
+                    : typeof msg?.text === 'string'
+                      ? msg.text
+                      : undefined;
+                normalizedMessages.push({
+                  waMessageId: msg?.id ? String(msg.id) : undefined,
+                  from: fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`,
+                  text: textBody,
+                  buttonReply,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const payload = {
+      storeId: typeof rawParsed.storeId === 'string' ? rawParsed.storeId : undefined,
+      wabaId: resolvedWabaId,
+      statuses: normalizedStatuses,
+      messages: normalizedMessages,
     };
 
-    const storeId = this.resolveStoreIdFromWebhook(payload.storeId, payload.wabaId);
+    const storeId = this.resolveStoreIdFromWebhook(
+      payload.storeId,
+      payload.wabaId,
+      resolvedPhoneNumberId,
+    );
     const results: Array<Record<string, unknown>> = [];
 
     // 1. Delivery & Read status updates (FR-WAP-012)
@@ -977,13 +1053,39 @@ export class WhatsappService {
     return overage;
   }
 
-  private resolveStoreIdFromWebhook(explicitStoreId?: string, wabaId?: string): string | undefined {
+  private resolveWabaCredentials(storeId: string, conn?: DbWaConnection) {
+    const enc = this.database.db.credentials.get(`${storeId}:whatsapp:meta_cloud`);
+    if (!enc) {
+      return conn ? { phoneNumberId: conn.phoneNumberId } : undefined;
+    }
+    try {
+      const dec = this.database.db.vault.decrypt(enc);
+      return {
+        accessToken: typeof dec.accessToken === 'string' ? dec.accessToken : undefined,
+        phoneNumberId:
+          typeof dec.phoneNumberId === 'string' ? dec.phoneNumberId : conn?.phoneNumberId,
+      };
+    } catch {
+      return conn ? { phoneNumberId: conn.phoneNumberId } : undefined;
+    }
+  }
+
+  private resolveStoreIdFromWebhook(
+    explicitStoreId?: string,
+    wabaId?: string,
+    phoneNumberId?: string,
+  ): string | undefined {
     if (explicitStoreId && this.database.db.stores.has(explicitStoreId)) {
       return explicitStoreId;
     }
     if (wabaId) {
       for (const conn of this.database.db.waConnections.values()) {
         if (conn.wabaId === wabaId) return conn.storeId;
+      }
+    }
+    if (phoneNumberId) {
+      for (const conn of this.database.db.waConnections.values()) {
+        if (conn.phoneNumberId === phoneNumberId) return conn.storeId;
       }
     }
     return undefined;

@@ -48,3 +48,8 @@ crash.log
 *.tfvars
 !example.tfvars
 
+# Runtime state snapshots
+data/
+apps/api/data/
+
+

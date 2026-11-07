@@ -150,6 +150,7 @@ export declare class WhatsappService {
         reason?: undefined;
     }>;
     private meterWhatsappMessage;
+    private resolveWabaCredentials;
     private resolveStoreIdFromWebhook;
     private findPendingCodOrder;
     /**

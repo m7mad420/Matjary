@@ -1336,6 +1336,23 @@ export declare class MatjaryDatabase {
         properties: Record<string, unknown>;
         id: string;
     };
+    private static readonly MAP_KEYS;
+    private static readonly ARRAY_KEYS;
+    /**
+     * Exports all multi-tenant collections into a JSON-serializable snapshot for durable disk/Postgres persistence.
+     */
+    serializeSnapshot(): MatjaryStateSnapshot;
+    /**
+     * Restores all multi-tenant collections from a persisted JSON snapshot.
+     */
+    hydrateSnapshot(snapshot: Partial<MatjaryStateSnapshot>): void;
+}
+export interface MatjaryStateSnapshot {
+    version: number;
+    savedAt: string;
+    isPublicSignupEnabled: boolean;
+    maps: Record<string, Array<[string, unknown]>>;
+    arrays: Record<string, unknown[]>;
 }
 export declare const defaultDb: MatjaryDatabase;
 //# sourceMappingURL=index.d.ts.map

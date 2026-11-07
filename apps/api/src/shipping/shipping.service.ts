@@ -692,12 +692,25 @@ export class ShippingService {
     return { shipment, order };
   }
 
-  private buildShipmentRequest(storeId: string, order: DbOrder, notes?: string) {
+  private buildShipmentRequest(storeId: string, order: DbOrder, notes?: string, carrier = 'bosta') {
     const addr = order.shippingAddress;
     const gov = getGovernorateById(String(addr.governorateId ?? 'eg-cai'));
     const city = gov ? getCityById(gov.id, String(addr.cityId ?? '')) : undefined;
     const codAmountPiasters =
       order.paymentMethod === 'cod' && order.paymentStatus !== 'paid' ? order.totalPiasters : 0;
+
+    let apiKey: string | undefined;
+    const credRecord = this.database.db.credentials.get(`${storeId}:courier:${carrier}`);
+    if (credRecord) {
+      try {
+        const dec = this.database.db.vault.decrypt(credRecord);
+        if (typeof dec.apiKey === 'string') {
+          apiKey = dec.apiKey;
+        }
+      } catch {
+        // Vault decryption already checked upstream in createShipment
+      }
+    }
 
     return {
       storeId,
@@ -711,6 +724,7 @@ export class ShippingService {
         .join(', '),
       codAmountPiasters,
       notes: notes ?? order.notes,
+      apiKey,
     };
   }
 

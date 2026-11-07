@@ -1,66 +1,67 @@
-# Matjary Deployment Guide: Railway & Render (Managed PaaS)
+# Matjary Deployment Guide: Option A — Railway & Render (Managed PaaS)
 
-This guide explains how to deploy Matjary to modern PaaS providers like **Railway** or **Render** with automated Git deployments and managed database instances.
+This guide covers deploying the Matjary backend (`apps/api` and `apps/worker`) on **Railway** or **Render** and linking it to the three live Vercel frontends (`matjary-admin`, `matjary-dashboard`, and `storefront-alpha-wheat`).
 
----
-
-## 1. Railway Deployment (Recommended for PaaS)
-
-Railway automatically detects Dockerfiles inside repository subdirectories and provides managed PostgreSQL and Redis plugins with automatic private networking.
-
-### Architecture in Railway
-1. **PostgreSQL Plugin:** Managed Postgres 16 instance.
-2. **Redis Plugin:** Managed Redis 7 instance.
-3. **Service 1 — API:** Points to `apps/api/Dockerfile` (Port 4000).
-4. **Service 2 — Worker:** Points to `apps/worker/Dockerfile` (Background Worker).
-5. **Service 3 — Storefront:** Points to `apps/storefront/Dockerfile` (Port 3000).
-6. **Service 4 — Dashboard:** Static site or Docker (Port 80).
-7. **Service 5 — Admin Console:** Static site or Docker (Port 80).
-
-### Step-by-Step Setup
-1. **Connect GitHub:** Open [Railway.app](https://railway.app), create a new project, and select `Deploy from GitHub repo` → select `m7mad420/Matjary`.
-2. **Add PostgreSQL Database:** Click `New` → `Database` → `Add PostgreSQL`.
-   - In Database settings, copy the `DATABASE_URL`.
-   - Click `Data` tab → `Query` and run the contents of [`packages/database/prisma/init-rls.sql`](../../packages/database/prisma/init-rls.sql).
-3. **Add Redis Database:** Click `New` → `Database` → `Add Redis`.
-4. **Deploy the API Service:**
-   - Click `New` → `GitHub Repo` → select `Matjary`.
-   - In Settings:
-     - Root Directory: `/`
-     - Dockerfile Path: `apps/api/Dockerfile`
-     - Port: `4000`
-   - Set Environment Variables:
-     - `DATABASE_URL`: `${{Postgres.DATABASE_URL}}`
-     - `REDIS_URL`: `${{Redis.REDIS_URL}}`
-     - `NODE_ENV`: `production`
-     - `KMS_MASTER_KEY`: *generate 32-byte secret*
-     - `JWT_SECRET`: *generate secret*
-5. **Deploy the Worker Service:**
-   - In Settings:
-     - Dockerfile Path: `apps/worker/Dockerfile`
-   - Set Environment Variables:
-     - `DATABASE_URL`: `${{Postgres.DATABASE_URL}}`
-     - `REDIS_URL`: `${{Redis.REDIS_URL}}`
-     - `NODE_ENV`: `production`
-6. **Deploy the Storefront Service:**
-   - In Settings:
-     - Dockerfile Path: `apps/storefront/Dockerfile`
-     - Port: `3000`
-   - Attach your custom domain or wildcard domain `*.matjary.com`.
+> **Payment & Courier Credentials Optional at Launch ("Skip for Now" Ready):**
+> Matjary's provider adapters (`PaymobGatewayAdapter`, `BostaCourierAdapter`, `WhatsAppCloudAdapter`, `EtaEInvoiceAdapter`) automatically detect whether live credentials are injected. When `PAYMOB_*` and `BOSTA_*` variables are omitted, the live API operates cleanly with **Cash on Delivery (COD)**, **InstaPay manual receipt verification**, **14-day free merchant trials**, **persistent multi-tenant state**, and **sandbox AWB/payment simulation**—allowing you to launch and onboard merchants immediately, then drop in live keys later with zero code changes.
 
 ---
 
-## 2. Render Deployment
+## 1. Railway Deployment (Fastest Managed Setup — Uses `railway.json`)
 
-1. **Create Web Service for API:**
-   - Runtime: `Docker`
-   - Docker Command: Uses default `apps/api/Dockerfile`
-   - Health Check Path: `/api/v1/health`
-2. **Create Background Worker for Queue:**
-   - Runtime: `Docker`
-   - Docker Command: Uses default `apps/worker/Dockerfile`
-3. **Create Static Sites for Dashboard and Admin:**
-   - Build Command: `pnpm install && pnpm --filter @matjary/dashboard build`
-   - Publish Directory: `apps/dashboard/dist`
-   - Rewrite rule for SPA: `/*` → `/index.html`
+The repository root includes [`railway.json`](../../railway.json), which automatically builds [`apps/api/Dockerfile`](../../apps/api/Dockerfile) and configures `/api/v1/health` health checks.
 
+### Step-by-Step Setup (5 Minutes)
+1. **Create Project:** Open [Railway.app](https://railway.app) → **New Project** → **Deploy from GitHub repo** → select `m7mad420/Matjary`.
+2. **Add Managed Databases (Optional now, recommended for scale):**
+   - Click **+ New** → **Database** → **Add PostgreSQL** (then run [`packages/database/prisma/init-rls.sql`](../../packages/database/prisma/init-rls.sql) in the Query tab).
+   - Click **+ New** → **Database** → **Add Redis**.
+3. **Attach Persistent Volume to `api` Service:**
+   - Click the `Matjary` API service → **Volumes** → **Add Volume** mounted at `/app/data` (persists `MATJARY_STATE_FILE=/app/data/matjary-state.json` across restarts and deploys).
+4. **Configure `api` Environment Variables:**
+   ```env
+   NODE_ENV=production
+   PORT=4000
+   MATJARY_STATE_FILE=/app/data/matjary-state.json
+   SEED_DEMO=true
+
+   # Core Encryption & Session Secrets (generate random 32+ char strings)
+   KMS_MASTER_KEY=replace-with-32-byte-random-hex-secret
+   JWT_SECRET=replace-with-strong-jwt-secret
+
+   # Super Admin Console Lock (Required for https://matjary-admin.vercel.app)
+   ADMIN_SUPER_TOKEN=replace-with-your-private-operator-token
+   ADMIN_2FA_CODE=246810
+   # Optional: set Base32 ADMIN_TOTP_SECRET for Google Authenticator rotating 6-digit codes
+   ```
+   *(Leave `PAYMOB_*`, `BOSTA_API_KEY`, `WHATSAPP_TOKEN`, and `ETA_*` blank for now until your merchant accounts are approved.)*
+5. **Generate Public API Domain:**
+   - Go to **Settings** → **Networking** → **Generate Domain** (e.g. `https://matjary-api-production.up.railway.app`) or attach `https://api.matjary.com`.
+   - Verify health check: open `https://<your-railway-domain>/api/v1/health` → returns `200 OK`.
+6. **(Optional) Add Background Worker Service:**
+   - Click **+ New** → **GitHub Repo** → `m7mad420/Matjary` → **Settings** → **Dockerfile Path**: `apps/worker/Dockerfile`.
+
+---
+
+## 2. Render Blueprint Deployment (1-Click IaC — Uses `render.yaml`)
+
+The repository root includes [`render.yaml`](../../render.yaml), which provisions `matjary-api` (with a 5 GB persistent disk at `/app/data`), `matjary-worker`, `matjary-postgres`, and `matjary-redis` automatically:
+
+1. Open [Render Dashboard](https://dashboard.render.com) → **New +** → **Blueprint**.
+2. Connect `m7mad420/Matjary` and click **Apply**.
+3. Copy the auto-generated `ADMIN_SUPER_TOKEN` from `matjary-api` → **Environment** to sign into `matjary-admin.vercel.app`.
+
+---
+
+## 3. Connect Your 3 Vercel Frontends
+
+Once your Railway or Render API URL is live (e.g. `https://matjary-api-production.up.railway.app`), add one environment variable to each Vercel project under **Settings → Environment Variables** and trigger a **Redeploy**:
+
+| Vercel Deployment | Variable Name | Value |
+|---|---|---|
+| [`storefront-alpha-wheat.vercel.app`](https://storefront-alpha-wheat.vercel.app/) | `NEXT_PUBLIC_API_URL` | `https://<your-api-domain>/api/v1` |
+| [`matjary-dashboard.vercel.app`](https://matjary-dashboard.vercel.app/) | `VITE_API_URL` | `https://<your-api-domain>/api/v1` |
+| [`matjary-admin.vercel.app`](https://matjary-admin.vercel.app/) | `VITE_API_URL` | `https://<your-api-domain>/api/v1` |
+
+> **Public SaaS Acquisition Funnel URL:**
+> Your new merchant acquisition & Done-For-You packages landing page will be live immediately at `https://storefront-alpha-wheat.vercel.app/platform` (and linked from every storefront footer).

@@ -37,7 +37,11 @@ let PaymentsController = class PaymentsController {
         return this.payments.verifyInstapayPayment(req.storeId, req.user.id, orderId, body.approved, body.notes);
     }
     paymobWebhook(req, body, hmacQuery) {
-        const raw = typeof body === 'string' ? body : JSON.stringify(body);
+        const raw = req.rawBody && req.rawBody.length > 0
+            ? req.rawBody.toString('utf8')
+            : typeof body === 'string'
+                ? body
+                : JSON.stringify(body);
         const sig = hmacQuery ?? (0, types_js_1.getHeader)(req, 'x-paymob-hmac') ?? '';
         return this.payments.handlePaymobWebhook(raw, sig, req.storeId);
     }
@@ -117,7 +121,7 @@ __decorate([
 ], PaymentsController.prototype, "verifyInstapay", null);
 __decorate([
     (0, auth_decorators_js_1.Public)(),
-    (0, common_1.Post)('webhooks/paymob'),
+    (0, common_1.Post)(['webhooks/paymob', 'webhook/paymob']),
     (0, swagger_1.ApiOperation)({ summary: 'Idempotent HMAC-SHA512 verified Paymob webhook callback' }),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),

@@ -15,26 +15,117 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DatabaseService = void 0;
 const common_1 = require("@nestjs/common");
 const node_crypto_1 = require("node:crypto");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
 const database_1 = require("@matjary/database");
 const integrations_contracts_1 = require("@matjary/integrations-contracts");
 let DatabaseService = class DatabaseService {
     db;
     adapters;
+    stateFilePath;
+    saveTimer;
+    periodicFlushTimer;
     globalConfig = {
         defaultTrialDays: 14,
         gracePeriodDays: 7,
-        adminIpAllowlist: [],
-        adminTwoFactorSecretCode: '246810',
-        whatsappWebhookAppSecret: process.env.WA_APP_SECRET || 'matjary-wa-app-secret',
+        adminIpAllowlist: process.env.ADMIN_IP_ALLOWLIST
+            ? process.env.ADMIN_IP_ALLOWLIST.split(',').map((s) => s.trim()).filter(Boolean)
+            : [],
+        adminTwoFactorSecretCode: process.env.ADMIN_2FA_CODE || '246810',
+        whatsappWebhookAppSecret: process.env.WA_APP_SECRET || process.env.WHATSAPP_APP_SECRET || 'matjary-wa-app-secret',
         platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-paymob-hmac',
         enabledCouriers: ['bosta'],
         enabledPaymentGateways: ['paymob'],
     };
     constructor(customDb, customAdapters) {
         const isProduction = process.env.NODE_ENV === 'production';
-        const seedDemo = !isProduction && process.env.SEED_DEMO !== 'false';
+        const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+        const seedDemo = process.env.SEED_DEMO === 'true' || (!isProduction && process.env.SEED_DEMO !== 'false');
         this.db = customDb ?? new database_1.MatjaryDatabase(seedDemo);
         this.adapters = customAdapters ?? new integrations_contracts_1.ProviderAdapterRegistry();
+        const persistenceDisabled = process.env.MATJARY_DISABLE_PERSISTENCE === 'true';
+        const configuredStateFile = process.env.MATJARY_STATE_FILE || (isProduction && !customDb && !isTest ? './data/matjary-state.json' : undefined);
+        if (configuredStateFile && !persistenceDisabled && !customDb) {
+            this.stateFilePath = (0, node_path_1.resolve)(configuredStateFile);
+            this.loadPersistedState();
+            this.periodicFlushTimer = setInterval(() => {
+                this.saveStateNow();
+            }, 10_000);
+            this.periodicFlushTimer.unref?.();
+        }
+    }
+    onModuleDestroy() {
+        if (this.saveTimer) {
+            clearTimeout(this.saveTimer);
+            this.saveTimer = undefined;
+        }
+        if (this.periodicFlushTimer) {
+            clearInterval(this.periodicFlushTimer);
+            this.periodicFlushTimer = undefined;
+        }
+        this.saveStateNow();
+    }
+    loadPersistedState() {
+        if (!this.stateFilePath)
+            return;
+        try {
+            if (!(0, node_fs_1.existsSync)(this.stateFilePath)) {
+                // Persist initial state so the data directory is verified writable immediately
+                this.saveStateNow();
+                return;
+            }
+            const raw = (0, node_fs_1.readFileSync)(this.stateFilePath, 'utf8');
+            const parsed = JSON.parse(raw);
+            if ('snapshot' in parsed && parsed.snapshot) {
+                this.db.hydrateSnapshot(parsed.snapshot);
+                if (parsed.globalConfig) {
+                    this.globalConfig = {
+                        ...this.globalConfig,
+                        ...parsed.globalConfig,
+                        // Always prefer explicit runtime secrets from environment variables
+                        whatsappWebhookAppSecret: process.env.WA_APP_SECRET ||
+                            process.env.WHATSAPP_APP_SECRET ||
+                            parsed.globalConfig.whatsappWebhookAppSecret ||
+                            this.globalConfig.whatsappWebhookAppSecret,
+                        platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET ||
+                            parsed.globalConfig.platformPaymobHmacSecret ||
+                            this.globalConfig.platformPaymobHmacSecret,
+                    };
+                }
+            }
+            else {
+                this.db.hydrateSnapshot(parsed);
+            }
+        }
+        catch (err) {
+            console.error(`[MatjaryPersistence] Failed to load state from ${this.stateFilePath}:`, err);
+        }
+    }
+    scheduleSave() {
+        if (!this.stateFilePath || this.saveTimer)
+            return;
+        this.saveTimer = setTimeout(() => {
+            this.saveTimer = undefined;
+            this.saveStateNow();
+        }, 250);
+        this.saveTimer.unref?.();
+    }
+    saveStateNow() {
+        if (!this.stateFilePath)
+            return;
+        try {
+            (0, node_fs_1.mkdirSync)((0, node_path_1.dirname)(this.stateFilePath), { recursive: true });
+            const envelope = {
+                snapshot: this.db.serializeSnapshot(),
+                globalConfig: this.globalConfig,
+            };
+            const tmpFile = `${this.stateFilePath}.tmp`;
+            (0, node_fs_1.writeFileSync)(tmpFile, JSON.stringify(envelope), 'utf8');
+            (0, node_fs_1.renameSync)(tmpFile, this.stateFilePath);
+        }
+        catch (err) {
+            console.error(`[MatjaryPersistence] Failed to persist state to ${this.stateFilePath}:`, err);
+        }
     }
     getStoreOrThrow(storeId) {
         const store = this.db.stores.get(storeId);
@@ -103,10 +194,13 @@ let DatabaseService = class DatabaseService {
             createdAt: new Date().toISOString(),
         };
         this.db.outboxEvents.push(evt);
+        this.scheduleSave();
         return evt;
     }
     recordAudit(entry) {
-        return this.db.recordAudit(entry);
+        const log = this.db.recordAudit(entry);
+        this.scheduleSave();
+        return log;
     }
 };
 exports.DatabaseService = DatabaseService;
