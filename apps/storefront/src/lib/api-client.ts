@@ -15,8 +15,36 @@ import {
   type TrackedOrderLineItem,
 } from './demo-catalog';
 
+export const DEFAULT_LIVE_API_URL = 'https://matjaryapi-production.up.railway.app/api/v1';
+
 function normalizeStorefrontApiBase(raw?: string): string {
-  const base = (raw || 'http://localhost:4000/api/v1').trim().replace(/\/+$/, '');
+  if (typeof window !== 'undefined') {
+    try {
+      const q = new URLSearchParams(window.location.search).get('apiUrl');
+      if (q) return q.trim().replace(/\/+$/, '').endsWith('/api/v1') ? q.trim() : `${q.trim()}/api/v1`;
+      const stored = window.localStorage.getItem('matjary_storefront_api_override');
+      if (stored) return stored.trim().replace(/\/+$/, '').endsWith('/api/v1') ? stored.trim() : `${stored.trim()}/api/v1`;
+    } catch {}
+  }
+
+  const clean = raw?.trim();
+  if (!clean || clean.includes('api.matjary.com')) {
+    if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      return 'http://localhost:4000/api/v1';
+    }
+    return DEFAULT_LIVE_API_URL;
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    clean.includes('localhost')
+  ) {
+    return DEFAULT_LIVE_API_URL;
+  }
+
+  const base = clean.replace(/\/+$/, '');
   return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
 }
 

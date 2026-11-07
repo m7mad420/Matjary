@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, Globe, KeyRound, Lock, Shield, Terminal } from 'lucide-react';
-import { ADMIN_API_BASE_URL } from '../services/adminApiClient';
+import { AlertTriangle, Check, Globe, KeyRound, Lock, Server, Shield, Terminal } from 'lucide-react';
+import {
+  DEFAULT_LIVE_API_URL,
+  getAdminApiBaseUrl,
+  setAdminApiBaseUrl,
+} from '../services/adminApiClient';
 import { useAdmin } from '../state/AdminContext';
 
 export function AdminLoginGate() {
@@ -10,10 +14,24 @@ export function AdminLoginGate() {
   const [allowOfflineSandbox, setAllowOfflineSandbox] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeApiUrl, setActiveApiUrl] = useState(() => getAdminApiBaseUrl());
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [customApiUrl, setCustomApiUrl] = useState(() => getAdminApiBaseUrl());
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   const isLocalHost =
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  const handleApplyServer = (urlToSet: string) => {
+    setAdminApiBaseUrl(urlToSet);
+    const updated = getAdminApiBaseUrl();
+    setActiveApiUrl(updated);
+    setCustomApiUrl(updated);
+    setError(null);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 2500);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -81,9 +99,25 @@ export function AdminLoginGate() {
         </div>
 
         {error && (
-          <div className="rounded-2xl bg-rose-950/70 border border-rose-800 px-4 py-3 text-xs text-rose-200 flex items-start gap-2.5">
-            <AlertTriangle size={16} className="text-rose-400 shrink-0 mt-0.5" />
-            <span className="font-bold leading-relaxed">{error}</span>
+          <div className="rounded-2xl bg-rose-950/70 border border-rose-800 p-4 text-xs text-rose-200 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle size={16} className="text-rose-400 shrink-0 mt-0.5" />
+              <span className="font-bold leading-relaxed">{error}</span>
+            </div>
+            {activeApiUrl !== DEFAULT_LIVE_API_URL && (
+              <div className="pt-2 border-t border-rose-900/60 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-rose-300">
+                  {tr('التبديل إلى خادم ريلواي المباشر؟', 'Switch to live Railway server?')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleApplyServer(DEFAULT_LIVE_API_URL)}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] shadow transition cursor-pointer"
+                >
+                  {tr('⚡ استخدام Railway', '⚡ Connect to Railway')}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -155,12 +189,69 @@ export function AdminLoginGate() {
           </button>
         </form>
 
+        {showServerConfig && (
+          <div className="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-300 flex items-center gap-1.5">
+                <Server size={14} className="text-indigo-400" />
+                {tr('عنوان خادم المنصة (API Endpoint)', 'Platform API Endpoint')}
+              </span>
+              {saveSuccess && (
+                <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                  <Check size={12} />
+                  {tr('تم الحفظ', 'Saved')}
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={customApiUrl}
+              onChange={(e) => setCustomApiUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleApplyServer(DEFAULT_LIVE_API_URL)}
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer"
+                >
+                  Railway Live
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyServer('http://localhost:4000/api/v1')}
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer"
+                >
+                  Localhost
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleApplyServer(customApiUrl)}
+                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow cursor-pointer"
+              >
+                {tr('حفظ الرابط', 'Apply URL')}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
           <span className="inline-flex items-center gap-1.5 truncate">
             <Terminal size={12} className="text-indigo-400 shrink-0" />
-            <span className="truncate">{ADMIN_API_BASE_URL}</span>
+            <span className="truncate">{activeApiUrl}</span>
           </span>
-          <span className="shrink-0 text-emerald-400">TLS / HMAC</span>
+          <button
+            type="button"
+            onClick={() => setShowServerConfig(!showServerConfig)}
+            className="shrink-0 text-indigo-400 hover:text-indigo-300 underline font-sans text-xs cursor-pointer"
+          >
+            {showServerConfig
+              ? tr('إخفاء', 'Hide')
+              : tr('تعديل الخادم', 'Change Server')}
+          </button>
         </div>
       </div>
 

@@ -11,12 +11,53 @@ import type {
 
 const rawEnvUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL;
 
+export const DEFAULT_LIVE_API_URL = 'https://matjaryapi-production.up.railway.app/api/v1';
+
 export function normalizeApiBaseUrl(raw?: string): string {
   const base = (raw || 'http://localhost:4000/api/v1').trim().replace(/\/+$/, '');
   return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
 }
 
-export const ADMIN_API_BASE_URL = normalizeApiBaseUrl(rawEnvUrl);
+export function getAdminApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const q = new URLSearchParams(window.location.search).get('apiUrl');
+      if (q) return normalizeApiBaseUrl(q);
+      const stored = window.localStorage.getItem('matjary_admin_api_override');
+      if (stored) return normalizeApiBaseUrl(stored);
+    } catch {
+      // ignore security restrictions
+    }
+  }
+
+  const raw = rawEnvUrl?.trim();
+  // If explicitly configured to api.matjary.com (which has no public DNS record yet), fallback to live Railway PaaS
+  if (!raw || raw.includes('api.matjary.com')) {
+    return DEFAULT_LIVE_API_URL;
+  }
+  // If running in production browser (e.g. on Vercel) but raw points to localhost
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    raw.includes('localhost')
+  ) {
+    return DEFAULT_LIVE_API_URL;
+  }
+
+  return normalizeApiBaseUrl(raw);
+}
+
+export function setAdminApiBaseUrl(url: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!url || !url.trim()) {
+    window.localStorage.removeItem('matjary_admin_api_override');
+  } else {
+    window.localStorage.setItem('matjary_admin_api_override', normalizeApiBaseUrl(url));
+  }
+}
+
+export const ADMIN_API_BASE_URL = getAdminApiBaseUrl();
 
 const SESSION_STORAGE_KEY = 'matjary_admin_operator_session_v1';
 
@@ -90,15 +131,22 @@ class AdminApiClient {
       throw new Error('Operator session credentials missing');
     }
 
-    const res = await fetch(`${ADMIN_API_BASE_URL}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-token': token,
-        'x-admin-2fa-code': twoFactorCode,
-        ...(options.headers || {}),
-      },
-    });
+    const baseUrl = getAdminApiBaseUrl();
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': token,
+          'x-admin-2fa-code': twoFactorCode,
+          ...(options.headers || {}),
+        },
+      });
+    } catch (fetchErr) {
+      const errText = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+      throw new Error(`Failed to connect to ${baseUrl}: ${errText}`);
+    }
 
     if (!res.ok) {
       const payload = await res.json().catch(() => ({}));
