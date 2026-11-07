@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output:
-    process.env.VERCEL || (process.platform === 'win32' && process.env.NEXT_STANDALONE !== 'true')
+    process.env.VERCEL ||
+    process.env.NEXT_STANDALONE === 'false' ||
+    (process.platform === 'win32' && process.env.NEXT_STANDALONE !== 'true')
       ? undefined
       : 'standalone',
   reactStrictMode: true,
