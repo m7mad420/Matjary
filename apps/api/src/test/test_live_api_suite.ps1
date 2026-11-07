@@ -236,7 +236,7 @@ $orderPayload = @{
         phone = "+201011223344"
         email = "customer@example.com"
         governorateId = "eg-cai"
-        cityId = "eg-cai-nasr"
+        cityId = "cai-nasr-city"
         streetAddress = "شارع عباس العقاد، عمارة 15"
     }
     paymentMethod = "cod"
