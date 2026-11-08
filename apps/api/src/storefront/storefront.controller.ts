@@ -105,6 +105,43 @@ export class StorefrontController {
   }
 
   @ApiBearerAuth()
+  @Put('themes/active')
+  @RequirePermissions('storefront:edit')
+  @ApiOperation({ summary: 'Update active theme and branding' })
+  updateActiveTheme(
+    @Req() req: ApiRequest,
+    @Body()
+    body: {
+      themeId?: string;
+      sections?: Array<{ id: string; type: string; visible: boolean; settings: Record<string, unknown> }>;
+      primaryColor?: string;
+      accentColor?: string;
+      logoUrl?: string;
+      whatsappNumber?: string;
+    },
+  ) {
+    if (body.themeId || body.sections) {
+      this.storefront.updateThemeAndSections(req.storeId!, req.user!.id, {
+        themeId: body.themeId,
+        sections: body.sections,
+      });
+    }
+    if (body.primaryColor || body.accentColor || body.logoUrl) {
+      this.storefront.updateBranding(req.storeId!, req.user!.id, {
+        primaryColor: body.primaryColor,
+        accentColor: body.accentColor,
+        logoUrl: body.logoUrl,
+      });
+    }
+    if (body.whatsappNumber) {
+      const store = this.database.getStoreOrThrow(req.storeId!);
+      store.whatsappNumber = body.whatsappNumber;
+      store.whatsappChatUrl = `https://wa.me/${body.whatsappNumber.replace(/\D/g, '')}`;
+    }
+    return this.storefront.getPublicStoreBootstrap({ storeId: req.storeId! });
+  }
+
+  @ApiBearerAuth()
   @Put('builder/theme')
   @RequirePermissions('storefront:edit')
   @ApiOperation({ summary: 'Update theme & sections and purge Cloudflare edge cache' })

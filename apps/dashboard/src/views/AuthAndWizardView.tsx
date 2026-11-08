@@ -244,7 +244,7 @@ export function AuthAndWizardView() {
       });
 
       // Call API wizard completion & launch if available
-      await apiClient.completeWizard({
+      const wizardRes = await apiClient.completeWizard({
         name: storeNameAr || storeNameEn || 'متجر جديد',
         storeNameAr,
         storeNameEn,
@@ -256,6 +256,16 @@ export function AuthAndWizardView() {
         activeThemeId: category === 'grocery' ? 'theme-baqala' : 'theme-rawnaq',
         codEnabled: true,
       });
+
+      if (wizardRes.ok && wizardRes.data?.storeId) {
+        const cur = apiClient.getSession();
+        setSession({
+          token: cur?.token || '',
+          storeId: wizardRes.data.storeId,
+          user: cur?.user,
+        });
+      }
+
       await apiClient.launchStore();
 
       setPublishComplete(true);

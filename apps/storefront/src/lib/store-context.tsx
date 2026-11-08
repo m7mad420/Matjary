@@ -237,41 +237,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setHydrated(true);
 
-    // 6. Attempt API catalog fetch with seamless offline fallback
-    void fetchStoreCatalog().then((res) => {
-      setProducts(res.products);
-      setCategories(res.categories);
-      setCatalogSource(res.source);
-    });
-
-    // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors, sections)
-    void fetchStoreBootstrap().then((bootstrap) => {
-      if (bootstrap && (bootstrap.name || bootstrap.store?.name)) {
-        const storeName = bootstrap.name || bootstrap.store?.name || '';
-        const initial = storeName.trim().charAt(0) || 'م';
-        const tc = bootstrap.themeConfig || bootstrap.store?.themeConfig;
-
-        setCustomProfile({
-          nameAr: storeName,
-          nameEn: storeName,
-          logoLetterAr: initial,
-          logoLetterEn: initial.toUpperCase(),
-          logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl,
-          supportPhone: bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '01012345678',
-          whatsappChatUrl: bootstrap.whatsappChatUrl || bootstrap.store?.whatsappChatUrl || 'https://wa.me/201012345678',
-          primaryColor: tc?.primaryColor,
-          accentColor: tc?.accentColor,
-        });
-
-        if (tc?.themeId && getThemeById(tc.themeId)) {
-          setThemeIdState(tc.themeId);
+    const refreshStoreData = () => {
+      // 6. Attempt API catalog fetch with seamless offline fallback
+      void fetchStoreCatalog().then((res) => {
+        if (res.products && res.products.length > 0) {
+          setProducts(res.products);
+          setCategories(res.categories);
+          setCatalogSource(res.source);
         }
+      });
 
-        if (Array.isArray(tc?.sections) && tc.sections.length > 0) {
-          setCustomSections(tc.sections);
+      // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors, sections)
+      void fetchStoreBootstrap().then((bootstrap) => {
+        if (bootstrap && (bootstrap.name || bootstrap.store?.name)) {
+          const storeName = bootstrap.name || bootstrap.store?.name || '';
+          const initial = storeName.trim().charAt(0) || 'م';
+          const tc = bootstrap.themeConfig || bootstrap.store?.themeConfig;
+
+          setCustomProfile({
+            nameAr: storeName,
+            nameEn: storeName,
+            logoLetterAr: initial,
+            logoLetterEn: initial.toUpperCase(),
+            logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl,
+            supportPhone: bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '01012345678',
+            whatsappChatUrl: bootstrap.whatsappChatUrl || bootstrap.store?.whatsappChatUrl || 'https://wa.me/201012345678',
+            primaryColor: tc?.primaryColor,
+            accentColor: tc?.accentColor,
+          });
+
+          if (tc?.themeId && getThemeById(tc.themeId)) {
+            setThemeIdState(tc.themeId);
+          }
+
+          if (Array.isArray(tc?.sections) && tc.sections.length > 0) {
+            setCustomSections(tc.sections);
+          }
         }
-      }
-    });
+      });
+    };
+
+    refreshStoreData();
+    window.addEventListener('focus', refreshStoreData);
+    const interval = setInterval(refreshStoreData, 15000);
+    return () => {
+      window.removeEventListener('focus', refreshStoreData);
+      clearInterval(interval);
+    };
   }, []);
 
   // Persist cart with refreshed 30-day TTL whenever items or discountCode change

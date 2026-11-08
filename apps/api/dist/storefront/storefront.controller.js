@@ -60,6 +60,27 @@ let StorefrontController = class StorefrontController {
     listThemes() {
         return this.storefront.listAvailableThemes();
     }
+    updateActiveTheme(req, body) {
+        if (body.themeId || body.sections) {
+            this.storefront.updateThemeAndSections(req.storeId, req.user.id, {
+                themeId: body.themeId,
+                sections: body.sections,
+            });
+        }
+        if (body.primaryColor || body.accentColor || body.logoUrl) {
+            this.storefront.updateBranding(req.storeId, req.user.id, {
+                primaryColor: body.primaryColor,
+                accentColor: body.accentColor,
+                logoUrl: body.logoUrl,
+            });
+        }
+        if (body.whatsappNumber) {
+            const store = this.database.getStoreOrThrow(req.storeId);
+            store.whatsappNumber = body.whatsappNumber;
+            store.whatsappChatUrl = `https://wa.me/${body.whatsappNumber.replace(/\D/g, '')}`;
+        }
+        return this.storefront.getPublicStoreBootstrap({ storeId: req.storeId });
+    }
     updateTheme(req, body) {
         return this.storefront.updateThemeAndSections(req.storeId, req.user.id, body);
     }
@@ -176,6 +197,17 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], StorefrontController.prototype, "listThemes", null);
+__decorate([
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.Put)('themes/active'),
+    (0, auth_decorators_js_1.RequirePermissions)('storefront:edit'),
+    (0, swagger_1.ApiOperation)({ summary: 'Update active theme and branding' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], StorefrontController.prototype, "updateActiveTheme", null);
 __decorate([
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.Put)('builder/theme'),

@@ -231,7 +231,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((sess: AuthSession | null) => {
     setSessionState(sess);
     apiClient.setSession(sess);
-  }, []);
+    if (sess?.token) {
+      setTimeout(() => {
+        void syncWithApi();
+      }, 50);
+    }
+  }, [syncWithApi]);
 
   const triggerPlanUpgrade = useCallback((reason?: string) => {
     setPlanGateReason(reason || '');
@@ -414,24 +419,43 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const syncWithApi = useCallback(async () => {
     const online = await apiClient.checkHealth();
     setIsApiOnline(online);
-    if (!online) return;
 
     const sess = apiClient.getSession();
     if (!sess?.token) return;
 
-    // Fetch products
+    // 1. Fetch live store settings & branding
+    const boot = await apiClient.getBootstrap();
+    if (boot.ok && boot.data) {
+      const b = boot.data;
+      setStoreSettings((prev) => ({
+        ...prev,
+        storeNameAr: b.name || prev.storeNameAr,
+        storeNameEn: b.name || prev.storeNameEn,
+        subdomain: b.subdomain || prev.subdomain,
+        activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
+        branding: {
+          ...prev.branding,
+          primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
+          accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
+          logoUrl: b.logoUrl || prev.branding?.logoUrl,
+        },
+        whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
+      }));
+    }
+
+    // 2. Fetch live products from backend
     const prods = await apiClient.listProducts();
-    if (prods.ok && Array.isArray(prods.data) && prods.data.length > 0) {
+    if (prods.ok && Array.isArray(prods.data)) {
       setProducts(prods.data as DashboardProduct[]);
     }
 
-    // Fetch orders
+    // 3. Fetch live orders from backend
     const ords = await apiClient.listOrders();
-    if (ords.ok && Array.isArray(ords.data) && ords.data.length > 0) {
+    if (ords.ok && Array.isArray(ords.data)) {
       setOrders(ords.data as DashboardOrder[]);
     }
 
-    // Fetch billing overview
+    // 4. Fetch billing overview
     const bill = await apiClient.getBillingOverview();
     if (bill.ok && bill.data) {
       if (bill.data.subscription) {
@@ -447,7 +471,18 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    syncWithApi();
+    void syncWithApi();
+    const handleFocus = () => {
+      void syncWithApi();
+    };
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(() => {
+      void syncWithApi();
+    }, 15000);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
   }, [syncWithApi]);
 
   const createProductInApi = useCallback(

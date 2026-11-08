@@ -37,9 +37,13 @@ function normalizeDashboardApiBase(raw?: string): string {
   return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
 }
 
-export const API_BASE_URL = normalizeDashboardApiBase(
-  import.meta.env.VITE_API_URL as string | undefined,
-);
+export function getDashboardApiBaseUrl(): string {
+  return normalizeDashboardApiBase(
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL,
+  );
+}
+
+export const API_BASE_URL = getDashboardApiBaseUrl();
 
 export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: string): string {
   const cleanSub = (subdomain || 'anaka-eg').trim().toLowerCase();
@@ -162,8 +166,9 @@ class ApiClient {
   async checkHealth(): Promise<boolean> {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1200);
-      const res = await fetch(`${API_BASE_URL.replace('/api/v1', '')}/health`, {
+      const timer = setTimeout(() => controller.abort(), 2500);
+      const baseUrl = getDashboardApiBaseUrl();
+      const res = await fetch(`${baseUrl}/health`, {
         signal: controller.signal,
       });
       clearTimeout(timer);
@@ -182,7 +187,7 @@ class ApiClient {
   private async request<T>(
     endpoint: string,
     options: RequestInit = {},
-    timeoutMs = 4000,
+    timeoutMs = 6000,
   ): Promise<{ data: T | null; error: string | null; ok: boolean }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -196,12 +201,14 @@ class ApiClient {
     if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
-    if (this.storeId) {
-      headers['x-store-id'] = this.storeId;
+    const currentStoreId = this.getStoreId();
+    if (currentStoreId) {
+      headers['x-store-id'] = currentStoreId;
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      const baseUrl = getDashboardApiBaseUrl();
+      const res = await fetch(`${baseUrl}${endpoint}`, {
         ...options,
         signal: controller.signal,
         headers,
@@ -284,10 +291,20 @@ class ApiClient {
       logoUrl: typeof payload.logoUrl === 'string' && payload.logoUrl.startsWith('http') ? payload.logoUrl : undefined,
     };
 
-    return this.request<{ storeId: string; store: any }>('/onboarding/wizard/complete', {
+    const res = await this.request<{ storeId: string; store: any }>('/onboarding/wizard/complete', {
       method: 'POST',
       body: JSON.stringify(formattedPayload),
     });
+
+    if (res.ok && res.data?.storeId) {
+      this.setStoreId(res.data.storeId);
+      const current = this.getSession();
+      if (current) {
+        this.setSession({ ...current, storeId: res.data.storeId });
+      }
+    }
+
+    return res;
   }
 
   async launchStore() {
@@ -308,9 +325,20 @@ class ApiClient {
   }
 
   async createProduct(productData: any) {
+    const cleanPayload = {
+      ...productData,
+      categoryId: productData.categoryId ? productData.categoryId : undefined,
+      variants: Array.isArray(productData.variants)
+        ? productData.variants.map((v: any) => ({
+            ...v,
+            imageUrl: v.imageUrl || undefined,
+            options: v.options || {},
+          }))
+        : [],
+    };
     return this.request<any>('/catalog/products', {
       method: 'POST',
-      body: JSON.stringify(productData),
+      body: JSON.stringify(cleanPayload),
     });
   }
 
@@ -356,10 +384,34 @@ class ApiClient {
   }
 
   async updateActiveTheme(themePayload: any) {
-    return this.request<any>('/storefront/themes/active', {
+    // 1. Try unified active theme endpoint
+    const res = await this.request<any>('/storefront/themes/active', {
       method: 'PUT',
       body: JSON.stringify(themePayload),
     });
+    if (res.ok) return res;
+
+    // 2. Fallback to builder/theme and builder/branding
+    if (themePayload.themeId || themePayload.sections) {
+      await this.request<any>('/storefront/builder/theme', {
+        method: 'PUT',
+        body: JSON.stringify({
+          themeId: themePayload.themeId,
+          sections: themePayload.sections,
+        }),
+      });
+    }
+    if (themePayload.primaryColor || themePayload.accentColor || themePayload.logoUrl) {
+      await this.request<any>('/storefront/builder/branding', {
+        method: 'PUT',
+        body: JSON.stringify({
+          primaryColor: themePayload.primaryColor,
+          accentColor: themePayload.accentColor,
+          logoUrl: themePayload.logoUrl,
+        }),
+      });
+    }
+    return res;
   }
 
   // ==================== BILLING & PLANS ====================
