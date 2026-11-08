@@ -108,30 +108,46 @@ export class CatalogService {
     const store = this.database.getStoreOrThrow(storeId);
     this.entitlements.assertMaxProducts(storeId, 1);
 
-    const payload = rawInput as Record<string, unknown>;
-    let normalizedPayload = payload;
-    if (
-      payload &&
-      Array.isArray(payload.optionDefinitions) &&
-      payload.optionDefinitions.length > 0 &&
-      (!Array.isArray(payload.variants) || payload.variants.length === 0)
-    ) {
-      const basePrice = typeof payload.defaultPricePiasters === 'number' ? payload.defaultPricePiasters : 10000;
-      const baseStock = typeof payload.defaultStockQty === 'number' ? payload.defaultStockQty : 10;
+    const payload = (rawInput ?? {}) as Record<string, unknown>;
+    const autoSlug =
+      typeof payload.slug === 'string' && payload.slug.trim().length >= 2
+        ? payload.slug.trim()
+        : `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    let normalizedPayload: Record<string, unknown> = {
+      ...payload,
+      slug: autoSlug,
+    };
+
+    if (!Array.isArray(payload.variants) || payload.variants.length === 0) {
+      const basePrice =
+        typeof payload.pricePiasters === 'number'
+          ? payload.pricePiasters
+          : typeof payload.defaultPricePiasters === 'number'
+            ? payload.defaultPricePiasters
+            : 25000;
+      const baseStock =
+        typeof payload.stockQty === 'number'
+          ? payload.stockQty
+          : typeof payload.defaultStockQty === 'number'
+            ? payload.defaultStockQty
+            : 10;
       const baseSku =
-        typeof payload.slug === 'string'
-          ? payload.slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'PRD'
-          : 'PRD';
+        typeof payload.sku === 'string' && payload.sku.trim()
+          ? payload.sku.trim()
+          : typeof autoSlug === 'string'
+            ? autoSlug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'PRD'
+            : 'PRD';
+      const optDefs = Array.isArray(payload.optionDefinitions)
+        ? (payload.optionDefinitions as Array<{ name: string; values: string[] }>)
+        : [];
       normalizedPayload = {
-        ...payload,
-        variants: this.generateCartesianVariants(
-          payload.optionDefinitions as Array<{ name: string; values: string[] }>,
-          {
-            baseSkuPrefix: baseSku,
-            pricePiasters: basePrice,
-            stockQty: baseStock,
-          },
-        ),
+        ...normalizedPayload,
+        variants: this.generateCartesianVariants(optDefs, {
+          baseSkuPrefix: baseSku,
+          pricePiasters: basePrice,
+          stockQty: baseStock,
+        }),
       };
     }
 
@@ -144,7 +160,12 @@ export class CatalogService {
     }
 
     if (input.categoryId) {
-      this.database.db.assertTenant(storeId, this.database.db.categories.get(input.categoryId));
+      const catRecord = this.database.db.categories.get(input.categoryId);
+      if (catRecord) {
+        this.database.db.assertTenant(storeId, catRecord);
+      } else {
+        input.categoryId = undefined;
+      }
     }
 
     const now = new Date().toISOString();

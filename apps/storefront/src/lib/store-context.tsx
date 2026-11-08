@@ -149,6 +149,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [products, setProducts] = useState<StoreProduct[]>(DEMO_PRODUCTS);
   const [categories, setCategories] = useState<StoreCategory[]>(DEMO_CATEGORIES);
+  const [navMenu, setNavMenu] = useState<StoreNavItem[]>(DEMO_NAV_MENU);
   const [catalogSource, setCatalogSource] = useState<'api' | 'fallback'>('fallback');
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -173,7 +174,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           logoLetterEn: 'K',
           logoUrl: '/kitchen-soso-logo.svg',
           supportPhone: '01099887766',
+          whatsappNumber: '201099887766',
+          whatsappDisplay: '0109 988 7766',
           whatsappChatUrl: 'https://wa.me/201099887766',
+        };
+      }
+      if (sub !== 'anaka' && sub !== 'anaka-eg') {
+        const initChar = sub.charAt(0).toUpperCase() || 'S';
+        return {
+          subdomain: sub,
+          nameAr: sub,
+          nameEn: sub,
+          logoLetterAr: initChar,
+          logoLetterEn: initChar,
+          logoUrl: '',
         };
       }
     }
@@ -198,11 +212,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // 2. Theme preview param (?theme=theme-rawnaq)
     const queryTheme = params.get('theme');
+    const hasStoreParam = Boolean(params.get('store') || params.get('subdomain') || params.get('tenant'));
     const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (queryTheme && getThemeById(queryTheme)) {
       setThemeIdState(queryTheme);
       window.localStorage.setItem(THEME_STORAGE_KEY, queryTheme);
-    } else if (savedTheme && getThemeById(savedTheme)) {
+    } else if (!hasStoreParam && savedTheme && getThemeById(savedTheme)) {
       setThemeIdState(savedTheme);
     }
 
@@ -250,28 +265,76 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const refreshStoreData = () => {
       // 6. Attempt API catalog fetch with seamless offline fallback
       void fetchStoreCatalog().then((res) => {
-        if (res.products && res.products.length > 0) {
+        if (res.source === 'api' || (res.products && res.products.length > 0)) {
           setProducts(res.products);
-          setCategories(res.categories);
+          if (res.categories && res.categories.length > 0) {
+            setCategories(res.categories);
+          } else if (res.source === 'api') {
+            setCategories([]);
+          }
           setCatalogSource(res.source);
         }
       });
 
       // 7. Attempt bootstrap fetch for live store branding (name, logo, WhatsApp, colors, sections)
       void fetchStoreBootstrap().then((bootstrap) => {
-        if (bootstrap && (bootstrap.name || bootstrap.store?.name)) {
-          const storeName = bootstrap.name || bootstrap.store?.name || '';
-          const initial = storeName.trim().charAt(0) || 'م';
+        if (bootstrap && (bootstrap.name || bootstrap.nameAr || bootstrap.store?.name)) {
+          const rawNameAr = (bootstrap.nameAr || bootstrap.name || bootstrap.store?.name || '').trim();
+          const rawNameEn = (bootstrap.nameEn || bootstrap.name || bootstrap.store?.name || rawNameAr).trim();
+          const sub = (bootstrap.subdomain || bootstrap.store?.subdomain || 'store').trim().toLowerCase();
+          const isDemoSoso = sub === 'kitchensoso';
+          const isDemoAnaka = sub === 'anaka' || sub === 'anaka-eg';
+          const initialAr = rawNameAr.charAt(0) || 'م';
+          const initialEn = (rawNameEn.charAt(0) || initialAr).toUpperCase();
           const tc = bootstrap.themeConfig || bootstrap.store?.themeConfig;
 
+          const rawWa = (bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '+201012345678').trim();
+          const waDigits = rawWa.replace(/\D/g, '') || '201012345678';
+          const waLocal =
+            waDigits.startsWith('20') && waDigits.length === 12 ? `0${waDigits.slice(2)}` : rawWa;
+
+          const explicitLogo = bootstrap.logoUrl ?? bootstrap.store?.logoUrl;
+          const resolvedLogo = explicitLogo
+            ? explicitLogo
+            : isDemoSoso
+              ? '/kitchen-soso-logo.svg'
+              : isDemoAnaka
+                ? '/anaka-logo.svg'
+                : '';
+
           setCustomProfile({
-            nameAr: storeName,
-            nameEn: storeName,
-            logoLetterAr: initial,
-            logoLetterEn: initial.toUpperCase(),
-            logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl || (storeName.toLowerCase().includes('soso') ? '/kitchen-soso-logo.svg' : undefined),
-            supportPhone: bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '01012345678',
-            whatsappChatUrl: bootstrap.whatsappChatUrl || bootstrap.store?.whatsappChatUrl || 'https://wa.me/201012345678',
+            id: bootstrap.id || bootstrap.store?.id || `store-${sub}`,
+            subdomain: sub,
+            nameAr: rawNameAr,
+            nameEn: rawNameEn,
+            taglineAr:
+              isDemoSoso || isDemoAnaka
+                ? undefined
+                : `مرحباً بكم في ${rawNameAr} — تسوق أفضل المنتجات الأصلية مع توصيل سريع لجميع الـ ٢٧ محافظة والدفع عند الاستلام`,
+            taglineEn:
+              isDemoSoso || isDemoAnaka
+                ? undefined
+                : `Welcome to ${rawNameEn} — Shop authentic products with fast delivery across all 27 Egyptian governorates and Cash on Delivery`,
+            logoLetterAr: initialAr,
+            logoLetterEn: initialEn,
+            logoUrl: resolvedLogo,
+            whatsappNumber: waDigits,
+            whatsappDisplay: waLocal,
+            supportPhone: bootstrap.contactPhone || waLocal,
+            supportEmail: bootstrap.contactEmail || `support@${sub}.matjary.com`,
+            addressAr:
+              bootstrap.address ||
+              (isDemoSoso || isDemoAnaka ? undefined : 'مصر — شحن وتوصيل سريع لجميع المحافظات الـ ٢٧'),
+            addressEn:
+              bootstrap.address ||
+              (isDemoSoso || isDemoAnaka ? undefined : 'Egypt — Fast Nationwide Delivery Across All 27 Governorates'),
+            instapayAddress: `${sub}@instapay`,
+            whatsappGreetingAr: `مرحباً ${rawNameAr}، أود الاستفسار عن المنتجات المتاحة.`,
+            whatsappGreetingEn: `Hello ${rawNameEn}, I would like to inquire about your products.`,
+            whatsappChatUrl:
+              bootstrap.whatsappChatUrl ||
+              bootstrap.store?.whatsappChatUrl ||
+              `https://wa.me/${waDigits}?text=${encodeURIComponent(`مرحباً ${rawNameAr}، لدي استفسار`)}`,
             primaryColor: tc?.primaryColor,
             accentColor: tc?.accentColor,
           });
@@ -282,6 +345,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
           if (Array.isArray(tc?.sections) && tc.sections.length > 0) {
             setCustomSections(tc.sections);
+          }
+
+          const headerLinks = bootstrap.navigationMenus?.header || bootstrap.store?.navigationMenus?.header;
+          if (Array.isArray(headerLinks) && headerLinks.length > 0 && !isDemoAnaka && !isDemoSoso) {
+            setNavMenu(
+              headerLinks.map((lnk: any) => ({
+                labelAr: lnk.labelAr || lnk.labelEn || 'رابط',
+                labelEn: lnk.labelEn || lnk.labelAr || 'Link',
+                url: lnk.url || '/',
+                children: Array.isArray(lnk.children)
+                  ? lnk.children.map((ch: any) => ({
+                      labelAr: ch.labelAr || ch.labelEn || '',
+                      labelEn: ch.labelEn || ch.labelAr || '',
+                      url: ch.url || '/',
+                    }))
+                  : undefined,
+              })),
+            );
+          }
+
+          if (Array.isArray(bootstrap.categories) && bootstrap.categories.length > 0 && !isDemoAnaka && !isDemoSoso) {
+            setCategories(
+              bootstrap.categories.map((cat: any) => ({
+                id: cat.id,
+                slug: cat.slug,
+                nameAr: cat.nameAr,
+                nameEn: cat.nameEn || cat.nameAr,
+                descriptionAr: cat.seoDescription || '',
+                descriptionEn: cat.seoDescription || '',
+                icon: '🛍️',
+                industry: bootstrap.category || 'fashion',
+                accentHex: tc?.primaryColor || '#059669',
+              })),
+            );
           }
         }
       });
@@ -336,12 +433,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!customProfile) return base;
     return {
       ...base,
+      id: customProfile.id || base.id,
+      subdomain: customProfile.subdomain || base.subdomain,
       nameAr: customProfile.nameAr || base.nameAr,
       nameEn: customProfile.nameEn || base.nameEn,
+      taglineAr: customProfile.taglineAr || base.taglineAr,
+      taglineEn: customProfile.taglineEn || base.taglineEn,
       logoLetterAr: customProfile.logoLetterAr || base.logoLetterAr,
       logoLetterEn: customProfile.logoLetterEn || base.logoLetterEn,
-      logoUrl: customProfile.logoUrl || base.logoUrl,
+      logoUrl: 'logoUrl' in customProfile ? (customProfile.logoUrl || undefined) : base.logoUrl,
+      whatsappNumber: customProfile.whatsappNumber || base.whatsappNumber,
+      whatsappDisplay: customProfile.whatsappDisplay || base.whatsappDisplay,
+      whatsappGreetingAr: customProfile.whatsappGreetingAr || base.whatsappGreetingAr,
+      whatsappGreetingEn: customProfile.whatsappGreetingEn || base.whatsappGreetingEn,
       supportPhone: customProfile.supportPhone || base.supportPhone,
+      supportEmail: customProfile.supportEmail || base.supportEmail,
+      addressAr: customProfile.addressAr || base.addressAr,
+      addressEn: customProfile.addressEn || base.addressEn,
+      instapayAddress: customProfile.instapayAddress || base.instapayAddress,
       whatsappChatUrl: customProfile.whatsappChatUrl || base.whatsappChatUrl,
     };
   }, [activeTheme.id, customProfile]);
@@ -646,7 +755,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       products,
       categories,
       collections: DEMO_COLLECTIONS,
-      navMenu: DEMO_NAV_MENU,
+      navMenu,
       catalogSource,
       decrementLocalVariantStock,
       cart,
@@ -682,6 +791,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       isSuspendedMode,
       products,
       categories,
+      navMenu,
       catalogSource,
       decrementLocalVariantStock,
       cart,

@@ -537,10 +537,14 @@ export class OnboardingService {
     const defaultTheme = CORE_THEMES.find((t) => t.id === targetThemeId) ?? CORE_THEMES[0];
     const now = new Date().toISOString();
     const storeId = randomUUID();
+    const nameAr = (input.nameAr || input.name).trim();
+    const nameEn = (input.nameEn || input.name).trim();
 
     const store: DbStore = {
       id: storeId,
-      name: input.name.trim(),
+      name: nameAr,
+      nameAr,
+      nameEn,
       subdomain: input.subdomain,
       status: 'trial',
       category: input.category,
@@ -575,19 +579,19 @@ export class OnboardingService {
       pixelsConfig: {},
       themeConfig: {
         themeId: defaultTheme.id,
-        primaryColor: defaultTheme.defaultPrimaryColor,
-        accentColor: defaultTheme.defaultAccentColor,
+        primaryColor: input.primaryColor || defaultTheme.defaultPrimaryColor,
+        accentColor: input.accentColor || defaultTheme.defaultAccentColor,
         arabicFont: 'Cairo',
         buttonStyle: defaultTheme.defaultButtonStyle,
         sections: defaultTheme.sections.map((s) => {
           const sSettings = structuredClone(s.settings);
           if (s.type === 'hero_banner') {
             if (input.category === 'grocery') {
-              sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${input.name.trim()}`;
-              sSettings.titleEn = `Fresh Products and Delicious Foods by ${input.name.trim()}`;
+              sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${nameAr}`;
+              sSettings.titleEn = `Fresh Products and Delicious Foods by ${nameEn}`;
             } else {
-              sSettings.titleAr = `أحدث تشكيلات ${input.name.trim()}`;
-              sSettings.titleEn = `Latest Collections from ${input.name.trim()}`;
+              sSettings.titleAr = `أحدث تشكيلات ${nameAr}`;
+              sSettings.titleEn = `Latest Collections from ${nameEn}`;
             }
           }
           return {
@@ -731,9 +735,9 @@ export class OnboardingService {
     };
     this.database.db.subscriptions.set(storeId, subscription);
 
-    // Bind user's active sessions to new store if unbound
+    // Bind user's active sessions to new store
     for (const session of this.database.db.sessions.values()) {
-      if (session.userId === user.id && !session.revoked && !session.storeId) {
+      if (session.userId === user.id && !session.revoked) {
         session.storeId = storeId;
       }
     }
@@ -749,6 +753,7 @@ export class OnboardingService {
     });
 
     return {
+      storeId: store.id,
       store,
       subscription,
       storefrontUrl: `https://${store.subdomain}.matjary.com`,
@@ -919,6 +924,7 @@ export class OnboardingService {
     return {
       id: user.id,
       name: user.name,
+      fullName: user.name,
       phone: user.phone,
       email: user.email,
       isPhoneVerified: user.isPhoneVerified,

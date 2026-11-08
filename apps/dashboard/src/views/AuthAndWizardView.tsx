@@ -31,6 +31,9 @@ export function AuthAndWizardView() {
     storeSettings,
     updateStoreSettingsInApi,
     createProductInApi,
+    setProducts,
+    setOrders,
+    syncWithApi,
     setActiveSection,
     showToast,
     setSession,
@@ -38,9 +41,15 @@ export function AuthAndWizardView() {
     setIsGuestMode,
   } = useDashboard();
 
-  const [authMode, setAuthMode] = useState<'onboarding' | 'login'>(() =>
-    session?.token ? 'onboarding' : 'login',
-  );
+  const [authMode, setAuthMode] = useState<'onboarding' | 'login'>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('storeName') || p.get('phone') || p.get('mode') === 'onboarding') {
+        return 'onboarding';
+      }
+    }
+    return session?.token ? 'onboarding' : 'login';
+  });
   const [currentStep, setCurrentStep] = useState<OnboardingStep>(1);
   const [loading, setLoading] = useState(false);
   const [publishComplete, setPublishComplete] = useState(false);
@@ -49,29 +58,44 @@ export function AuthAndWizardView() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('phone') || '';
+    }
+    return '';
+  });
 
   // Login Mode State
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
   // Step 2: Business Name
-  const [storeNameAr, setStoreNameAr] = useState(storeSettings.storeNameAr || '');
-  const [storeNameEn, setStoreNameEn] = useState(storeSettings.storeNameEn || '');
+  const [storeNameAr, setStoreNameAr] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('storeName') || '';
+    }
+    return '';
+  });
+  const [storeNameEn, setStoreNameEn] = useState('');
   const [category, setCategory] = useState<'fashion' | 'beauty' | 'grocery' | 'electronics' | 'handmade' | 'other'>(
-    storeSettings.category || 'fashion',
+    'fashion',
   );
 
   // Step 3: Store URL
-  const [subdomain, setSubdomain] = useState(storeSettings.subdomain || '');
+  const [subdomain, setSubdomain] = useState('');
   const [isSubdomainAvailable, setIsSubdomainAvailable] = useState<boolean | null>(null);
 
   // Step 4: Logo & Colors
-  const [logoUrl, setLogoUrl] = useState(storeSettings.branding.logoUrl || '');
-  const [primaryColor, setPrimaryColor] = useState(storeSettings.branding.primaryColor || '#059669');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [primaryColor, setPrimaryColor] = useState('#059669');
 
   // Step 5: WhatsApp
-  const [whatsappPhone, setWhatsappPhone] = useState(storeSettings.whatsappClickToChatPhone || '');
+  const [whatsappPhone, setWhatsappPhone] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('phone') || '';
+    }
+    return '';
+  });
 
   // Step 6: First Product
   const [prodTitleAr, setProdTitleAr] = useState('');
@@ -190,26 +214,34 @@ export function AuthAndWizardView() {
     }
     setLoading(true);
     try {
+      const normalizedMobile = isValidEgyptianPhone(phone) ? (normalizeEgyptianPhone(phone) ?? undefined) : undefined;
+      if (phone.trim() && !whatsappPhone.trim()) {
+        setWhatsappPhone(phone.trim());
+      }
       const res = await apiClient.signupEmail({
-        fullName,
-        email,
+        fullName: fullName.trim(),
+        email: email.trim(),
         password,
-        phone: isValidEgyptianPhone(phone) ? (normalizeEgyptianPhone(phone) ?? undefined) : undefined,
+        phone: normalizedMobile,
       });
 
       if (res.ok && res.data) {
         setSession({
           token: res.data.sessionToken,
-          storeId: res.data.store?.id,
-          user: res.data.user,
+          storeId: undefined,
+          user: {
+            ...res.data.user,
+            name: fullName.trim(),
+            fullName: fullName.trim(),
+          },
         });
         showToast('تم إنشاء الحساب بنجاح', 'Account created successfully');
       } else {
-        // Local mode fallback
+        // Local mode fallback only if backend is unreachable
         setSession({
           token: 'token-' + Date.now(),
           storeId: 'store-' + Date.now(),
-          user: { id: 'usr-' + Date.now(), email, fullName },
+          user: { id: 'usr-' + Date.now(), email: email.trim(), fullName: fullName.trim(), name: fullName.trim() },
         });
       }
       setCurrentStep(2);
@@ -226,12 +258,14 @@ export function AuthAndWizardView() {
     }
     setLoading(true);
     try {
-      const res = await apiClient.checkSubdomainAvailability(subdomain);
+      const cleanSub = subdomain.trim().toLowerCase();
+      const res = await apiClient.checkSubdomainAvailability(cleanSub);
       if (res.ok && res.data && !res.data.available) {
         setIsSubdomainAvailable(false);
         showToast('هذا الرابط مستخدم بالفعل، اختر اسماً آخر', 'Subdomain is already taken, pick another');
         return;
       }
+      setSubdomain(cleanSub);
       setIsSubdomainAvailable(true);
       setCurrentStep(4);
     } finally {
@@ -253,71 +287,99 @@ export function AuthAndWizardView() {
 
   // Step 6: Save First Product & Proceed to Step 7
   const handleSaveFirstProduct = async () => {
-    if (!prodTitleAr.trim()) {
+    if (!prodTitleAr.trim() && !prodTitleEn.trim()) {
       showToast('يرجى إدخال اسم المنتج على الأقل', 'Please enter a product title');
       return;
     }
-    setLoading(true);
-    try {
-      const priceNum = Math.round(parseFloat(prodPriceEgp) * 100) || 25000;
-      await createProductInApi({
-        titleAr: prodTitleAr,
-        titleEn: prodTitleEn || prodTitleAr,
-        pricePiasters: priceNum,
-        stockQty: parseInt(prodStock, 10) || 10,
-        images: prodImageUrl.trim() ? [{ url: prodImageUrl.trim(), altText: prodTitleAr }] : [],
-        sku: `SKU-${Date.now().toString().slice(-4)}`,
-        status: 'active',
-      });
-      setCurrentStep(7);
-    } finally {
-      setLoading(false);
-    }
+    setCurrentStep(7);
   };
 
   // Step 7: Final Launch
   const handlePublishStore = async () => {
     setLoading(true);
     try {
-      const e164Wa = normalizeEgyptianPhone(whatsappPhone);
-      // Update Store branding and settings in Context and API
-      await updateStoreSettingsInApi({
-        storeNameAr,
-        storeNameEn,
-        subdomain,
-        category,
-        whatsappClickToChatPhone: e164Wa || '',
-        branding: {
-          ...storeSettings.branding,
-          logoUrl,
-          primaryColor,
-        },
-      });
+      const e164Wa = normalizeEgyptianPhone(whatsappPhone) || normalizeEgyptianPhone(phone) || '+201012345678';
+      const finalNameAr = (storeNameAr || storeNameEn || 'متجر جديد').trim();
+      const finalNameEn = (storeNameEn || storeNameAr || 'New Store').trim();
+      const cleanSubdomain = subdomain.trim().toLowerCase();
 
-      // Call API wizard completion & launch if available
+      const themeByCategory: Record<string, string> = {
+        fashion: 'theme-rawnaq',
+        grocery: 'theme-baqala',
+        electronics: 'theme-tekno',
+        handmade: 'theme-sanaa',
+        beauty: 'theme-nawaem',
+        other: 'theme-rawnaq',
+      };
+      const chosenThemeId = themeByCategory[category] || 'theme-rawnaq';
+
+      // 1. Provision the store on the backend first so storeId exists and binds to the session
       const wizardRes = await apiClient.completeWizard({
-        name: storeNameAr || storeNameEn || 'متجر جديد',
-        storeNameAr,
-        storeNameEn,
-        subdomain,
+        name: finalNameAr,
+        storeNameAr: finalNameAr,
+        storeNameEn: finalNameEn,
+        subdomain: cleanSubdomain,
         category,
         primaryLanguage: locale,
-        whatsappNumber: e164Wa || '+201012345678',
+        whatsappNumber: e164Wa,
         whatsappPhone: e164Wa,
-        activeThemeId: category === 'grocery' ? 'theme-baqala' : 'theme-rawnaq',
+        logoUrl: logoUrl.trim() || undefined,
+        primaryColor,
+        activeThemeId: chosenThemeId,
         codEnabled: true,
       });
 
-      if (wizardRes.ok && wizardRes.data?.storeId) {
+      const resolvedStoreId = wizardRes.data?.storeId || wizardRes.data?.store?.id;
+      if (wizardRes.ok && resolvedStoreId) {
+        apiClient.setStoreId(resolvedStoreId);
         const cur = apiClient.getSession();
         setSession({
           token: cur?.token || '',
-          storeId: wizardRes.data.storeId,
+          storeId: resolvedStoreId,
           user: cur?.user,
         });
       }
 
+      // 2. Reset local demo products & orders so only this merchant's data appears
+      setProducts([]);
+      setOrders([]);
+
+      // 3. Update Store branding and settings in Context and API
+      await updateStoreSettingsInApi({
+        storeNameAr: finalNameAr,
+        storeNameEn: finalNameEn,
+        subdomain: cleanSubdomain,
+        category,
+        activeThemeId: chosenThemeId,
+        whatsappClickToChatPhone: e164Wa,
+        branding: {
+          ...storeSettings.branding,
+          logoUrl: logoUrl.trim(),
+          primaryColor,
+        },
+      });
+
+      // 4. Create the merchant's first product from Step 6 now that the store is provisioned
+      if (prodTitleAr.trim() || prodTitleEn.trim()) {
+        const priceNum = Math.round(parseFloat(prodPriceEgp) * 100) || 25000;
+        const stockNum = parseInt(prodStock, 10) || 10;
+        const pTitleAr = (prodTitleAr || prodTitleEn).trim();
+        const pTitleEn = (prodTitleEn || prodTitleAr).trim();
+        await createProductInApi({
+          titleAr: pTitleAr,
+          titleEn: pTitleEn,
+          slug: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          pricePiasters: priceNum,
+          stockQty: stockNum,
+          images: prodImageUrl.trim() ? [{ url: prodImageUrl.trim(), altText: pTitleAr }] : [],
+          sku: `SKU-${Date.now().toString().slice(-4)}`,
+          status: 'active',
+        });
+      }
+
+      // 5. Launch the store live
       await apiClient.launchStore();
+      await syncWithApi();
 
       setPublishComplete(true);
       showToast('🎉 مبروك! تم إطلاق متجرك الإلكتروني بنجاح', '🎉 Congratulations! Your store is now live');
@@ -659,7 +721,23 @@ export function AuthAndWizardView() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCurrentStep(3)}
+                  onClick={() => {
+                    if (!storeNameAr.trim() && !storeNameEn.trim()) {
+                      showToast('يرجى إدخال اسم المتجر', 'Please enter your store name');
+                      return;
+                    }
+                    if (!subdomain.trim() && storeNameEn.trim()) {
+                      const suggested = storeNameEn
+                        .trim()
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-+|-+$/g, '');
+                      if (suggested.length >= 3) {
+                        setSubdomain(suggested.slice(0, 40));
+                      }
+                    }
+                    setCurrentStep(3);
+                  }}
                   className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2"
                 >
                   <span>{tr('متابعة لاختيار رابط المتجر', 'Continue to Store URL')}</span>

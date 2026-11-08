@@ -97,11 +97,15 @@ export const SubdomainSchema = z
 
 export const CreateStoreWizardSchema = z.object({
   name: z.string().min(2).max(100),
+  nameAr: z.string().max(100).optional(),
+  nameEn: z.string().max(100).optional(),
   subdomain: SubdomainSchema,
   category: z.enum(['fashion', 'beauty', 'grocery', 'electronics', 'handmade', 'other']),
   primaryLanguage: z.enum(['ar', 'en']).default('ar'),
   whatsappNumber: PhoneSchema,
-  logoUrl: z.string().url().optional(),
+  logoUrl: z.string().optional(),
+  primaryColor: z.string().optional(),
+  accentColor: z.string().optional(),
 });
 
 export const MaintenanceModeSchema = z.object({
@@ -191,7 +195,7 @@ export const ProductVariantInputSchema = z.object({
   lowStockThreshold: z.number().int().nonnegative().default(5),
   trackInventory: z.boolean().default(true),
   allowBackorder: z.boolean().default(false),
-  imageUrl: z.string().url().optional(),
+  imageUrl: z.string().optional(),
   options: z.record(z.string(), z.string()).default({}),
 });
 

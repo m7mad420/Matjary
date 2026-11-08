@@ -116,6 +116,10 @@ export class StorefrontController {
     @Req() req: ApiRequest,
     @Body()
     body: {
+      name?: string;
+      nameAr?: string;
+      nameEn?: string;
+      category?: string;
       themeId?: string;
       sections?: Array<{ id: string; type: string; visible: boolean; settings: Record<string, unknown> }>;
       primaryColor?: string;
@@ -124,13 +128,24 @@ export class StorefrontController {
       whatsappNumber?: string;
     },
   ) {
+    const store = this.database.getStoreOrThrow(req.storeId!);
+    if (body.nameAr || body.name) {
+      store.nameAr = (body.nameAr || body.name)!.trim();
+      store.name = store.nameAr;
+    }
+    if (body.nameEn) {
+      store.nameEn = body.nameEn.trim();
+    }
+    if (body.category) {
+      store.category = body.category;
+    }
     if (body.themeId || body.sections) {
       this.storefront.updateThemeAndSections(req.storeId!, req.user!.id, {
         themeId: body.themeId,
         sections: body.sections,
       });
     }
-    if (body.primaryColor || body.accentColor || body.logoUrl) {
+    if (body.primaryColor || body.accentColor || body.logoUrl !== undefined) {
       this.storefront.updateBranding(req.storeId!, req.user!.id, {
         primaryColor: body.primaryColor,
         accentColor: body.accentColor,
@@ -138,8 +153,22 @@ export class StorefrontController {
       });
     }
     if (body.whatsappNumber) {
-      const store = this.database.getStoreOrThrow(req.storeId!);
       store.whatsappNumber = body.whatsappNumber;
+    }
+    if ((body.nameAr || body.name || body.nameEn) && !body.sections) {
+      const nameAr = (store.nameAr || store.name).trim();
+      const nameEn = (store.nameEn || store.name).trim();
+      for (const s of store.themeConfig.sections) {
+        if (s.type === 'hero_banner' && s.settings) {
+          if (store.category === 'grocery') {
+            s.settings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${nameAr}`;
+            s.settings.titleEn = `Fresh Products and Delicious Foods by ${nameEn}`;
+          } else {
+            s.settings.titleAr = `أحدث تشكيلات ${nameAr}`;
+            s.settings.titleEn = `Latest Collections from ${nameEn}`;
+          }
+        }
+      }
     }
     return this.storefront.getPublicStoreBootstrap({ storeId: req.storeId! });
   }

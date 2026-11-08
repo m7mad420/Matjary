@@ -251,15 +251,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       const b = boot.data;
       setStoreSettings((prev) => ({
         ...prev,
-        storeNameAr: b.name || prev.storeNameAr,
-        storeNameEn: b.name || prev.storeNameEn,
+        storeNameAr: b.nameAr || b.name || prev.storeNameAr,
+        storeNameEn: b.nameEn || b.name || prev.storeNameEn,
+        category: b.category || prev.category,
         subdomain: b.subdomain || prev.subdomain,
         activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
         branding: {
           ...prev.branding,
           primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
           accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
-          logoUrl: b.logoUrl || prev.branding?.logoUrl,
+          logoUrl: b.logoUrl ?? '',
         },
         whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
       }));
@@ -484,6 +485,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       // Transparently sync branding, colors, logo and WhatsApp with the backend
       apiClient
         .updateActiveTheme({
+          name: updated.storeNameAr,
+          nameAr: updated.storeNameAr,
+          nameEn: updated.storeNameEn,
+          category: updated.category,
           themeId: updated.activeThemeId,
           primaryColor: updated.branding?.primaryColor,
           accentColor: updated.branding?.accentColor,
@@ -625,10 +630,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     async (patch: Partial<StoreSettingsState>) => {
       setStoreSettings((prev) => ({ ...prev, ...patch }));
       await apiClient.updateActiveTheme({
+        name: patch.storeNameAr ?? storeSettings.storeNameAr,
+        nameAr: patch.storeNameAr ?? storeSettings.storeNameAr,
+        nameEn: patch.storeNameEn ?? storeSettings.storeNameEn,
+        category: patch.category ?? storeSettings.category,
         themeId: patch.activeThemeId || storeSettings.activeThemeId,
         primaryColor: patch.branding?.primaryColor || storeSettings.branding.primaryColor,
         accentColor: patch.branding?.accentColor || storeSettings.branding.accentColor,
-        logoUrl: patch.branding?.logoUrl || storeSettings.branding.logoUrl,
+        logoUrl: patch.branding?.logoUrl !== undefined ? patch.branding.logoUrl : storeSettings.branding.logoUrl,
         whatsappNumber: patch.whatsappClickToChatPhone || storeSettings.whatsappClickToChatPhone,
       });
       showToast('تم حفظ وتحديث إعدادات وهوية المتجر', 'Store settings and branding updated');
@@ -640,6 +649,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       storeSettings.branding.accentColor,
       storeSettings.branding.logoUrl,
       storeSettings.branding.primaryColor,
+      storeSettings.category,
+      storeSettings.storeNameAr,
+      storeSettings.storeNameEn,
       storeSettings.whatsappClickToChatPhone,
     ],
   );

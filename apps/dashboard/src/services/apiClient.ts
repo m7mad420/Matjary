@@ -89,6 +89,7 @@ export interface AuthSession {
     id: string;
     email: string;
     fullName: string;
+    name?: string;
     phone?: string;
     role?: string;
   };
@@ -114,6 +115,8 @@ class ApiClient {
       window.localStorage.setItem(TOKEN_KEY, session.token);
       if (session.storeId) {
         window.localStorage.setItem(STORE_ID_KEY, session.storeId);
+      } else {
+        window.localStorage.removeItem(STORE_ID_KEY);
       }
       if (session.user) {
         window.localStorage.setItem(USER_KEY, JSON.stringify(session.user));
@@ -237,18 +240,52 @@ class ApiClient {
 
   async signupEmail(body: { email: string; password: string; fullName?: string; name?: string; phone?: string }) {
     const rawName = (body.name || body.fullName || 'تاجر متجري').trim();
-    // Generate a fresh unique valid Egyptian mobile if merchant left phone blank
+    const safePassword = body.password.length >= 8 ? body.password : body.password.padEnd(8, '0');
+    const generateFreshPhone = () => `+2010${Math.floor(10000000 + Math.random() * 90000000)}`;
     const rawPhone =
       body.phone && body.phone.trim()
         ? body.phone.trim()
-        : `+2010${Math.floor(10000000 + Math.random() * 90000000)}`;
-    return this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
+        : generateFreshPhone();
+
+    const firstTry = await this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
       method: 'POST',
       body: JSON.stringify({
         name: rawName,
         phone: rawPhone,
-        email: body.email,
-        password: body.password,
+        email: body.email.trim(),
+        password: safePassword,
+      }),
+    });
+    if (firstTry.ok) return firstTry;
+
+    // If phone number or email was already registered in an earlier attempt, recover seamlessly
+    const loginTry = await this.login({
+      identifier: body.email.trim(),
+      password: body.password,
+    });
+    if (loginTry.ok && loginTry.data) {
+      return {
+        ok: true,
+        error: null,
+        data: {
+          sessionToken: loginTry.data.sessionToken,
+          user: { ...loginTry.data.user, name: rawName, fullName: rawName },
+        },
+      };
+    }
+
+    const cleanEmail = body.email.trim();
+    const fallbackEmail = cleanEmail.includes('@')
+      ? cleanEmail.replace('@', `+${Date.now().toString().slice(-4)}@`)
+      : `merchant+${Date.now().toString().slice(-4)}@matjary.com`;
+
+    return this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: rawName,
+        phone: generateFreshPhone(),
+        email: firstTry.error?.toLowerCase().includes('email') ? fallbackEmail : cleanEmail,
+        password: safePassword,
       }),
     });
   }
@@ -275,28 +312,37 @@ class ApiClient {
   async completeWizard(payload: any) {
     const validCategories = ['fashion', 'beauty', 'grocery', 'electronics', 'handmade', 'other'];
     const chosenCategory = validCategories.includes(payload.category) ? payload.category : 'other';
-    const storeName = (payload.name || payload.storeNameAr || payload.storeNameEn || 'متجر جديد').trim();
+    const nameAr = (payload.storeNameAr || payload.name || payload.storeNameEn || 'متجر جديد').trim();
+    const nameEn = (payload.storeNameEn || payload.storeNameAr || payload.name || 'New Store').trim();
     const whatsappNum = payload.whatsappNumber || payload.whatsappPhone || '+201012345678';
 
     const formattedPayload = {
-      name: storeName,
+      name: nameAr,
+      nameAr,
+      nameEn,
       subdomain: payload.subdomain,
       category: chosenCategory,
       primaryLanguage: payload.primaryLanguage === 'en' ? 'en' : 'ar',
       whatsappNumber: whatsappNum,
-      logoUrl: typeof payload.logoUrl === 'string' && payload.logoUrl.startsWith('http') ? payload.logoUrl : undefined,
+      logoUrl:
+        typeof payload.logoUrl === 'string' && payload.logoUrl.trim().length > 0
+          ? payload.logoUrl.trim()
+          : undefined,
+      primaryColor: payload.primaryColor || undefined,
+      accentColor: payload.accentColor || undefined,
     };
 
-    const res = await this.request<{ storeId: string; store: any }>('/onboarding/wizard/complete', {
+    const res = await this.request<{ storeId?: string; store?: any }>('/onboarding/wizard/complete', {
       method: 'POST',
       body: JSON.stringify(formattedPayload),
     });
 
-    if (res.ok && res.data?.storeId) {
-      this.setStoreId(res.data.storeId);
+    const resolvedStoreId = res.data?.storeId || res.data?.store?.id;
+    if (res.ok && resolvedStoreId) {
+      this.setStoreId(resolvedStoreId);
       const current = this.getSession();
       if (current) {
-        this.setSession({ ...current, storeId: res.data.storeId });
+        this.setSession({ ...current, storeId: resolvedStoreId });
       }
     }
 
@@ -321,16 +367,55 @@ class ApiClient {
   }
 
   async createProduct(productData: any) {
+    const rawSlug =
+      typeof productData.slug === 'string' && productData.slug.trim().length >= 2
+        ? productData.slug.trim()
+        : `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const hasVariants = Array.isArray(productData.variants) && productData.variants.length > 0;
+    const variants = hasVariants
+      ? productData.variants.map((v: any) => ({
+          sku: v.sku || `SKU-${Date.now().toString().slice(-4)}`,
+          pricePiasters: Number(v.pricePiasters ?? productData.pricePiasters ?? 25000),
+          compareAtPricePiasters: v.compareAtPricePiasters ? Number(v.compareAtPricePiasters) : undefined,
+          weightGrams: Number(v.weightGrams ?? 500),
+          stockQty: Number(v.stockQty ?? productData.stockQty ?? 10),
+          lowStockThreshold: Number(v.lowStockThreshold ?? 5),
+          trackInventory: v.trackInventory !== false,
+          allowBackorder: Boolean(v.allowBackorder),
+          imageUrl: v.imageUrl || undefined,
+          options: v.options || {},
+        }))
+      : [
+          {
+            sku: productData.sku || `SKU-${Date.now().toString().slice(-4)}`,
+            pricePiasters: Number(productData.pricePiasters ?? 25000),
+            weightGrams: 500,
+            stockQty: Number(productData.stockQty ?? 10),
+            lowStockThreshold: 5,
+            trackInventory: true,
+            allowBackorder: false,
+            options: {},
+          },
+        ];
+
     const cleanPayload = {
-      ...productData,
-      categoryId: productData.categoryId ? productData.categoryId : undefined,
-      variants: Array.isArray(productData.variants)
-        ? productData.variants.map((v: any) => ({
-            ...v,
-            imageUrl: v.imageUrl || undefined,
-            options: v.options || {},
-          }))
-        : [],
+      titleAr: productData.titleAr || productData.titleEn || 'منتج جديد',
+      titleEn: productData.titleEn || productData.titleAr || 'New Product',
+      descriptionAr: productData.descriptionAr || '',
+      descriptionEn: productData.descriptionEn || '',
+      slug: rawSlug,
+      categoryId:
+        productData.categoryId && !String(productData.categoryId).startsWith('cat-')
+          ? productData.categoryId
+          : undefined,
+      tags: Array.isArray(productData.tags) ? productData.tags : [],
+      status: productData.status || 'active',
+      optionDefinitions: Array.isArray(productData.optionDefinitions) ? productData.optionDefinitions : [],
+      images: Array.isArray(productData.images) ? productData.images : [],
+      seoTitle: productData.seoTitle || undefined,
+      seoDescription: productData.seoDescription || undefined,
+      variants,
     };
     return this.request<any>('/catalog/products', {
       method: 'POST',

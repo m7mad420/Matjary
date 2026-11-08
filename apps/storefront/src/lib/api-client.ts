@@ -216,15 +216,20 @@ export async function fetchStoreCatalog(): Promise<{
       };
     });
 
+    const isDemoStore = sub === 'anaka' || sub === 'anaka-eg' || sub === 'kitchensoso';
     return {
       products: mapped,
-      categories: Array.isArray(remote?.categories) ? remote.categories : DEMO_CATEGORIES,
+      categories: Array.isArray(remote?.categories)
+        ? remote.categories
+        : isDemoStore
+          ? DEMO_CATEGORIES
+          : [],
       source: 'api',
     };
   }
 
   // If this is a registered merchant store that genuinely has 0 products yet
-  if (Array.isArray(rawItems) && rawItems.length === 0 && sub !== 'anaka-eg') {
+  if (Array.isArray(rawItems) && rawItems.length === 0 && sub !== 'anaka-eg' && sub !== 'anaka') {
     return {
       products: [],
       categories: [],
