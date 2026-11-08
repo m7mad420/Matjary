@@ -128,7 +128,16 @@ export function formatVariantOptions(
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<SupportedLocale>('ar');
-  const [themeId, setThemeIdState] = useState<string>('theme-rawnaq');
+  const [themeId, setThemeIdState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      const qTheme = p.get('theme');
+      if (qTheme && getThemeById(qTheme)) return qTheme;
+      const sub = (p.get('store') || p.get('subdomain') || p.get('tenant') || '').toLowerCase();
+      if (sub === 'kitchensoso') return 'theme-baqala';
+    }
+    return 'theme-rawnaq';
+  });
   const [isMaintenanceMode, setMaintenanceMode] = useState<boolean>(false);
   const [isMaintenanceUnlocked, setIsMaintenanceUnlocked] = useState<boolean>(false);
   const [isSuspendedMode, setSuspendedMode] = useState<boolean>(false);
@@ -143,7 +152,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [consentStatus, setConsentStatusState] = useState<ConsentStatus>('unset');
   const [lastToast, setLastToast] = useState<{ id: number; textAr: string; textEn: string } | null>(null);
   const [hydrated, setHydrated] = useState<boolean>(false);
-  const [customProfile, setCustomProfile] = useState<Partial<StoreProfile> | null>(null);
+  const [customProfile, setCustomProfile] = useState<Partial<StoreProfile> | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      const sub = (p.get('store') || p.get('subdomain') || p.get('tenant') || '').toLowerCase();
+      if (sub === 'kitchensoso') {
+        return {
+          nameAr: 'Kitchen Soso',
+          nameEn: 'Kitchen Soso',
+          logoLetterAr: 'K',
+          logoLetterEn: 'K',
+          supportPhone: '01099887766',
+          whatsappChatUrl: 'https://wa.me/201099887766',
+        };
+      }
+    }
+    return null;
+  });
   const [customSections, setCustomSections] = useState<ThemeSection[] | null>(null);
 
   // Hydrate URL query flags (?theme=..., ?maintenance=1, ?suspended=1, ?lang=ar|en) & localStorage

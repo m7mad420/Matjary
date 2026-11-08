@@ -48,7 +48,11 @@ function normalizeStorefrontApiBase(raw?: string): string {
   return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
 }
 
-export const API_BASE_URL = normalizeStorefrontApiBase(process.env.NEXT_PUBLIC_API_URL);
+export function getStorefrontApiBaseUrl(): string {
+  return normalizeStorefrontApiBase(process.env.NEXT_PUBLIC_API_URL);
+}
+
+export const API_BASE_URL = getStorefrontApiBaseUrl();
 
 const LOCAL_ORDERS_KEY = 'matjary_local_orders_v1';
 const LOCAL_ORDER_SEQ_KEY = 'matjary_local_order_seq_v1';
@@ -85,7 +89,8 @@ async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs =
   const activeSub = getActiveSubdomain();
 
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
+    const baseUrl = getStorefrontApiBaseUrl();
+    const res = await fetch(`${baseUrl}${path}`, {
       ...init,
       signal: controller.signal,
       headers: {
