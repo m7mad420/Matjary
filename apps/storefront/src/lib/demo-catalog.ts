@@ -1,4 +1,4 @@
-﻿import {
+import {
   EGYPTIAN_GOVERNORATES,
   fuzzyArabicMatch,
   getGovernorateById,
@@ -61,7 +61,7 @@ export interface StoreProduct {
   optionDefinitions: StoreOptionDefinition[];
   images: StoreProductImage[];
   variants: StoreProductVariant[];
-  specs: Array<{ labelAr: string; labelEn: string; valueAr: string; valueEn: string }>;
+  specs?: Array<{ labelAr: string; labelEn: string; valueAr: string; valueEn: string }>;
 }
 
 export interface StoreCategory {
@@ -662,6 +662,10 @@ export const DEMO_PRODUCTS: StoreProduct[] = [
         optionsAr: {},
       },
     ],
+    specs: [
+      { labelAr: 'الوزن التقريبي', labelEn: 'Approx. Weight', valueAr: '١ كيلو جرام', valueEn: '1 kg' },
+      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'سمن بلدي، سميد فاخر، مكسرات طازجة، قطر سكر خفيف', valueEn: 'Pure ghee, semolina, fresh nuts, syrup' },
+    ],
   },
   {
     id: 'prod-soso-2',
@@ -701,6 +705,10 @@ export const DEMO_PRODUCTS: StoreProduct[] = [
         options: {},
         optionsAr: {},
       },
+    ],
+    specs: [
+      { labelAr: 'الحجم', labelEn: 'Portion Size', valueAr: 'يكفي ٤ إلى ٥ أفراد', valueEn: 'Serves 4 to 5' },
+      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'مكرونة قلم، لحمة بلدي مفرومة، صوص بشاميل غني، موزاريلا', valueEn: 'Penne pasta, fresh minced beef, rich béchamel, mozzarella' },
     ],
   },
   {

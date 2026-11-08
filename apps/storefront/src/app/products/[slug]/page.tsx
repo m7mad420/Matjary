@@ -555,13 +555,13 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Product Specifications Table */}
-      {product.specs.length > 0 && (
+      {Boolean(product.specs && product.specs.length > 0) && (
         <section className="mt-8 bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm text-start">
           <h2 className="text-xl font-extrabold text-slate-900 mb-4">
             {isAr ? 'المواصفات والتفاصيل' : 'Specifications & Details'}
           </h2>
           <dl className="divide-y divide-slate-100">
-            {product.specs.map((spec) => (
+            {(product.specs || []).map((spec) => (
               <div
                 key={spec.labelEn}
                 className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm"

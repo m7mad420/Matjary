@@ -1,8 +1,10 @@
 import { type ApiRequest } from '../core/types.js';
+import { DatabaseService } from '../core/database.service.js';
 import { StorefrontService } from './storefront.service.js';
 export declare class StorefrontController {
     private readonly storefront;
-    constructor(storefront: StorefrontService);
+    private readonly database;
+    constructor(storefront: StorefrontService, database: DatabaseService);
     getBootstrap(req: ApiRequest, subdomain?: string, hostname?: string, maintenancePassword?: string): {
         id: string;
         name: string;
@@ -153,6 +155,76 @@ export declare class StorefrontController {
     getSitemap(req: ApiRequest): string;
     getRobots(req: ApiRequest): string;
     listThemes(): import("@matjary/themes").ThemeConfig[];
+    updateActiveTheme(req: ApiRequest, body: {
+        themeId?: string;
+        sections?: Array<{
+            id: string;
+            type: string;
+            visible: boolean;
+            settings: Record<string, unknown>;
+        }>;
+        primaryColor?: string;
+        accentColor?: string;
+        logoUrl?: string;
+        whatsappNumber?: string;
+    }): {
+        id: string;
+        name: string;
+        subdomain: string;
+        defaultLanguage: "ar" | "en";
+        enabledLanguages: ("ar" | "en")[];
+        currency: "EGP";
+        timezone: string;
+        logoUrl: string | undefined;
+        faviconUrl: string | undefined;
+        whatsappChatUrl: string;
+        themeConfig: {
+            themeId: string;
+            primaryColor: string;
+            accentColor: string;
+            arabicFont: string;
+            buttonStyle: string;
+            sections: Array<{
+                id: string;
+                type: string;
+                visible: boolean;
+                settings: Record<string, unknown>;
+            }>;
+        };
+        navigationMenus: {
+            header: Array<{
+                labelAr: string;
+                labelEn?: string;
+                url: string;
+                children?: Array<{
+                    labelAr: string;
+                    labelEn?: string;
+                    url: string;
+                }>;
+            }>;
+            footer: Array<{
+                labelAr: string;
+                labelEn?: string;
+                url: string;
+            }>;
+        };
+        categories: import("@matjary/database").DbCategory[];
+        publicPixels: {
+            metaPixelId: string | undefined;
+            ga4MeasurementId: string | undefined;
+            googleAdsId: string | undefined;
+            tiktokPixelId: string | undefined;
+            snapchatPixelId: string | undefined;
+        };
+        customCodeConfig: {
+            customCss?: string;
+            headerScripts?: string;
+            footerScripts?: string;
+            active: boolean;
+        } | undefined;
+        cookieConsentRequired: boolean;
+        cacheControl: string;
+    };
     updateTheme(req: ApiRequest, body: {
         themeId?: string;
         sections?: Array<{

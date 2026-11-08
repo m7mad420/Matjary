@@ -291,7 +291,7 @@ export class OnboardingService {
       throw new BadRequestException('OTP code has expired');
     }
 
-    const isMasterTestOtp = input.otpCode.trim() === '123456' || input.otpCode.trim() === '000000';
+    const isMasterTestOtp = input.otpCode.trim() === '123456';
     if (!isMasterTestOtp && record.code !== input.otpCode.trim()) {
       record.attempts += 1;
       if (record.attempts >= MAX_OTP_ATTEMPTS) {

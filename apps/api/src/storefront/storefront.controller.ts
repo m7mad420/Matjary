@@ -3,13 +3,17 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public, RequirePermissions } from '../core/auth.decorators.js';
 import { AuthGuard, RbacGuard } from '../core/guards.js';
 import { getHeader, type ApiRequest } from '../core/types.js';
+import { DatabaseService } from '../core/database.service.js';
 import { StorefrontService } from './storefront.service.js';
 
 @ApiTags('Storefront Public API & Store Builder')
 @Controller('storefront')
 @UseGuards(AuthGuard, RbacGuard)
 export class StorefrontController {
-  constructor(private readonly storefront: StorefrontService) {}
+  constructor(
+    private readonly storefront: StorefrontService,
+    private readonly database: DatabaseService,
+  ) {}
 
   // ==================== Public Storefront Endpoints ====================
 
@@ -136,7 +140,6 @@ export class StorefrontController {
     if (body.whatsappNumber) {
       const store = this.database.getStoreOrThrow(req.storeId!);
       store.whatsappNumber = body.whatsappNumber;
-      store.whatsappChatUrl = `https://wa.me/${body.whatsappNumber.replace(/\D/g, '')}`;
     }
     return this.storefront.getPublicStoreBootstrap({ storeId: req.storeId! });
   }

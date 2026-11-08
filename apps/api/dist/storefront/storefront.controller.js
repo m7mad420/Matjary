@@ -18,11 +18,14 @@ const swagger_1 = require("@nestjs/swagger");
 const auth_decorators_js_1 = require("../core/auth.decorators.js");
 const guards_js_1 = require("../core/guards.js");
 const types_js_1 = require("../core/types.js");
+const database_service_js_1 = require("../core/database.service.js");
 const storefront_service_js_1 = require("./storefront.service.js");
 let StorefrontController = class StorefrontController {
     storefront;
-    constructor(storefront) {
+    database;
+    constructor(storefront, database) {
         this.storefront = storefront;
+        this.database = database;
     }
     // ==================== Public Storefront Endpoints ====================
     getBootstrap(req, subdomain, hostname, maintenancePassword) {
@@ -77,7 +80,6 @@ let StorefrontController = class StorefrontController {
         if (body.whatsappNumber) {
             const store = this.database.getStoreOrThrow(req.storeId);
             store.whatsappNumber = body.whatsappNumber;
-            store.whatsappChatUrl = `https://wa.me/${body.whatsappNumber.replace(/\D/g, '')}`;
         }
         return this.storefront.getPublicStoreBootstrap({ storeId: req.storeId });
     }
@@ -350,6 +352,7 @@ exports.StorefrontController = StorefrontController = __decorate([
     (0, swagger_1.ApiTags)('Storefront Public API & Store Builder'),
     (0, common_1.Controller)('storefront'),
     (0, common_1.UseGuards)(guards_js_1.AuthGuard, guards_js_1.RbacGuard),
-    __metadata("design:paramtypes", [storefront_service_js_1.StorefrontService])
+    __metadata("design:paramtypes", [storefront_service_js_1.StorefrontService,
+        database_service_js_1.DatabaseService])
 ], StorefrontController);
 //# sourceMappingURL=storefront.controller.js.map
