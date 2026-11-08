@@ -16,7 +16,16 @@ import { StaffAndSettingsView } from './views/StaffAndSettingsView';
 import { BillingView } from './views/BillingView';
 
 function DashboardRouter() {
-  const { activeSection } = useDashboard();
+  const { activeSection, session, isGuestMode } = useDashboard();
+
+  // If unauthenticated and not in guest exploration mode, present the Auth & Login Gate
+  if (!session?.token && !isGuestMode && activeSection !== 'auth_wizard') {
+    return (
+      <div className="min-h-screen bg-slate-50 py-6 sm:py-12 px-3 sm:px-6 flex flex-col justify-center">
+        <AuthAndWizardView />
+      </div>
+    );
+  }
 
   return (
     <DashboardShell>

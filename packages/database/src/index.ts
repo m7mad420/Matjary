@@ -1389,7 +1389,7 @@ export class MatjaryDatabase {
       name: 'أحمد محمود',
       phone: '+201012345678',
       email: 'merchant@matjary.com',
-      passwordHash: 'demo_seeded_hash',
+      passwordHash: 'scrypt:72341a8d03fb9bbfd652d58c351ac08e:fb608afb693329b2ef5317ea64b8ecc6b3617ef2b8ce325a731045bc2717a4fc174ddbc4904b39e026536dc50d543ca9e167e62affff7a7b7ebcb57681a4a7cf',
       isPhoneVerified: true,
       isEmailVerified: true,
       createdAt: now,

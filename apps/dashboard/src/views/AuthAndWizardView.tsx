@@ -34,9 +34,13 @@ export function AuthAndWizardView() {
     setActiveSection,
     showToast,
     setSession,
+    session,
+    setIsGuestMode,
   } = useDashboard();
 
-  const [authMode, setAuthMode] = useState<'onboarding' | 'login'>('onboarding');
+  const [authMode, setAuthMode] = useState<'onboarding' | 'login'>(() =>
+    session?.token ? 'onboarding' : 'login',
+  );
   const [currentStep, setCurrentStep] = useState<OnboardingStep>(1);
   const [loading, setLoading] = useState(false);
   const [publishComplete, setPublishComplete] = useState(false);
@@ -101,6 +105,53 @@ export function AuthAndWizardView() {
       message: tr(`متاح للتسجيل: ${parsed.data}.matjary.com`, `Available: ${parsed.data}.matjary.com`),
     };
   }, [subdomain, tr]);
+
+  // Handle Quick 1-Click Demo Login
+  const handleQuickDemoLogin = async () => {
+    setLoginIdentifier('merchant@matjary.com');
+    setLoginPassword('demo123456');
+    setLoading(true);
+    try {
+      const res = await apiClient.login({
+        identifier: 'merchant@matjary.com',
+        password: 'demo123456',
+      });
+
+      if (res.ok && res.data) {
+        setSession({
+          token: res.data.sessionToken,
+          storeId: res.data.storeId,
+          user: res.data.user,
+        });
+        showToast('تم تسجيل الدخول كتاجر تجريبي بنجاح', 'Demo merchant logged in successfully');
+        setActiveSection('home');
+      } else {
+        // Fallback demo session if API is in offline sandbox
+        const fallbackSession = {
+          token: 'demo-seeded-session-token',
+          storeId: '00000000-0000-4000-8000-000000000101',
+          user: {
+            id: '00000000-0000-4000-8000-000000000001',
+            email: 'merchant@matjary.com',
+            fullName: 'أحمد محمود',
+            phone: '+201012345678',
+            role: 'owner',
+          },
+        };
+        setSession(fallbackSession);
+        showToast('تم الدخول كتاجر تجريبي (الوضع المحلي)', 'Demo merchant logged in (local mode)');
+        setActiveSection('home');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestExplore = () => {
+    setIsGuestMode(true);
+    setActiveSection('home');
+    showToast('أنت الآن تتصفح لوحة التحكم كزائر', 'Exploring dashboard as guest');
+  };
 
   // Handle Login
   const handleLogin = async (e: React.FormEvent) => {
@@ -324,8 +375,40 @@ export function AuthAndWizardView() {
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
               <KeyRound size={24} />
             </div>
-            <h3 className="text-xl font-black text-slate-900">{tr('مرحباً بك مجدداً', 'Welcome Back')}</h3>
-            <p className="text-xs text-slate-500">{tr('أدخل بيانات حسابك للمتابعة', 'Enter credentials to proceed')}</p>
+            <h3 className="text-xl font-black text-slate-900">{tr('تسجيل الدخول للوحة التحكم', 'Merchant Login')}</h3>
+            <p className="text-xs text-slate-500">{tr('أدخل بيانات حسابك للمتابعة أو سجّل دخولك التجريبي فوراً', 'Enter credentials or use 1-click demo login')}</p>
+          </div>
+
+          {/* 1-Click Demo Login Button */}
+          <button
+            type="button"
+            onClick={handleQuickDemoLogin}
+            disabled={loading}
+            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition cursor-pointer active:scale-98 disabled:opacity-50"
+          >
+            <Sparkles size={18} className="text-amber-300" />
+            <span>{tr('تسجيل الدخول التجريبي بنقرة واحدة (متجر الأناقة)', '1-Click Demo Login (Anaka Store)')}</span>
+          </button>
+
+          <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1.5">
+            <div className="font-bold text-slate-800 flex items-center gap-1.5">
+              <UserCheck size={14} className="text-emerald-600" />
+              <span>{tr('بيانات الحساب التجريبي المسبقة:', 'Pre-seeded Demo Credentials:')}</span>
+            </div>
+            <div className="font-mono flex justify-between">
+              <span>{tr('البريد:', 'Email:')}</span>
+              <span className="font-bold text-slate-900">merchant@matjary.com</span>
+            </div>
+            <div className="font-mono flex justify-between">
+              <span>{tr('كلمة المرور:', 'Password:')}</span>
+              <span className="font-bold text-slate-900">demo123456</span>
+            </div>
+          </div>
+
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-slate-200"></div>
+            <span className="flex-shrink mx-3 text-slate-400 text-xs font-bold">{tr('أو باستخدام بياناتك', 'or sign in with credentials')}</span>
+            <div className="flex-grow border-t border-slate-200"></div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -338,6 +421,7 @@ export function AuthAndWizardView() {
                 <input
                   type="text"
                   required
+                  placeholder="merchant@matjary.com"
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
                   className="w-full py-2.5 px-10 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
@@ -354,6 +438,7 @@ export function AuthAndWizardView() {
                 <input
                   type="password"
                   required
+                  placeholder="••••••••"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   className="w-full py-2.5 px-10 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
@@ -364,11 +449,28 @@ export function AuthAndWizardView() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition shadow-md disabled:opacity-50"
+              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition shadow-md disabled:opacity-50"
             >
-              {loading ? tr('جارٍ تسجيل الدخول...', 'Logging in...') : tr('تسجيل الدخول', 'Sign In')}
+              {loading ? tr('جارٍ تسجيل الدخول...', 'Signing in...') : tr('تسجيل الدخول', 'Sign In')}
             </button>
           </form>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <button
+              type="button"
+              onClick={handleGuestExplore}
+              className="text-slate-500 hover:text-slate-800 font-bold underline cursor-pointer"
+            >
+              {tr('تصفح كزائر (بدون تسجيل)', 'Explore as Guest')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('onboarding')}
+              className="text-emerald-600 hover:underline font-bold cursor-pointer"
+            >
+              {tr('إنشاء حساب متجر جديد', 'Create new store')}
+            </button>
+          </div>
         </div>
       ) : (
         /* 7-STEP ONBOARDING WIZARD */

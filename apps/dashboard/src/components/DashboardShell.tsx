@@ -10,6 +10,7 @@ import {
   Home,
   LayoutTemplate,
   Lock,
+  LogOut,
   Megaphone,
   Menu,
   MessageCircle,
@@ -44,6 +45,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     storeSettings,
     toast,
     showToast,
+    session,
+    logout,
+    isGuestMode,
+    isApiOnline,
   } = useDashboard();
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -208,6 +213,34 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               `${storeSettings.daysRemainingInCycle} days remaining in cycle`,
             )}
           </p>
+        </div>
+
+        {/* Merchant User Profile & Logout Card */}
+        <div className="p-3 border-t border-slate-200 bg-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
+              {(session?.user?.fullName || session?.user?.name || 'أ')[0]}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="font-bold text-xs text-slate-900 truncate">
+                  {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest Explorer') : 'أحمد محمود')}
+                </p>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="Online" />
+              </div>
+              <p className="text-[10px] text-slate-500 truncate">
+                {session?.user?.email || (isGuestMode ? tr('استكشاف', 'Preview') : 'merchant@matjary.com')}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full mt-2.5 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+          >
+            <LogOut size={13} />
+            <span>{tr('تسجيل الخروج', 'Sign Out')}</span>
+          </button>
         </div>
       </aside>
 
@@ -375,6 +408,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
+
+            {/* Merchant Identity & Logout Pill */}
+            <div className="flex items-center gap-2 ps-2 border-s border-slate-200">
+              <div className="hidden sm:flex flex-col text-start">
+                <span className="text-xs font-bold text-slate-900 leading-tight">
+                  {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
+                </span>
+                <span className="text-[10px] text-slate-500 leading-tight">
+                  {session?.user?.email || (isGuestMode ? 'Preview' : 'merchant@matjary.com')}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                title={tr('تسجيل الخروج', 'Sign Out')}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 min-h-[40px] min-w-[40px] flex items-center justify-center transition cursor-pointer"
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -446,6 +499,34 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 <Sparkles size={18} />
                 <span>{tr('معالج التسجيل وإعداد المتجر', 'Auth & Setup Wizard')}</span>
+              </button>
+            </div>
+
+            {/* Mobile Drawer Account & Logout Footer */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
+                  {(session?.user?.fullName || session?.user?.name || 'أ')[0]}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-xs text-slate-900 truncate">
+                    {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {session?.user?.email || (isGuestMode ? 'Preview' : 'merchant@matjary.com')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  logout();
+                }}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+              >
+                <LogOut size={15} />
+                <span>{tr('تسجيل الخروج', 'Sign Out')}</span>
               </button>
             </div>
           </div>

@@ -161,6 +161,9 @@ interface DashboardContextValue {
   triggerPlanUpgrade: (reason?: string) => void;
   currentPlanLimits: PlanDefinition['limits'];
   isPlanExpired: boolean;
+  isGuestMode: boolean;
+  setIsGuestMode: (guest: boolean) => void;
+  logout: () => void;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -216,6 +219,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   });
 
   const [session, setSessionState] = useState<AuthSession | null>(() => apiClient.getSession());
+  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.sessionStorage.getItem('matjary_guest_mode') === 'true';
+    }
+    return false;
+  });
   const [isApiOnline, setIsApiOnline] = useState<boolean>(false);
   const [planGateModalOpen, setPlanGateModalOpen] = useState<boolean>(false);
   const [planGateReason, setPlanGateReason] = useState<string>('');
@@ -292,6 +301,21 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }, 50);
     }
   }, [syncWithApi]);
+
+  const setGuestMode = useCallback((val: boolean) => {
+    setIsGuestMode(val);
+    if (typeof window !== 'undefined') {
+      if (val) window.sessionStorage.setItem('matjary_guest_mode', 'true');
+      else window.sessionStorage.removeItem('matjary_guest_mode');
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    apiClient.logout();
+    setSessionState(null);
+    setGuestMode(false);
+    setActiveSection('auth_wizard');
+  }, [setGuestMode]);
 
   const triggerPlanUpgrade = useCallback((reason?: string) => {
     setPlanGateReason(reason || '');
@@ -859,6 +883,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       triggerPlanUpgrade,
       currentPlanLimits,
       isPlanExpired,
+      isGuestMode,
+      setIsGuestMode: setGuestMode,
+      logout,
     }),
     [
       activeSection,
@@ -877,9 +904,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       footerMenu,
       headerMenu,
       isApiOnline,
+      isGuestMode,
       isPlanExpired,
       isRtl,
       locale,
+      logout,
       notificationPrefs,
       notifications,
       orders,

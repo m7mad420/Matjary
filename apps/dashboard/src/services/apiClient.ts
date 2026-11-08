@@ -237,7 +237,11 @@ class ApiClient {
 
   async signupEmail(body: { email: string; password: string; fullName?: string; name?: string; phone?: string }) {
     const rawName = (body.name || body.fullName || 'تاجر متجري').trim();
-    const rawPhone = body.phone && body.phone.trim() ? body.phone.trim() : '+201012345678';
+    // Generate a fresh unique valid Egyptian mobile if merchant left phone blank
+    const rawPhone =
+      body.phone && body.phone.trim()
+        ? body.phone.trim()
+        : `+2010${Math.floor(10000000 + Math.random() * 90000000)}`;
     return this.request<{ sessionToken: string; user: any; store?: any }>('/onboarding/signup/email', {
       method: 'POST',
       body: JSON.stringify({
