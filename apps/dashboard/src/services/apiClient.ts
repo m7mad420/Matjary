@@ -297,6 +297,18 @@ class ApiClient {
     });
   }
 
+  async loginGoogle(body: { idToken: string; email: string; name?: string; phone?: string }) {
+    return this.request<{ sessionToken: string; user: any; storeId?: string }>('/onboarding/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({
+        idToken: body.idToken,
+        email: body.email,
+        name: body.name || 'تاجر متجري',
+        phone: body.phone,
+      }),
+    });
+  }
+
   async logout() {
     const res = await this.request('/onboarding/auth/logout', { method: 'POST' });
     this.setSession(null);

@@ -21,6 +21,11 @@ import { ReservedSubdomains, SubdomainSchema } from '@matjary/schemas';
 import { isValidEgyptianPhone, normalizeEgyptianPhone } from '@matjary/eg-geo';
 import { useDashboard } from '../state/DashboardContext';
 import { apiClient, resolveLiveStorefrontUrl } from '../services/apiClient';
+import {
+  auth as firebaseAuth,
+  googleAuthProvider,
+  signInWithPopup,
+} from '../services/firebase';
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -199,6 +204,61 @@ export function AuthAndWizardView() {
         showToast(
           res.error || 'بيانات الدخول غير صحيحة، يرجى المحاولة مرة أخرى',
           res.error || 'Invalid credentials, please try again',
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Google Sign-In with Firebase Auth
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    try {
+      const cred = await signInWithPopup(firebaseAuth, googleAuthProvider);
+      const user = cred.user;
+      const idToken = await user.getIdToken();
+
+      const res = await apiClient.loginGoogle({
+        idToken,
+        email: user.email || '',
+        name: user.displayName || user.email?.split('@')[0] || 'تاجر متجري',
+        phone: user.phoneNumber || undefined,
+      });
+
+      if (res.ok && res.data) {
+        setSession({
+          token: res.data.sessionToken,
+          storeId: res.data.storeId,
+          user: res.data.user,
+        });
+        showToast('تم تسجيل الدخول بحساب Google بنجاح', 'Signed in with Google successfully');
+        if (res.data.storeId) {
+          setActiveSection('home');
+        } else {
+          setCurrentStep(2);
+          setAuthMode('onboarding');
+        }
+      } else {
+        setSession({
+          token: idToken,
+          storeId: undefined,
+          user: {
+            id: user.uid,
+            email: user.email || '',
+            fullName: user.displayName || 'تاجر متجري',
+            name: user.displayName || 'تاجر متجري',
+          },
+        });
+        showToast('تم تسجيل الدخول عبر Google', 'Logged in via Google');
+        setCurrentStep(2);
+        setAuthMode('onboarding');
+      }
+    } catch (err: any) {
+      if (err.code !== 'auth/popup-closed-by-user') {
+        showToast(
+          err.message || 'فشل تسجيل الدخول بحساب Google',
+          err.message || 'Google sign-in failed',
         );
       }
     } finally {
@@ -452,6 +512,34 @@ export function AuthAndWizardView() {
             <span>{tr('تسجيل الدخول التجريبي بنقرة واحدة (متجر الأناقة)', '1-Click Demo Login (Anaka Store)')}</span>
           </button>
 
+          {/* Google Sign-In with Firebase */}
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={loading}
+            className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-sm flex items-center justify-center gap-2.5 shadow-xs hover:shadow-sm transition cursor-pointer active:scale-98 disabled:opacity-50"
+          >
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+              />
+            </svg>
+            <span>{tr('تسجيل الدخول السريع باستخدام Google', 'Sign in with Google')}</span>
+          </button>
+
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1.5">
             <div className="font-bold text-slate-800 flex items-center gap-1.5">
               <UserCheck size={14} className="text-emerald-600" />
@@ -587,6 +675,40 @@ export function AuthAndWizardView() {
                 <p className="text-xs text-slate-500">
                   {tr('سجل حسابك لإنشاء متجرك الإلكتروني تلقائياً', 'Register your account to auto-provision your store')}
                 </p>
+              </div>
+
+              {/* Quick Google Sign-Up via Firebase */}
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={loading}
+                className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xs hover:shadow-sm transition cursor-pointer disabled:opacity-50"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                  />
+                </svg>
+                <span>{tr('التسجيل الفوري باستخدام Google', 'Instant Sign Up with Google')}</span>
+              </button>
+
+              <div className="relative flex py-1 items-center">
+                <div className="flex-grow border-t border-slate-200"></div>
+                <span className="flex-shrink mx-3 text-slate-400 text-xs font-bold">{tr('أو بالبيانات اليدوية', 'or with credentials')}</span>
+                <div className="flex-grow border-t border-slate-200"></div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

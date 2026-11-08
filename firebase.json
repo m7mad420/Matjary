@@ -1,0 +1,22 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Matjary",
+        "supportEmail": "m7madsamirallam@gmail.com",
+        "authorizedRedirectUris": [
+          "https://matjary-platform-420.firebaseapp.com/__/auth/handler",
+          "http://localhost:3000",
+          "http://localhost:4000",
+          "http://localhost:5173",
+          "http://localhost:5174",
+          "https://matjary-dashboard.vercel.app",
+          "https://storefront-alpha-wheat.vercel.app",
+          "https://matjaryapi-production.up.railway.app"
+        ]
+      }
+    }
+  }
+}
+
