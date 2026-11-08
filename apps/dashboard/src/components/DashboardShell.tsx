@@ -48,7 +48,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     session,
     logout,
     isGuestMode,
-    isApiOnline,
   } = useDashboard();
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -219,12 +218,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <div className="p-3 border-t border-slate-200 bg-white">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
-              {(session?.user?.fullName || session?.user?.name || 'أ')[0]}
+              {(session?.user?.fullName || 'أ')[0]}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p className="font-bold text-xs text-slate-900 truncate">
-                  {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest Explorer') : 'أحمد محمود')}
+                  {session?.user?.fullName || (isGuestMode ? tr('زائر تجريبي', 'Guest Explorer') : 'أحمد محمود')}
                 </p>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="Online" />
               </div>
@@ -413,7 +412,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2 ps-2 border-s border-slate-200">
               <div className="hidden sm:flex flex-col text-start">
                 <span className="text-xs font-bold text-slate-900 leading-tight">
-                  {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
+                  {session?.user?.fullName || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
                 </span>
                 <span className="text-[10px] text-slate-500 leading-tight">
                   {session?.user?.email || (isGuestMode ? 'Preview' : 'merchant@matjary.com')}
@@ -506,11 +505,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <div className="p-4 border-t border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5 mb-2.5">
                 <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
-                  {(session?.user?.fullName || session?.user?.name || 'أ')[0]}
+                  {(session?.user?.fullName || 'أ')[0]}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-xs text-slate-900 truncate">
-                    {session?.user?.fullName || session?.user?.name || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
+                    {session?.user?.fullName || (isGuestMode ? tr('زائر تجريبي', 'Guest') : 'أحمد محمود')}
                   </p>
                   <p className="text-[10px] text-slate-500 truncate">
                     {session?.user?.email || (isGuestMode ? 'Preview' : 'merchant@matjary.com')}

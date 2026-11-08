@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.18.0",
   "scripts": {
     "build": "turbo run build",
-    "vercel-build": "pnpm run build:packages && pnpm --filter @matjary/storefront build",
+    "vercel-build": "node -e \"const p = process.env.VERCEL_PROJECT_NAME || process.env.VERCEL_URL || ''; const cmd = p.includes('admin') ? 'pnpm run build:packages && pnpm --filter @matjary/admin build' : p.includes('dashboard') ? 'pnpm run build:packages && pnpm --filter @matjary/dashboard build' : 'pnpm run build:packages && pnpm --filter @matjary/storefront build'; require('child_process').execSync(cmd, { stdio: 'inherit' });\"",
     "build:packages": "node ./node_modules/typescript/bin/tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json",
     "build:apps": "node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json && node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json && node ./apps/dashboard/node_modules/vite/bin/vite.js build apps/dashboard && node ./apps/admin/node_modules/vite/bin/vite.js build apps/admin && pnpm --filter @matjary/storefront build",
     "build:prod": "pnpm run build:packages && pnpm run build:apps",

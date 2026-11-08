@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "prebuild": "node ../../node_modules/typescript/bin/tsc -b ../../packages/money/tsconfig.json ../../packages/eg-geo/tsconfig.json ../../packages/i18n/tsconfig.json ../../packages/schemas/tsconfig.json ../../packages/themes/tsconfig.json ../../packages/ui/tsconfig.json ../../packages/database/tsconfig.json ../../integrations/contracts/tsconfig.json",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },

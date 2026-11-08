@@ -83,7 +83,7 @@ export interface SubscriptionLedgerEntry {
   netPiasters: number;
   vatPiasters: number;
   grossPiasters: number;
-  paymentMethod: 'Paymob Card' | 'Meeza' | 'Vodafone Cash' | 'Fawry Ref';
+  paymentMethod: 'Credit / Debit Card' | 'Paymob Card' | 'Meeza' | 'Vodafone Cash' | 'Fawry Ref';
   paymobTxnId: string;
   status: 'paid' | 'failed_grace' | 'refunded';
   graceDaysRemaining?: number;

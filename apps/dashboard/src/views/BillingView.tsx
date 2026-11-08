@@ -104,9 +104,7 @@ export function BillingView() {
         paymentMethod:
           renewalMethod === 'card'
             ? 'Card / Meeza (بطاقة وميزة)'
-            : renewalMethod === 'fawry'
-              ? 'Fawry Pay-at-Outlet'
-              : 'Mobile Wallet (محفظة إلكترونية)',
+            : 'Mobile Wallet (محفظة إلكترونية)',
         status: 'paid',
       };
 
