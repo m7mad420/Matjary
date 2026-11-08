@@ -228,6 +228,61 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const isPlanExpired =
     storeSettings.inGracePeriod === false && storeSettings.daysRemainingInCycle <= 0;
 
+
+  const syncWithApi = useCallback(async () => {
+    const online = await apiClient.checkHealth();
+    setIsApiOnline(online);
+
+    const sess = apiClient.getSession();
+    if (!sess?.token) return;
+
+    // 1. Fetch live store settings & branding
+    const boot = await apiClient.getBootstrap();
+    if (boot.ok && boot.data) {
+      const b = boot.data;
+      setStoreSettings((prev) => ({
+        ...prev,
+        storeNameAr: b.name || prev.storeNameAr,
+        storeNameEn: b.name || prev.storeNameEn,
+        subdomain: b.subdomain || prev.subdomain,
+        activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
+        branding: {
+          ...prev.branding,
+          primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
+          accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
+          logoUrl: b.logoUrl || prev.branding?.logoUrl,
+        },
+        whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
+      }));
+    }
+
+    // 2. Fetch live products from backend
+    const prods = await apiClient.listProducts();
+    if (prods.ok && Array.isArray(prods.data)) {
+      setProducts(prods.data as DashboardProduct[]);
+    }
+
+    // 3. Fetch live orders from backend
+    const ords = await apiClient.listOrders();
+    if (ords.ok && Array.isArray(ords.data)) {
+      setOrders(ords.data as DashboardOrder[]);
+    }
+
+    // 4. Fetch billing overview
+    const bill = await apiClient.getBillingOverview();
+    if (bill.ok && bill.data) {
+      if (bill.data.subscription) {
+        setStoreSettings((prev) => ({
+          ...prev,
+          currentPlanCode: bill.data!.subscription.planCode || prev.currentPlanCode,
+        }));
+      }
+      if (Array.isArray(bill.data.invoices) && bill.data.invoices.length > 0) {
+        setSubscriptionInvoices(bill.data.invoices as any);
+      }
+    }
+  }, []);
+
   const setSession = useCallback((sess: AuthSession | null) => {
     setSessionState(sess);
     apiClient.setSession(sess);
@@ -416,59 +471,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const syncWithApi = useCallback(async () => {
-    const online = await apiClient.checkHealth();
-    setIsApiOnline(online);
-
-    const sess = apiClient.getSession();
-    if (!sess?.token) return;
-
-    // 1. Fetch live store settings & branding
-    const boot = await apiClient.getBootstrap();
-    if (boot.ok && boot.data) {
-      const b = boot.data;
-      setStoreSettings((prev) => ({
-        ...prev,
-        storeNameAr: b.name || prev.storeNameAr,
-        storeNameEn: b.name || prev.storeNameEn,
-        subdomain: b.subdomain || prev.subdomain,
-        activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
-        branding: {
-          ...prev.branding,
-          primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
-          accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
-          logoUrl: b.logoUrl || prev.branding?.logoUrl,
-        },
-        whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
-      }));
-    }
-
-    // 2. Fetch live products from backend
-    const prods = await apiClient.listProducts();
-    if (prods.ok && Array.isArray(prods.data)) {
-      setProducts(prods.data as DashboardProduct[]);
-    }
-
-    // 3. Fetch live orders from backend
-    const ords = await apiClient.listOrders();
-    if (ords.ok && Array.isArray(ords.data)) {
-      setOrders(ords.data as DashboardOrder[]);
-    }
-
-    // 4. Fetch billing overview
-    const bill = await apiClient.getBillingOverview();
-    if (bill.ok && bill.data) {
-      if (bill.data.subscription) {
-        setStoreSettings((prev) => ({
-          ...prev,
-          currentPlanCode: bill.data!.subscription.planCode || prev.currentPlanCode,
-        }));
-      }
-      if (Array.isArray(bill.data.invoices) && bill.data.invoices.length > 0) {
-        setSubscriptionInvoices(bill.data.invoices as any);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     void syncWithApi();
