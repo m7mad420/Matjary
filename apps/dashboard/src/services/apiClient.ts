@@ -12,7 +12,9 @@ function normalizeDashboardApiBase(raw?: string): string {
       const q = new URLSearchParams(window.location.search).get('apiUrl');
       if (q) return q.trim().replace(/\/+$/, '').endsWith('/api/v1') ? q.trim() : `${q.trim()}/api/v1`;
       const stored = window.localStorage.getItem('matjary_api_override');
-      if (stored) return stored.trim().replace(/\/+$/, '').endsWith('/api/v1') ? stored.trim() : `${stored.trim()}/api/v1`;
+      if (stored && !stored.includes('api.matjary.com')) {
+        return stored.trim().replace(/\/+$/, '').endsWith('/api/v1') ? stored.trim() : `${stored.trim()}/api/v1`;
+      }
     } catch {}
   }
 
@@ -54,35 +56,25 @@ export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: stri
     return `https://${cleanCustom}`;
   }
 
-  if (typeof window === 'undefined') {
-    return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
-  }
-
   // Check explicit environment variable if set
   const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_STOREFRONT_URL?.trim();
-  if (envUrl && !envUrl.includes('localhost')) {
+  if (envUrl) {
     const base = envUrl.replace(/\/+$/, '');
     return `${base}/?store=${encodeURIComponent(cleanSub)}`;
   }
 
-  const hostname = window.location.hostname.toLowerCase();
-
-  // If running locally in development
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    return `http://localhost:3000/?store=${encodeURIComponent(cleanSub)}`;
-  }
-
-  // If running on Vercel preview or production
-  if (hostname.includes('vercel.app')) {
+  if (typeof window === 'undefined') {
     return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
   }
 
-  // If running on custom platform domain or Railway
-  if (hostname.includes('matjary.com')) {
+  const hostname = window.location.hostname.toLowerCase();
+
+  // If running on a dedicated custom platform domain with live wildcard DNS
+  if (hostname.endsWith('.matjary.com') && !hostname.includes('vercel')) {
     return `https://${encodeURIComponent(cleanSub)}.matjary.com`;
   }
 
-  // Default live Vercel storefront
+  // Default to live Vercel production storefront so links always open live in both local and cloud environments
   return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
 }
 

@@ -23,7 +23,9 @@ function normalizeStorefrontApiBase(raw?: string): string {
       const q = new URLSearchParams(window.location.search).get('apiUrl');
       if (q) return q.trim().replace(/\/+$/, '').endsWith('/api/v1') ? q.trim() : `${q.trim()}/api/v1`;
       const stored = window.localStorage.getItem('matjary_storefront_api_override');
-      if (stored) return stored.trim().replace(/\/+$/, '').endsWith('/api/v1') ? stored.trim() : `${stored.trim()}/api/v1`;
+      if (stored && !stored.includes('api.matjary.com')) {
+        return stored.trim().replace(/\/+$/, '').endsWith('/api/v1') ? stored.trim() : `${stored.trim()}/api/v1`;
+      }
     } catch {}
   }
 
@@ -79,7 +81,7 @@ export function getActiveSubdomain(): string {
   }
 }
 
-async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs = 2500): Promise<T | null> {
+async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs = 6000): Promise<T | null> {
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine === false) {
     return null;
   }

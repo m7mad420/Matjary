@@ -24,7 +24,7 @@ export function getAdminApiBaseUrl(): string {
       const q = new URLSearchParams(window.location.search).get('apiUrl');
       if (q) return normalizeApiBaseUrl(q);
       const stored = window.localStorage.getItem('matjary_admin_api_override');
-      if (stored) return normalizeApiBaseUrl(stored);
+      if (stored && !stored.includes('api.matjary.com')) return normalizeApiBaseUrl(stored);
     } catch {
       // ignore security restrictions
     }

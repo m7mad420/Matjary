@@ -38,6 +38,20 @@ export function StoreHeader() {
 
   const freeShipText = formatEgp(storeProfile.freeShippingThresholdPiasters, locale);
 
+  const isMerchantStore =
+    typeof window !== 'undefined' &&
+    Boolean(
+      new URLSearchParams(window.location.search).get('store') ||
+      new URLSearchParams(window.location.search).get('subdomain') ||
+      new URLSearchParams(window.location.search).get('tenant') ||
+      (window.location.hostname.endsWith('.matjary.com') && !window.location.hostname.startsWith('www.'))
+    );
+
+  const showThemeSelector =
+    !isMerchantStore &&
+    (!storeProfile.nameAr || storeProfile.nameAr === 'متجر الأناقة للأزياء') &&
+    activeTheme.id === 'theme-rawnaq';
+
   return (
     <header className="sticky top-0 z-40 shadow-sm bg-white border-b border-slate-200">
       {/* Top Announcement & Theme Preview Bar */}
@@ -56,8 +70,8 @@ export function StoreHeader() {
                 : '🚚 Fast nationwide delivery across all 27 Egyptian governorates | COD Available'}
           </p>
 
-          {/* Theme preview controls only shown for platform demo, hidden for merchant stores */}
-          {(!storeProfile.nameAr || storeProfile.nameAr === 'متجر الأناقة للأزياء') && (
+          {/* Theme preview controls only shown for platform demo, strictly hidden for merchant stores */}
+          {showThemeSelector && (
             <div className="flex items-center gap-2 ms-auto">
               <label htmlFor="theme-preview-select" className="sr-only">
                 {isAr ? 'معاينة القالب' : 'Theme Preview'}

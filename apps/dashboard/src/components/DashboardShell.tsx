@@ -248,13 +248,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                title={locale === 'ar' ? 'فتح واجهة المتجر الحية' : 'Open live storefront in new tab'}
+                className="text-[11px] text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer font-bold"
+                title={locale === 'ar' ? 'فتح واجهة المتجر المباشرة' : 'Open live storefront in new tab'}
               >
                 <span>
                   {storeSettings.customDomainDnsVerified && storeSettings.customDomain
                     ? storeSettings.customDomain
-                    : `${storeSettings.subdomain}.matjary.com`}
+                    : `${storeSettings.subdomain} (${locale === 'ar' ? 'المتجر المباشر' : 'Live Store'})`}
                 </span>
                 <ExternalLink size={11} />
               </a>
