@@ -139,8 +139,81 @@ let DatabaseService = class DatabaseService {
         const clean = rawClean === 'anaka-eg' ? 'anaka' : rawClean;
         for (const store of this.db.stores.values()) {
             if (store.subdomain.toLowerCase() === clean) {
+                if (!store.logoUrl) {
+                    if (clean === 'anaka')
+                        store.logoUrl = '/anaka-logo.svg';
+                    if (clean === 'kitchensoso')
+                        store.logoUrl = '/kitchen-soso-logo.svg';
+                }
                 return store;
             }
+        }
+        if (clean === 'kitchensoso') {
+            const sosoStore = {
+                id: '00000000-0000-4000-8000-000000000102',
+                name: 'Kitchen Soso',
+                subdomain: 'kitchensoso',
+                status: 'active',
+                category: 'food_grocery',
+                defaultLanguage: 'ar',
+                enabledLanguages: ['ar', 'en'],
+                currency: 'EGP',
+                timezone: 'Africa/Cairo',
+                whatsappNumber: '+201099887766',
+                contactEmail: 'orders@kitchensoso.matjary.com',
+                contactPhone: '+201099887766',
+                logoUrl: '/kitchen-soso-logo.svg',
+                maintenanceMode: false,
+                nextOrderNumber: 1001,
+                settings: {
+                    codEnabled: true,
+                    codFeePiasters: 1000,
+                    codMinOrderPiasters: 0,
+                    codMaxOrderPiasters: 2000000,
+                    codGovernorateAllowlist: [],
+                    minOrderPiasters: 0,
+                    onlineCardEnabled: true,
+                    mobileWalletEnabled: true,
+                    instapayEnabled: true,
+                    instapayAddress: 'kitchensoso@instapay',
+                    hideOutOfStock: false,
+                    lowStockThreshold: 5,
+                },
+                taxSettings: {
+                    taxEnabled: true,
+                    vatRatePercent: 14,
+                    pricesIncludeVat: true,
+                    taxRegistrationNumber: '619-440-118',
+                },
+                pixelsConfig: {},
+                themeConfig: {
+                    themeId: 'theme-baqala',
+                    primaryColor: '#F59E0B',
+                    accentColor: '#D97706',
+                    arabicFont: 'Cairo',
+                    buttonStyle: 'rounded',
+                    sections: [],
+                },
+                navigationMenus: {
+                    header: [
+                        { labelAr: 'الرئيسية', labelEn: 'Home', url: '/' },
+                        { labelAr: 'الأكلات والحلويات', labelEn: 'Menu', url: '/products' },
+                    ],
+                    footer: [],
+                },
+                checklist: {
+                    firstProductAdded: true,
+                    themeCustomized: true,
+                    paymentConfigured: true,
+                    shippingConfigured: true,
+                    whatsappConnected: true,
+                    storeLaunched: true,
+                },
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            };
+            this.db.stores.set(sosoStore.id, sosoStore);
+            return sosoStore;
         }
         return undefined;
     }

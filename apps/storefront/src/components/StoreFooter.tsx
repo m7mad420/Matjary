@@ -7,6 +7,7 @@ import { useStore } from '@/lib/store-context';
 
 export function StoreFooter() {
   const { locale, activeTheme, storeProfile, buttonRadiusClass } = useStore();
+  const [logoFailed, setLogoFailed] = React.useState(false);
   const isAr = locale === 'ar';
 
   const trustBadges = [
@@ -71,12 +72,25 @@ export function StoreFooter() {
         {/* Column 1: Store Info & Contact */}
         <div>
           <div className="flex items-center gap-3 mb-4">
-            <div
-              className={`w-10 h-10 ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-lg`}
-              style={{ backgroundColor: activeTheme.defaultAccentColor }}
-            >
-              {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
-            </div>
+            {storeProfile.logoUrl && !logoFailed ? (
+              <div
+                className={`w-10 h-10 ${buttonRadiusClass} bg-white border border-slate-700/80 shadow-sm flex items-center justify-center overflow-hidden shrink-0`}
+              >
+                <img
+                  src={storeProfile.logoUrl}
+                  alt={isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}
+                  className="w-full h-full object-contain p-0.5"
+                  onError={() => setLogoFailed(true)}
+                />
+              </div>
+            ) : (
+              <div
+                className={`w-10 h-10 ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-lg shrink-0`}
+                style={{ backgroundColor: activeTheme.defaultAccentColor }}
+              >
+                {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
+              </div>
+            )}
             <div>
               <h2 className="font-extrabold text-base text-white">
                 {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}

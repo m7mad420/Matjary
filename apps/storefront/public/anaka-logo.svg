@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="anakaBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#022C22"/>
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="emeraldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="128" fill="url(#anakaBg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="108" stroke="url(#goldAccent)" stroke-width="3" stroke-opacity="0.3"/>
+
+  <!-- Fashion Monogram "A" with Stylized Hanger Peak -->
+  <g transform="translate(0, -10)">
+    <!-- Hanger Hook -->
+    <path d="M256 120 C240 120 230 135 230 150 C230 165 242 175 256 175 C270 175 278 185 278 195 C278 205 270 215 256 215" stroke="url(#goldAccent)" stroke-width="10" stroke-linecap="round" fill="none"/>
+    
+    <!-- Stylized "A" Triangle Frame -->
+    <path d="M256 185 L145 365 H205 L256 280 L307 365 H367 L256 185 Z" fill="url(#goldAccent)"/>
+    
+    <!-- Crossbar Diamond / Gemstone -->
+    <polygon points="256,260 278,290 256,320 234,290" fill="url(#emeraldAccent)"/>
+  </g>
+
+  <!-- Typography -->
+  <text x="256" y="420" font-family="'Cairo', 'Inter', sans-serif" font-weight="900" font-size="38" fill="#F8FAFC" text-anchor="middle" letter-spacing="4">ANAKA</text>
+  <text x="256" y="455" font-family="'Cairo', sans-serif" font-weight="700" font-size="19" fill="url(#goldAccent)" text-anchor="middle" letter-spacing="1">متجر الأناقة للأزياء</text>
+</svg>

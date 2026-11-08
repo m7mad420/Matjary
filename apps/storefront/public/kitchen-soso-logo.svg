@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#78350F" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <!-- Background Container -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)"/>
+  
+  <!-- Subtle inner glow rim -->
+  <rect x="16" y="16" width="480" height="480" rx="112" stroke="url(#goldGrad)" stroke-width="4" stroke-opacity="0.4"/>
+
+  <!-- Main Chef / Kitchen Emblem -->
+  <g filter="url(#shadow)">
+    <!-- Chef Hat Base Band -->
+    <rect x="180" y="270" width="152" height="24" rx="8" fill="#FFFFFF"/>
+    <line x1="205" y1="270" x2="205" y2="294" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+    <line x1="256" y1="270" x2="256" y2="294" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+    <line x1="307" y1="270" x2="307" y2="294" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Chef Hat Puff Top -->
+    <path d="M188 270 C160 250 150 200 185 175 C190 145 230 135 256 150 C282 135 322 145 327 175 C362 200 352 250 324 270 Z" fill="#FFFFFF"/>
+
+    <!-- Cooking Pot / Serving Cloche Base -->
+    <path d="M140 315 C140 380 200 405 256 405 C312 405 372 380 372 315 H140 Z" fill="#FFFFFF"/>
+    
+    <!-- Heart / Steam Detail in Center of Pot -->
+    <path d="M256 360 C256 360 236 342 236 332 C236 324 242 318 250 318 C254 318 256 322 256 322 C256 322 258 318 262 318 C270 318 276 324 276 332 C276 342 256 360 256 360 Z" fill="#F59E0B"/>
+
+    <!-- Pot Handles -->
+    <path d="M124 330 C120 330 114 336 114 345 C114 354 120 360 124 360 L140 360 V330 H124 Z" fill="#FEF3C7"/>
+    <path d="M388 330 C392 330 398 336 398 345 C398 354 392 360 388 360 L372 360 V330 H388 Z" fill="#FEF3C7"/>
+
+    <!-- Gentle aroma steam swirls -->
+    <path d="M228 120 C222 105 232 95 226 80" stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M256 125 C250 110 260 100 254 85" stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M284 120 C278 105 288 95 282 80" stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <!-- Brand Typography -->
+  <text x="256" y="445" font-family="'Cairo', 'Segoe UI', sans-serif" font-weight="900" font-size="34" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">KITCHEN SOSO</text>
+  <text x="256" y="475" font-family="'Cairo', 'Segoe UI', sans-serif" font-weight="700" font-size="18" fill="#FEF3C7" text-anchor="middle" letter-spacing="0.5">أكل بيتي طازج</text>
+</svg>

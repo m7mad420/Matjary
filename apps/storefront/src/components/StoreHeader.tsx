@@ -26,6 +26,7 @@ export function StoreHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdownIdx, setOpenDropdownIdx] = useState<number | null>(null);
   const [expandedMobileIdx, setExpandedMobileIdx] = useState<number | null>(0);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const isAr = locale === 'ar';
 
@@ -133,12 +134,25 @@ export function StoreHeader() {
           className="flex items-center gap-3 min-h-[48px] group shrink-0"
           aria-label={isAr ? storeProfile.nameAr : storeProfile.nameEn}
         >
-          <div
-            className={`w-11 h-11 ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-xl shadow-sm transition-transform group-hover:scale-105`}
-            style={{ backgroundColor: activeTheme.defaultAccentColor }}
-          >
-            {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
-          </div>
+          {storeProfile.logoUrl && !logoFailed ? (
+            <div
+              className={`w-11 h-11 ${buttonRadiusClass} bg-white border border-slate-200/90 shadow-sm flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105 shrink-0`}
+            >
+              <img
+                src={storeProfile.logoUrl}
+                alt={isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}
+                className="w-full h-full object-contain p-0.5"
+                onError={() => setLogoFailed(true)}
+              />
+            </div>
+          ) : (
+            <div
+              className={`w-11 h-11 ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-xl shadow-sm transition-transform group-hover:scale-105 shrink-0`}
+              style={{ backgroundColor: activeTheme.defaultAccentColor }}
+            >
+              {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
+            </div>
+          )}
           <div className="flex flex-col justify-center text-start">
             <span className="block font-extrabold text-sm sm:text-base md:text-lg text-slate-900 leading-tight">
               {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}

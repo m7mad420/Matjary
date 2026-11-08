@@ -102,12 +102,24 @@ function StorefrontInnerShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-3xl p-8 shadow-2xl text-center">
-          <div
-            className={`w-14 h-14 mx-auto ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-2xl mb-4 shadow-lg`}
-            style={{ backgroundColor: activeTheme.defaultAccentColor }}
-          >
-            {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
-          </div>
+          {storeProfile.logoUrl ? (
+            <div
+              className={`w-14 h-14 mx-auto ${buttonRadiusClass} bg-white border border-slate-700/80 flex items-center justify-center overflow-hidden mb-4 shadow-lg`}
+            >
+              <img
+                src={storeProfile.logoUrl}
+                alt={isAr ? storeProfile.nameAr : storeProfile.nameEn}
+                className="w-full h-full object-contain p-1"
+              />
+            </div>
+          ) : (
+            <div
+              className={`w-14 h-14 mx-auto ${buttonRadiusClass} text-white flex items-center justify-center font-extrabold text-2xl mb-4 shadow-lg`}
+              style={{ backgroundColor: activeTheme.defaultAccentColor }}
+            >
+              {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
+            </div>
+          )}
 
           <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-3">
             🔒 {isAr ? 'قريباً — وضع المعاينة المحمي بكلمة مرور' : 'Coming Soon — Password Protected'}

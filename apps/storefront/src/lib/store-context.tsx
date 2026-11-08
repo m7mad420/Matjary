@@ -171,6 +171,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           nameEn: 'Kitchen Soso',
           logoLetterAr: 'K',
           logoLetterEn: 'K',
+          logoUrl: '/kitchen-soso-logo.svg',
           supportPhone: '01099887766',
           whatsappChatUrl: 'https://wa.me/201099887766',
         };
@@ -268,7 +269,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             nameEn: storeName,
             logoLetterAr: initial,
             logoLetterEn: initial.toUpperCase(),
-            logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl,
+            logoUrl: bootstrap.logoUrl || bootstrap.store?.logoUrl || (storeName.toLowerCase().includes('soso') ? '/kitchen-soso-logo.svg' : undefined),
             supportPhone: bootstrap.whatsappNumber || bootstrap.store?.whatsappNumber || '01012345678',
             whatsappChatUrl: bootstrap.whatsappChatUrl || bootstrap.store?.whatsappChatUrl || 'https://wa.me/201012345678',
             primaryColor: tc?.primaryColor,
