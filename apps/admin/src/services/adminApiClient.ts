@@ -259,7 +259,7 @@ class AdminApiClient {
             ? 'Vodafone Cash'
             : methodRaw.includes('meeza')
               ? 'Meeza'
-              : 'Paymob Card';
+              : 'Credit / Debit Card';
 
       const status: SubscriptionLedgerEntry['status'] =
         inv.status === 'refunded'

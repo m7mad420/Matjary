@@ -91,7 +91,7 @@
         "applyDiscount": "Apply",
         "paymentMethod": "Select Payment Method",
         "cod": "Cash on Delivery (COD)",
-        "onlineCard": "Credit / Debit Card or Meeza (Secured by Paymob)",
+        "onlineCard": "Credit / Debit Card or Meeza (Secured 3DS)",
         "mobileWallet": "Mobile Wallets (Vodafone Cash / Orange / e& / WE)",
         "instapay": "InstaPay / Bank Transfer (Upload Receipt)",
         "placeOrder": "Place Order Now",

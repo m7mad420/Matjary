@@ -103,8 +103,10 @@ export function BillingView() {
         grossPiasters: vatSplit.grossAmountPiasters,
         paymentMethod:
           renewalMethod === 'card'
-            ? 'Paymob Card / Meeza'
-            : 'Paymob Mobile Wallet (Vodafone Cash)',
+            ? 'Card / Meeza (بطاقة وميزة)'
+            : renewalMethod === 'fawry'
+              ? 'Fawry Pay-at-Outlet'
+              : 'Mobile Wallet (محفظة إلكترونية)',
         status: 'paid',
       };
 
@@ -196,7 +198,7 @@ export function BillingView() {
             type="button"
             onClick={() => {
               updateStoreSettings({ inGracePeriod: false });
-              showToast('تم تحصيل الاشتراك عبر Paymob بنجاح وإنهاء مهلة السماح!', 'Payment succeeded — grace period cleared!');
+              showToast('تم سداد الاشتراك بنجاح وإنهاء مهلة السماح!', 'Payment succeeded — grace period cleared!');
             }}
             className="px-4 py-2 rounded-xl bg-white text-rose-700 font-extrabold text-xs shrink-0"
           >
@@ -282,7 +284,7 @@ export function BillingView() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-slate-600">
-            {tr('وسيلة الدفع عبر Paymob:', 'Paymob Renewal Method:')}
+            {tr('وسيلة سداد الاشتراك:', 'Subscription Payment Method:')}
           </span>
           {(
             [

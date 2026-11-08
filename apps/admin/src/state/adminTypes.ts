@@ -65,7 +65,7 @@ export interface ModerationQueueItem {
   flaggedTitleEn: string;
   policyClauseAr: string;
   policyClauseEn: string;
-  reporterSource: 'Automated Keyword Scanner' | 'Paymob Compliance' | 'Buyer Report';
+  reporterSource: 'Automated Keyword Scanner' | 'Compliance Review' | 'Buyer Report';
   severity: 'high' | 'medium';
   status: 'pending_review' | 'approved' | 'taken_down';
   reportedAt: string;

@@ -5,9 +5,9 @@ export declare class PaymentsController {
     constructor(payments: PaymentsService);
     connectPaymob(req: ApiRequest, body: {
         apiKey: string;
-        integrationIdCard: string;
+        integrationIdCard?: string;
         integrationIdWallet?: string;
-        hmacSecret: string;
+        hmacSecret?: string;
         iframeId?: string;
     }): Promise<{
         connected: boolean;

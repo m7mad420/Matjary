@@ -56,7 +56,7 @@ const PRICING_TIERS: PricingTier[] = [
     featuresAr: [
       '٠٪ عمولة مبيعات على جميع الطلبات',
       'حتى ١٠٠ منتج متعدد المقاسات والألوان',
-      'الدفع عند الاستلام (COD) + إنستاباي + Paymob وميزة',
+      'الدفع عند الاستلام (COD) + إنستاباي + بطاقات ميزة والمحافظ',
       'ربط مباشر مع شحن بوسطة (٢٧ محافظة)',
       'نطاق فرعي مجاني محمي بشهادة SSL',
       'دعم الدفع بالبطاقات أو كود فوري (Fawry Pay)',
@@ -64,7 +64,7 @@ const PRICING_TIERS: PricingTier[] = [
     featuresEn: [
       '0% sales commission on all orders',
       'Up to 100 multi-variant products',
-      'COD + InstaPay + Paymob (Visa, Mastercard, Meeza)',
+      'COD + InstaPay + Meeza Cards & Mobile Wallets',
       'Direct Bosta shipping across all 27 governorates',
       'Free SSL-secured Matjary subdomain',
       'Pay subscription via Card or 10-digit Fawry code',
@@ -140,14 +140,14 @@ const DFY_PACKAGES: DfyPackage[] = [
     deliverablesAr: [
       'شامل اشتراك متجري لمدة سنة كاملة (توفير حتى ٦,٧١٠ ج.م)',
       'ضبط الهوية البصرية والقالب وربط الدومين الخاص بك',
-      'تفعيل بوابات الدفع Paymob وميزة وفودافون كاش وإنستاباي',
+      'تفعيل بوابات الدفع الإلكتروني وميزة وفودافون كاش وإنستاباي',
       'ضبط تسعير الشحن لجميع المحافظات الـ ٢٧ وربط بوليصة بوسطة',
       'مكالمة تدريب عملية لمدة ساعة لفريق المبيعات وخدمة العملاء',
     ],
     deliverablesEn: [
       'Includes 1 Full Year Matjary SaaS Subscription',
       'Brand theme customization & custom domain DNS setup',
-      'Live Paymob, Meeza, Mobile Wallets & InstaPay setup',
+      'Live Card, Meeza, Mobile Wallets & InstaPay setup',
       '27-governorate shipping rules & Bosta AWB integration',
       '1-hour live onboarding & operations training call',
     ],
@@ -369,8 +369,8 @@ export default function MatjaryPlatformLandingPage() {
 
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
               {isAr
-                ? 'اربط Paymob وبطاقات ميزة وفودافون كاش وإنستاباي وفوري وشحن بوسطة لجميع المحافظات الـ ٢٧ في خطوة واحدة، مع بوت واتساب الذكي لتأكيد طلبات الدفع عند الاستلام وتقليل المرتجعات من ٢٥٪ إلى أقل من ٨٪.'
-                : 'Accept Paymob cards, Meeza, Vodafone Cash, InstaPay & Fawry, print Bosta waybills across all 27 governorates, and slash COD courier returns from 25% to under 8% with our automated 2-way WhatsApp bot.'}
+                ? 'اربط بطاقات ميزة وفودافون كاش وإنستاباي وفوري وشحن بوسطة لجميع المحافظات الـ ٢٧ في خطوة واحدة، مع بوت واتساب الذكي لتأكيد طلبات الدفع عند الاستلام وتقليل المرتجعات من ٢٥٪ إلى أقل من ٨٪.'
+                : 'Accept cards, Meeza, Vodafone Cash, InstaPay & Fawry, print Bosta waybills across all 27 governorates, and slash COD courier returns from 25% to under 8% with our automated 2-way WhatsApp bot.'}
             </p>
 
             {/* Instant 14-Day Trial Onboarding Form */}
@@ -440,8 +440,8 @@ export default function MatjaryPlatformLandingPage() {
                 {[
                   {
                     icon: '💳',
-                    titleAr: 'Paymob + بطاقات ميزة + المحافظ الإلكترونية',
-                    titleEn: 'Paymob + Meeza + Mobile Wallets',
+                    titleAr: 'بطاقات بنكية + كارت ميزة + المحافظ الإلكترونية',
+                    titleEn: 'Credit / Debit + Meeza + Mobile Wallets',
                     descAr: 'تحصيل فوري بالفيزا وماستركارد وميزة وفودافون كاش وأورانج كاش',
                     descEn: 'Instant 3DS card checkout plus Vodafone, Orange & Etisalat Cash',
                   },

@@ -166,8 +166,8 @@ export function SubscriptionPaymentsTab() {
     recordAdminAudit({
       actionType: 'SUBSCRIPTION_REFUND',
       targetLabel: `${refundTarget.invoiceNumber} (${refundTarget.subdomain}.matjary.com)`,
-      summaryAr: `استرداد يدوي بقيمة ${formatEgp(requestedPiasters, 'ar')} للفاتورة ${refundTarget.invoiceNumber} عبر Paymob`,
-      summaryEn: `Issued manual Paymob refund of ${formatEgp(requestedPiasters, 'en')} on invoice ${refundTarget.invoiceNumber}`,
+      summaryAr: `استرداد يدوي بقيمة ${formatEgp(requestedPiasters, 'ar')} للفاتورة ${refundTarget.invoiceNumber} إلكترونياً`,
+      summaryEn: `Issued manual refund of ${formatEgp(requestedPiasters, 'en')} on invoice ${refundTarget.invoiceNumber}`,
       reason: cleanReason,
     });
 
@@ -183,12 +183,12 @@ export function SubscriptionPaymentsTab() {
       actionType: 'DUNNING_RETRY_NOTICE',
       targetLabel: `${entry.subdomain}.matjary.com (${entry.invoiceNumber})`,
       summaryAr: `إرسال رابط تجديد الدفع العاجل للتاجر (${entry.storeNameAr}) خلال مهلة السماح (${entry.graceDaysRemaining ?? 5} أيام متبقية)`,
-      summaryEn: `Sent Paymob renewal dunning link to ${entry.subdomain} (${entry.graceDaysRemaining ?? 5} grace days left)`,
+      summaryEn: `Sent renewal dunning link to ${entry.subdomain} (${entry.graceDaysRemaining ?? 5} grace days left)`,
       reason: 'تذكير يدوي من فريق تحصيل الاشتراكات قبل انتهاء مهلة السماح (٧ أيام)',
     });
     showToast(
       `تم إرسال رابط إعادة الدفع الفوري لمتجر ${entry.storeNameAr} عبر البريد وواتساب`,
-      `Sent instant Paymob retry link to ${entry.subdomain}.matjary.com`,
+      `Sent instant retry link to ${entry.subdomain}.matjary.com`,
     );
   };
 
@@ -240,8 +240,8 @@ export function SubscriptionPaymentsTab() {
           </h2>
           <p className="text-xs text-slate-400">
             {tr(
-              'متابعة تحصيلات Paymob، الحسابات المتعثرة خلال مهلة ٧ أيام، الاسترداد اليدوي الموثق، وفواتير ضريبة القيمة المضافة ١٤٪',
-              'Track Paymob subscription collections, failed-payment 7-day grace accounts, RBAC refunds & 14% VAT invoices',
+              'متابعة تحصيلات الاشتراكات، الحسابات المتعثرة خلال مهلة ٧ أيام، الاسترداد اليدوي الموثق، وفواتير ضريبة القيمة المضافة ١٤٪',
+              'Track subscription collections, failed-payment 7-day grace accounts, RBAC refunds & 14% VAT invoices',
             )}
           </p>
         </div>
@@ -353,7 +353,7 @@ export function SubscriptionPaymentsTab() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold"
                     >
                       <Send size={12} />
-                      <span>{tr('إرسال رابط سداد فوري', 'Send Paymob Retry Link')}</span>
+                      <span>{tr('إرسال رابط سداد فوري', 'Send Renewal Link')}</span>
                     </button>
                   </div>
                 </div>
@@ -372,8 +372,8 @@ export function SubscriptionPaymentsTab() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tr(
-              'ابحث برقم الفاتورة الضريبية، رقم عملية Paymob، أو اسم المتجر...',
-              'Search by VAT invoice #, Paymob TXN ID, or store name...',
+              'ابحث برقم الفاتورة الضريبية، رقم العملية، أو اسم المتجر...',
+              'Search by VAT invoice #, TXN ID, or store name...',
             )}
             className="w-full ps-9 pe-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
           />
@@ -404,7 +404,7 @@ export function SubscriptionPaymentsTab() {
                 <th className="p-3.5 text-start">{tr('رقم الفاتورة والتاريخ', 'VAT Invoice & Date')}</th>
                 <th className="p-3.5 text-start">{tr('المتجر والباقة', 'Store & Plan')}</th>
                 <th className="p-3.5 text-start">{tr('الصافي + ١٤٪ VAT = الإجمالي', 'Net + 14% VAT = Gross')}</th>
-                <th className="p-3.5 text-start">{tr('وسيلة الدفع ومرجع Paymob', 'Method & Paymob TXN')}</th>
+                <th className="p-3.5 text-start">{tr('وسيلة الدفع ومرجع العملية', 'Method & TXN Ref')}</th>
                 <th className="p-3.5 text-start">{tr('الحالة', 'Status')}</th>
                 <th className="p-3.5 text-end">{tr('إجراءات وفواتير', 'Invoice & Refund')}</th>
               </tr>
@@ -507,8 +507,8 @@ export function SubscriptionPaymentsTab() {
               <div>
                 <h3 className="font-extrabold text-base text-white">
                   {tr(
-                    'استرداد مالي يدوي لاشتراك تاجر عبر Paymob (FR-ADM-011)',
-                    'Manual Subscription Refund via Paymob (FR-ADM-011)',
+                    'استرداد مالي يدوي لاشتراك تاجر (FR-ADM-011)',
+                    'Manual Subscription Refund (FR-ADM-011)',
                   )}
                 </h3>
                 <p className="text-xs font-mono text-indigo-400">
@@ -600,7 +600,7 @@ export function SubscriptionPaymentsTab() {
                 onClick={executeManualRefund}
                 className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-extrabold"
               >
-                {tr('تأكيد الاسترداد وتوثيقه', 'Confirm Paymob Refund & Log')}
+                {tr('تأكيد الاسترداد وتوثيقه', 'Confirm Refund & Log')}
               </button>
             </div>
           </div>

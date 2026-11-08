@@ -7,6 +7,7 @@ export interface PlatformGlobalConfig {
     adminIpAllowlist: string[];
     adminTwoFactorSecretCode: string;
     whatsappWebhookAppSecret: string;
+    platformPaymentHmacSecret: string;
     platformPaymobHmacSecret: string;
     enabledCouriers: string[];
     enabledPaymentGateways: string[];

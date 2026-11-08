@@ -49,7 +49,7 @@ export class PaymentsService {
     const gw = this.database.adapters.getPaymentGateway('paymob');
     const valid = await gw.validateCredentials(input.apiKey, input.integrationIdCard);
     if (!valid) {
-      throw new BadRequestException('Invalid Paymob API key or integration ID');
+      throw new BadRequestException('Invalid payment gateway API key or integration ID');
     }
 
     const encrypted = this.database.db.vault.encrypt(storeId, 'psp:paymob', {
@@ -551,7 +551,7 @@ export class PaymentsService {
         return dec.hmacSecret;
       }
     }
-    return this.database.globalConfig.platformPaymobHmacSecret;
+    return this.database.globalConfig.platformPaymentHmacSecret || this.database.globalConfig.platformPaymobHmacSecret;
   }
 
   // ============================================================================

@@ -116,7 +116,7 @@ let BillingService = class BillingService {
         const netPiasters = vatCalc.netAmountPiasters;
         const vatPiasters = vatCalc.vatPiasters;
         const totalPiasters = vatCalc.grossAmountPiasters;
-        const gw = this.database.adapters.getPaymentGateway('paymob');
+        const gw = this.database.adapters.getPaymentGateway();
         let invoiceStatus = 'paid';
         let fawryRefCode;
         let checkoutUrl;
@@ -292,7 +292,7 @@ let BillingService = class BillingService {
                     const plan = this.entitlements.getPlan(sub.planCode);
                     const net = this.getCyclePricePiasters(plan, sub.billingCycle);
                     const vat = (0, money_1.calculateVatPiasters)(net, SUBSCRIPTION_VAT_PERCENT, false);
-                    const gw = this.database.adapters.getPaymentGateway('paymob');
+                    const gw = this.database.adapters.getPaymentGateway();
                     const charge = await gw.chargeSavedCardToken(sub.savedCardToken, vat.grossAmountPiasters, `renew_${sub.storeId}`);
                     if (charge.status === 'paid') {
                         const cycleDays = sub.billingCycle === 'annual' ? 365 : sub.billingCycle === 'quarterly' ? 90 : 30;

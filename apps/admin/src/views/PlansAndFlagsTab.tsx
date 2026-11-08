@@ -255,7 +255,7 @@ export function PlansAndFlagsTab() {
               {(
                 [
                   { k: 'customDomain', ar: 'دومين مخصص + SSL', en: 'Custom Domain' },
-                  { k: 'onlinePayments', ar: 'الدفع الإلكتروني Paymob', en: 'Online Payments' },
+                  { k: 'onlinePayments', ar: 'الدفع الإلكتروني (بطاقات وميزة)', en: 'Online Payments (Cards/Meeza)' },
                   { k: 'whatsappAutomation', ar: 'أتمتة تأكيد COD واتساب', en: 'WhatsApp COD Automation' },
                   { k: 'advancedAnalytics', ar: 'تقارير الربحية المتقدمة', en: 'Advanced Analytics' },
                   { k: 'removeBranding', ar: 'إخفاء شعار متجري', en: 'Remove Platform Branding' },

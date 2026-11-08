@@ -176,8 +176,8 @@ export function ModerationQueueTab() {
           <div className="text-xs space-y-0.5">
             <p className="font-extrabold text-white">
               {tr(
-                'معايير الامتثال الإلزامية (Paymob PSP & قانون حماية المستهلك ١٨١/٢٠١٨)',
-                'Mandatory AUP Enforcement Standards (Paymob PSP & Consumer Protection Law 181/2018)',
+                'معايير الامتثال الإلزامية (لوائح البنك المركزي وقانون حماية المستهلك ١٨١/٢٠١٨)',
+                'Mandatory AUP Enforcement Standards (Central Bank Regulations & Consumer Protection Law 181/2018)',
               )}
             </p>
             <p className="text-slate-400">

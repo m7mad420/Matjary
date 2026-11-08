@@ -25,7 +25,13 @@ let PaymentsController = class PaymentsController {
         this.payments = payments;
     }
     connectPaymob(req, body) {
-        return this.payments.connectPaymob(req.storeId, req.user.id, body);
+        return this.payments.connectPaymob(req.storeId, req.user.id, {
+            apiKey: body.apiKey,
+            integrationIdCard: body.integrationIdCard ?? 'default',
+            integrationIdWallet: body.integrationIdWallet,
+            hmacSecret: body.hmacSecret ?? 'secret_hmac_default',
+            iframeId: body.iframeId,
+        });
     }
     listPayments(req) {
         return this.payments.listPayments(req.storeId);
@@ -42,7 +48,7 @@ let PaymentsController = class PaymentsController {
             : typeof body === 'string'
                 ? body
                 : JSON.stringify(body);
-        const sig = hmacQuery ?? (0, types_js_1.getHeader)(req, 'x-paymob-hmac') ?? '';
+        const sig = hmacQuery ?? (0, types_js_1.getHeader)(req, 'x-payment-hmac') ?? (0, types_js_1.getHeader)(req, 'x-paymob-hmac') ?? '';
         return this.payments.handlePaymobWebhook(raw, sig, req.storeId);
     }
     refund(req, orderId, body) {
@@ -77,9 +83,9 @@ let PaymentsController = class PaymentsController {
 exports.PaymentsController = PaymentsController;
 __decorate([
     (0, swagger_1.ApiBearerAuth)(),
-    (0, common_1.Post)('paymob/connect'),
+    (0, common_1.Post)(['gateway/connect', 'paymob/connect']),
     (0, auth_decorators_js_1.OwnerOrAdminOnly)(),
-    (0, swagger_1.ApiOperation)({ summary: 'Connect merchant Paymob API keys encrypted in KMS Envelope Vault' }),
+    (0, swagger_1.ApiOperation)({ summary: 'Connect merchant payment gateway API keys encrypted in KMS Envelope Vault' }),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -121,8 +127,8 @@ __decorate([
 ], PaymentsController.prototype, "verifyInstapay", null);
 __decorate([
     (0, auth_decorators_js_1.Public)(),
-    (0, common_1.Post)(['webhooks/paymob', 'webhook/paymob']),
-    (0, swagger_1.ApiOperation)({ summary: 'Idempotent HMAC-SHA512 verified Paymob webhook callback' }),
+    (0, common_1.Post)(['webhooks/gateway', 'webhook/gateway', 'webhooks/paymob', 'webhook/paymob']),
+    (0, swagger_1.ApiOperation)({ summary: 'Idempotent HMAC-SHA512 verified payment gateway webhook callback' }),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, common_1.Query)('hmac')),

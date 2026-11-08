@@ -66,11 +66,11 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
               const subtitle = isAr
                 ? String(
                     settings.subtitleAr ??
-                      'توصيل سريع لجميع محافظات مصر الـ ٢٧ مع إمكانية الدفع عند الاستلام أو عبر Paymob وإنستاباي',
+                      'توصيل سريع لجميع محافظات مصر الـ ٢٧ مع إمكانية الدفع عند الاستلام أو عبر البطاقات البنكية وإنستاباي',
                   )
                 : String(
                     settings.subtitleEn ??
-                      'Fast shipping to all 27 Egyptian governorates with Cash on Delivery, Paymob, Meeza & InstaPay',
+                      'Fast shipping to all 27 Egyptian governorates with Cash on Delivery, Electronic Cards & InstaPay',
                   );
               const ctaText = isAr
                 ? String(settings.ctaTextAr ?? 'تسوق الآن')
@@ -209,7 +209,7 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
                 {
                   icon: '💳',
                   titleAr: 'دفع إلكتروني آمن ١٠٠٪',
-                  titleEn: 'Paymob, Meeza & InstaPay',
+                  titleEn: 'Cards, Meeza & InstaPay',
                   subAr: 'بطاقات بنكية، محافظ فودافون كاش، إنستاباي',
                   subEn: '3DS Cards, Mobile Wallets & InstaPay',
                 },

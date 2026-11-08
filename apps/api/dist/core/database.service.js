@@ -33,9 +33,10 @@ let DatabaseService = class DatabaseService {
             : [],
         adminTwoFactorSecretCode: process.env.ADMIN_2FA_CODE || '246810',
         whatsappWebhookAppSecret: process.env.WA_APP_SECRET || process.env.WHATSAPP_APP_SECRET || 'matjary-wa-app-secret',
-        platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-paymob-hmac',
+        platformPaymentHmacSecret: process.env.PAYMENT_HMAC_SECRET || process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-payment-hmac',
+        platformPaymobHmacSecret: process.env.PAYMENT_HMAC_SECRET || process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-payment-hmac',
         enabledCouriers: ['bosta'],
-        enabledPaymentGateways: ['paymob'],
+        enabledPaymentGateways: ['kashier', 'cod', 'instapay'],
     };
     constructor(customDb, customAdapters) {
         const isProduction = process.env.NODE_ENV === 'production';
@@ -87,9 +88,16 @@ let DatabaseService = class DatabaseService {
                             process.env.WHATSAPP_APP_SECRET ||
                             parsed.globalConfig.whatsappWebhookAppSecret ||
                             this.globalConfig.whatsappWebhookAppSecret,
-                        platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET ||
+                        platformPaymentHmacSecret: process.env.PAYMENT_HMAC_SECRET ||
+                            process.env.PAYMOB_HMAC_SECRET ||
+                            parsed.globalConfig.platformPaymentHmacSecret ||
                             parsed.globalConfig.platformPaymobHmacSecret ||
-                            this.globalConfig.platformPaymobHmacSecret,
+                            this.globalConfig.platformPaymentHmacSecret,
+                        platformPaymobHmacSecret: process.env.PAYMENT_HMAC_SECRET ||
+                            process.env.PAYMOB_HMAC_SECRET ||
+                            parsed.globalConfig.platformPaymentHmacSecret ||
+                            parsed.globalConfig.platformPaymobHmacSecret ||
+                            this.globalConfig.platformPaymentHmacSecret,
                     };
                 }
             }

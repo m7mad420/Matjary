@@ -41,17 +41,11 @@ services:
         generateValue: true
       - key: ADMIN_TOTP_SECRET
         sync: false
-      - key: PAYMOB_API_KEY
+      - key: PAYMENT_HMAC_SECRET
         sync: false
-      - key: PAYMOB_HMAC_SECRET
+      - key: KASHIER_MERCHANT_ID
         sync: false
-      - key: PAYMOB_INTEGRATION_ID_CARD
-        sync: false
-      - key: PAYMOB_INTEGRATION_ID_WALLET
-        sync: false
-      - key: PAYMOB_INTEGRATION_ID_FAWRY
-        sync: false
-      - key: PAYMOB_IFRAME_ID
+      - key: KASHIER_API_KEY
         sync: false
       - key: BOSTA_API_KEY
         sync: false

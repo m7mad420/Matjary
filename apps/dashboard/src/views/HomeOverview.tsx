@@ -66,8 +66,8 @@ export function HomeOverview() {
     },
     {
       id: 'step_payments',
-      titleAr: '٤. تفعيل الدفع عند الاستلام وإنستاباي و Paymob',
-      titleEn: '4. Configure COD, InstaPay & Paymob payments',
+      titleAr: '٤. تفعيل الدفع عند الاستلام وإنستاباي والبطاقات',
+      titleEn: '4. Configure COD, InstaPay & Card payments',
       ctaAr: 'بوابات الدفع',
       ctaEn: 'Settings',
       target: 'settings',

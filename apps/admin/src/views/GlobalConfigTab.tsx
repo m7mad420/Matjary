@@ -168,8 +168,8 @@ export function GlobalConfigTab() {
     }).format(new Date());
     setLastSyncStamp(`2026-11-02 ${nowStr} Africa/Cairo`);
     showToast(
-      'تم فحص اتصال Paymob و Bosta و Meta Cloud API ومخزن مفاتيح KMS بنجاح (100% Healthy)',
-      'Paymob, Bosta, Meta Cloud API & KMS Vault probes healthy (0 errors)',
+      'تم فحص اتصال بوابات الدفع و Bosta و Meta Cloud API ومخزن مفاتيح KMS بنجاح (100% Healthy)',
+      'Payment Gateway, Bosta, Meta Cloud API & KMS Vault probes healthy (0 errors)',
     );
   };
 
@@ -219,12 +219,12 @@ export function GlobalConfigTab() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          {/* Paymob Accept PSP */}
+          {/* Payment Gateway PSP */}
           <div className="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold text-white flex items-center gap-1.5">
                 <Activity size={14} className="text-emerald-400" />
-                Paymob Accept PSP
+                Electronic Gateway PSP
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-400 border border-emerald-800">
                 OPERATIONAL
@@ -319,7 +319,7 @@ export function GlobalConfigTab() {
             </div>
             <p className="text-[11px] text-slate-400">
               {tr(
-                'تشفير Envelope AES-256-GCM لمفاتيح Paymob و Bosta ورموز WABA لكل متجر',
+                'تشفير Envelope AES-256-GCM لمفاتيح بوابات الدفع والشحن ورموز WABA لكل متجر',
                 'AES-256-GCM Envelope Encryption isolating per-tenant PSP & WABA secrets',
               )}
             </p>

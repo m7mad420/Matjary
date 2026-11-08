@@ -16,6 +16,7 @@ export interface PlatformGlobalConfig {
   adminIpAllowlist: string[];
   adminTwoFactorSecretCode: string;
   whatsappWebhookAppSecret: string;
+  platformPaymentHmacSecret: string;
   platformPaymobHmacSecret: string;
   enabledCouriers: string[];
   enabledPaymentGateways: string[];
@@ -43,9 +44,10 @@ export class DatabaseService implements OnModuleDestroy {
     adminTwoFactorSecretCode: process.env.ADMIN_2FA_CODE || '246810',
     whatsappWebhookAppSecret:
       process.env.WA_APP_SECRET || process.env.WHATSAPP_APP_SECRET || 'matjary-wa-app-secret',
-    platformPaymobHmacSecret: process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-paymob-hmac',
+    platformPaymentHmacSecret: process.env.PAYMENT_HMAC_SECRET || process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-payment-hmac',
+    platformPaymobHmacSecret: process.env.PAYMENT_HMAC_SECRET || process.env.PAYMOB_HMAC_SECRET || 'matjary-platform-payment-hmac',
     enabledCouriers: ['bosta'],
-    enabledPaymentGateways: ['paymob'],
+    enabledPaymentGateways: ['kashier', 'cod', 'instapay'],
   };
 
   constructor(@Optional() customDb?: MatjaryDatabase, @Optional() customAdapters?: ProviderAdapterRegistry) {
@@ -106,10 +108,18 @@ export class DatabaseService implements OnModuleDestroy {
               process.env.WHATSAPP_APP_SECRET ||
               parsed.globalConfig.whatsappWebhookAppSecret ||
               this.globalConfig.whatsappWebhookAppSecret,
-            platformPaymobHmacSecret:
+            platformPaymentHmacSecret:
+              process.env.PAYMENT_HMAC_SECRET ||
               process.env.PAYMOB_HMAC_SECRET ||
+              parsed.globalConfig.platformPaymentHmacSecret ||
               parsed.globalConfig.platformPaymobHmacSecret ||
-              this.globalConfig.platformPaymobHmacSecret,
+              this.globalConfig.platformPaymentHmacSecret,
+            platformPaymobHmacSecret:
+              process.env.PAYMENT_HMAC_SECRET ||
+              process.env.PAYMOB_HMAC_SECRET ||
+              parsed.globalConfig.platformPaymentHmacSecret ||
+              parsed.globalConfig.platformPaymobHmacSecret ||
+              this.globalConfig.platformPaymentHmacSecret,
           };
         }
       } else {

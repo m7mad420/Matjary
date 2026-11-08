@@ -214,8 +214,8 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
         </h2>
         <p className="text-xs text-slate-500">
           {tr(
-            'ضريبة القيمة المضافة ١٤٪، ربط Paymob و COD وإنستاباي، صلاحيات الموظفين الدقيقة، وسجل المراجعة',
-            '14% VAT, Paymob/COD/InstaPay credentials, granular staff roles, activity audit log & data export',
+            'ضريبة القيمة المضافة ١٤٪، ضبط الدفع عند الاستلام وإنستاباي والبطاقات، صلاحيات الموظفين الدقيقة، وسجل المراجعة',
+            '14% VAT, COD/InstaPay/Card payment methods, granular staff roles, activity audit log & data export',
           )}
         </p>
       </div>
@@ -225,7 +225,7 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
         {(
           [
             { id: 'profile_tax', ar: 'بيانات المتجر وضريبة ١٤٪', en: 'Profile & 14% VAT', icon: Store },
-            { id: 'payments', ar: 'بوابات الدفع (Paymob / InstaPay)', en: 'Payments & Paymob', icon: CreditCard },
+            { id: 'payments', ar: 'طرق وبوابات الدفع (COD / إنستاباي / بطاقات)', en: 'Payment Methods & Gateways', icon: CreditCard },
             { id: 'notifications', ar: 'قنوات الإشعارات', en: 'Notification Channels', icon: Bell },
             { id: 'staff_rbac', ar: 'فريق العمل والصلاحيات', en: 'Staff & Granular Roles', icon: Users },
             { id: 'audit_log', ar: 'سجل نشاط المالك والموظفين', en: 'Owner Audit Log', icon: History },
@@ -433,13 +433,13 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
         </div>
       )}
 
-      {/* 2. PAYMOB, COD & INSTAPAY SETTINGS (FR-PAY-004, 008, 010, 017) */}
+      {/* 2. PAYMENT GATEWAY, COD & INSTAPAY SETTINGS (FR-PAY-004, 008, 010, 017) */}
       {tab === 'payments' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-sm text-slate-900">
-                {tr('بوابة الدفع الإلكتروني Paymob Accept (بطاقات، ميزة، محافظ، فوري)', 'Paymob Accept PSP Credentials (FR-PAY-004, 017)')}
+                {tr('بوابة الدفع الإلكتروني (كاشير / بطاقات بنكية، ميزة، محافظ)', 'Electronic Payment Gateway (Cards, Meeza, Wallets)')}
               </h3>
               <input
                 type="checkbox"
@@ -451,7 +451,7 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Paymob API Key (Encrypted in KMS Vault)
+                {tr('مفتاح الـ API المشفر (Encrypted in KMS Vault)', 'Gateway API Key (Encrypted in KMS Vault)')}
               </label>
               <input
                 type="password"
@@ -506,12 +506,12 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
             <button
               type="button"
               onClick={() => {
-                appendAuditLog('حفظ مفاتيح بوابة الدفع Paymob Accept', 'Saved Paymob Accept PSP keys', 'settings');
-                showToast('تم تشفير وحفظ مفاتيح Paymob بنجاح!', 'Paymob credentials encrypted & saved!');
+                appendAuditLog('حفظ مفاتيح بوابة الدفع الإلكتروني', 'Saved payment gateway keys', 'settings');
+                showToast('تم تشفير وحفظ مفاتيح بوابة الدفع بنجاح!', 'Payment gateway credentials encrypted & saved!');
               }}
               className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
             >
-              {tr('حفظ واختبار بوابة Paymob', 'Verify & Save Paymob')}
+              {tr('حفظ واختبار بوابة الدفع', 'Verify & Save Gateway')}
             </button>
           </div>
 

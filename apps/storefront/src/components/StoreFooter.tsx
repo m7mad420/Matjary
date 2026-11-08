@@ -27,8 +27,8 @@ export function StoreFooter() {
     },
     {
       icon: '🔒',
-      titleAr: 'دفع آمن عبر Paymob',
-      titleEn: 'Secure Paymob Payments',
+      titleAr: 'دفع إلكتروني آمن ومشفر',
+      titleEn: 'Secure & Encrypted Payments',
       descAr: 'بطاقات فيزا، ماستركارد، ميزة، محافظ فودافون كاش وإنستاباي',
       descEn: '3-D Secure Visa, Mastercard, Meeza, Wallets & InstaPay',
     },
@@ -203,7 +203,7 @@ export function StoreFooter() {
 
           {/* Accepted Egyptian Payment Methods */}
           <div className="mt-5 pt-4 border-t border-slate-800 flex flex-wrap gap-1.5">
-            {['COD', 'Paymob', 'Meeza ميزة', 'Vodafone Cash', 'InstaPay'].map((pm) => (
+            {['COD', 'Visa / Mastercard', 'Meeza ميزة', 'Vodafone Cash', 'InstaPay'].map((pm) => (
               <span
                 key={pm}
                 className="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200"

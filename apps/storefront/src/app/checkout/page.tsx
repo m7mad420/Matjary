@@ -70,11 +70,11 @@ export default function GuestCheckoutPage() {
   const [couponInput, setCouponInput] = useState(appliedDiscountCode);
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
-  // Submission, Validation & Paymob 3DS Simulation Modal
+  // Submission, Validation & 3-D Secure Simulation Modal
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [paymob3dsOpen, setPaymob3dsOpen] = useState(false);
-  const [paymobOtp, setPaymobOtp] = useState('123456');
+  const [secure3dsOpen, setSecure3dsOpen] = useState(false);
+  const [secure3dsOtp, setSecure3dsOtp] = useState('123456');
   const [confirmedOrder, setConfirmedOrder] = useState<TrackedOrder | null>(null);
 
   const selectedGov = useMemo(
@@ -215,7 +215,7 @@ export default function GuestCheckoutPage() {
         num_items: created.items.length,
       });
 
-      setPaymob3dsOpen(false);
+      setSecure3dsOpen(false);
       clearCart();
 
       if (created.liveCheckoutUrl && typeof window !== 'undefined') {
@@ -295,10 +295,10 @@ export default function GuestCheckoutPage() {
       return;
     }
 
-    // When connected to the live API, submit directly so Paymob hosted checkout / 3DS URL is generated;
+    // When connected to the live API, submit directly so hosted checkout / 3DS URL is generated;
     // only show the local 3DS sandbox simulator when browsing in offline fallback mode.
     if (paymentMethod === 'card' && catalogSource !== 'api') {
-      setPaymob3dsOpen(true);
+      setSecure3dsOpen(true);
       return;
     }
 
@@ -406,8 +406,8 @@ export default function GuestCheckoutPage() {
                     : 'Cash on Delivery (COD)'
                   : confirmedOrder.paymentMethod === 'card'
                     ? isAr
-                      ? 'مدفوع — بطاقة بنكية / ميزة (Paymob 3DS)'
-                      : 'Paid — Card / Meeza (Paymob 3DS)'
+                      ? 'مدفوع — بطاقة بنكية / ميزة (3-D Secure)'
+                      : 'Paid — Card / Meeza (3-D Secure)'
                     : confirmedOrder.paymentMethod === 'wallet'
                       ? isAr
                         ? 'مدفوع — محفظة إلكترونية'
@@ -866,18 +866,18 @@ export default function GuestCheckoutPage() {
                       <span className="font-extrabold text-sm text-slate-900 block">
                         💳{' '}
                         {isAr
-                          ? 'بطاقة بنكية أو ميزة (Paymob 3-D Secure)'
-                          : 'Credit / Debit Card or Meeza (Paymob 3DS)'}
+                          ? 'بطاقة بنكية أو كارت ميزة (3-D Secure)'
+                          : 'Credit / Debit Card or Meeza (3-D Secure)'}
                       </span>
                       <span className="text-xs text-slate-500">
                         {isAr
                           ? 'دفع فوري مشفر بدون رسوم تحصيل إضافية (Visa / Mastercard / ميزة)'
-                          : 'Instant 3-D Secure hosted payment — Zero COD fee'}
+                          : 'Instant 3-D Secure encrypted payment — Zero COD fee'}
                       </span>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
-                    Paymob
+                    {isAr ? 'دفع آمن' : 'Secure 3DS'}
                   </span>
                 </div>
               </label>
@@ -1259,8 +1259,8 @@ export default function GuestCheckoutPage() {
                 : 'Placing Order...'
               : paymentMethod === 'card'
                 ? isAr
-                  ? `🔒 الدفع الآمن عبر Paymob (${formatEgp(grandTotalPiasters, 'ar')})`
-                  : `🔒 Pay Securely via Paymob (${formatEgp(grandTotalPiasters, 'en')})`
+                  ? `🔒 الدفع الآمن بالبطاقة (${formatEgp(grandTotalPiasters, 'ar')})`
+                  : `🔒 Pay Securely with Card (${formatEgp(grandTotalPiasters, 'en')})`
                 : isAr
                   ? `✓ تأكيد الطلب الآن (${formatEgp(grandTotalPiasters, 'ar')})`
                   : `✓ Place Order Now (${formatEgp(grandTotalPiasters, 'en')})`}
@@ -1277,19 +1277,19 @@ export default function GuestCheckoutPage() {
         </aside>
       </form>
 
-      {/* Paymob 3-D Secure Hosted Checkout Simulation Modal (FR-PAY-005) */}
-      {paymob3dsOpen && (
+      {/* 3-D Secure Hosted Checkout Simulation Modal (FR-PAY-005) */}
+      {secure3dsOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Paymob 3-D Secure Verification"
+          aria-label="3-D Secure Verification"
           className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-7 shadow-2xl text-start space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-xs font-extrabold uppercase text-blue-700">
-                  Paymob Egypt • 3-D Secure 2.0
+                  {isAr ? 'البنك المركزي المصري • 3-D Secure 2.0' : 'Payment Gateway • 3-D Secure 2.0'}
                 </span>
                 <h3 className="font-extrabold text-lg text-slate-900">
                   {isAr ? 'تأكيد الدفع بالبطاقة البنكية / ميزة' : 'Card / Meeza 3-D Secure Authentication'}
@@ -1297,7 +1297,7 @@ export default function GuestCheckoutPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setPaymob3dsOpen(false)}
+                onClick={() => setSecure3dsOpen(false)}
                 className="min-h-[40px] min-w-[40px] rounded-xl bg-slate-100 text-slate-700 font-bold"
               >
                 ✕
@@ -1315,21 +1315,21 @@ export default function GuestCheckoutPage() {
               </p>
               <p className="text-[11px] text-blue-700">
                 {isAr
-                  ? 'محاكاة بوابة Paymob المستضافة — أدخل رمز التحقق البنكي التجريبي (123456) لإتمام الدفع.'
-                  : 'Paymob Hosted 3DS Simulation — Enter demo bank OTP (123456) to authorize payment.'}
+                  ? 'محاكاة بوابة الدفع الآمن — أدخل رمز التحقق البنكي التجريبي (123456) لإتمام الدفع.'
+                  : '3DS Simulation — Enter demo bank OTP (123456) to authorize payment.'}
               </p>
             </div>
 
             <div>
-              <label htmlFor="paymob-otp" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="secure-3ds-otp" className="block text-xs font-bold text-slate-700 mb-1">
                 {isAr ? 'كود التحقق البنكي (OTP)' : 'Bank SMS OTP Code'}
               </label>
               <input
-                id="paymob-otp"
+                id="secure-3ds-otp"
                 type="text"
                 dir="ltr"
-                value={paymobOtp}
-                onChange={(e) => setPaymobOtp(e.target.value)}
+                value={secure3dsOtp}
+                onChange={(e) => setSecure3dsOtp(e.target.value)}
                 className="w-full min-h-[48px] px-4 border border-slate-300 rounded-xl font-mono text-center text-lg tracking-widest"
               />
             </div>
@@ -1337,7 +1337,7 @@ export default function GuestCheckoutPage() {
             <div className="flex gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={isSubmitting || paymobOtp.trim().length < 4}
+                disabled={isSubmitting || secure3dsOtp.trim().length < 4}
                 onClick={() => void finalizeOrderCreation()}
                 className="flex-1 min-h-[50px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow"
               >
@@ -1351,7 +1351,7 @@ export default function GuestCheckoutPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setPaymob3dsOpen(false)}
+                onClick={() => setSecure3dsOpen(false)}
                 className="min-h-[50px] px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}

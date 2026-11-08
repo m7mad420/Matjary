@@ -1968,8 +1968,8 @@ export const DEMO_FAQS = [
   {
     qAr: 'هل يتوفر الدفع نقداً عند الاستلام (COD) والمعاينة؟',
     qEn: 'Is Cash on Delivery (COD) available across Egypt?',
-    aAr: 'نعم، الدفع عند الاستلام متاح في جميع محافظات مصر الـ ٢٧، كما يمكنك الدفع ببطاقات الفيزا والماستركارد وميزة عبر Paymob أو المحافظ الإلكترونية أو إنستاباي.',
-    aEn: 'Yes! Cash on Delivery is available across all 27 Egyptian governorates, alongside Visa, Mastercard, Meeza (via Paymob), Mobile Wallets, and InstaPay.',
+    aAr: 'نعم، الدفع عند الاستلام متاح في جميع محافظات مصر الـ ٢٧، كما يمكنك الدفع ببطاقات الفيزا والماستركارد وميزة أو المحافظ الإلكترونية أو إنستاباي.',
+    aEn: 'Yes! Cash on Delivery is available across all 27 Egyptian governorates, alongside Visa, Mastercard, Meeza, Mobile Wallets, and InstaPay.',
   },
   {
     qAr: 'كم يستغرق توصيل الطلب للمحافظات؟',

@@ -593,7 +593,7 @@ export function OrdersView() {
             <option value="all">{tr('كل طرق الدفع', 'All Payment Methods')}</option>
             <option value="cod">COD (الدفع عند الاستلام)</option>
             <option value="instapay_manual">InstaPay (إنستاباي)</option>
-            <option value="card">Paymob Card / Meeza</option>
+            <option value="card">Card / Meeza (بطاقة وميزة)</option>
             <option value="wallet">Mobile Wallet (فودافون كاش)</option>
             <option value="fawry">Fawry (فوري)</option>
           </select>

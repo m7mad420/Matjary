@@ -74,7 +74,7 @@ export function AnalyticsView() {
 
   const paymentBreakdown = [
     { method: 'Cash on Delivery (COD)', share: 54, ordersCount: 51, revenuePiasters: 3896000 },
-    { method: 'Paymob Card & Meeza', share: 21, ordersCount: 20, revenuePiasters: 1515000 },
+    { method: 'Card & Meeza (بطاقة وميزة)', share: 21, ordersCount: 20, revenuePiasters: 1515000 },
     { method: 'InstaPay Manual Transfer', share: 14, ordersCount: 13, revenuePiasters: 1010000 },
     { method: 'Mobile Wallets (Vodafone/Orange)', share: 8, ordersCount: 8, revenuePiasters: 578000 },
     { method: 'Fawry Reference Code', share: 3, ordersCount: 2, revenuePiasters: 218000 },

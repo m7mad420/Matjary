@@ -384,9 +384,9 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
   const nowIso = new Date().toISOString();
 
   const rawCheckoutUrl = apiResponse?.payment?.checkoutUrl;
-  const isRealExternalPaymobUrl =
+  const isRealExternalCheckoutUrl =
     typeof rawCheckoutUrl === 'string' &&
-    (rawCheckoutUrl.includes('payment_token=') || rawCheckoutUrl.includes('checkout.kashier.io'));
+    (rawCheckoutUrl.includes('payment_token=') || rawCheckoutUrl.includes('checkout.kashier.io') || rawCheckoutUrl.startsWith('http'));
 
   // If InstaPay receipt was provided and order was created on live API, also ensure receipt endpoint is synced
   const createdOrderId = apiResponse?.order?.id ?? apiResponse?.data?.id ?? apiResponse?.id;
@@ -398,7 +398,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
   }
 
   const paymentStatus =
-    isRealExternalPaymobUrl
+    isRealExternalCheckoutUrl
       ? 'pending'
       : payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
         ? 'paid'
@@ -407,7 +407,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
           : 'cod_pending';
 
   const status =
-    isRealExternalPaymobUrl
+    isRealExternalCheckoutUrl
       ? 'pending_payment'
       : payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet'
         ? 'confirmed'
@@ -416,7 +416,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
           : 'pending_confirmation';
 
   const timelineStage =
-    !isRealExternalPaymobUrl && (payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet')
+    !isRealExternalCheckoutUrl && (payload.paymentMethod === 'card' || payload.paymentMethod === 'wallet')
       ? 'confirmed_whatsapp'
       : 'placed';
 
@@ -472,7 +472,7 @@ export async function submitGuestOrder(payload: SubmitGuestOrderPayload): Promis
     createdAt: nowIso,
     items: payload.items,
     timeline: buildFulfilmentTimeline(timelineStage, nowIso),
-    liveCheckoutUrl: isRealExternalPaymobUrl ? rawCheckoutUrl : undefined,
+    liveCheckoutUrl: isRealExternalCheckoutUrl ? rawCheckoutUrl : undefined,
     fawryReferenceCode: apiResponse?.order?.fawryReferenceCode,
   };
 

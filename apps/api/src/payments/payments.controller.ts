@@ -12,21 +12,27 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   @ApiBearerAuth()
-  @Post('paymob/connect')
+  @Post(['gateway/connect', 'paymob/connect'])
   @OwnerOrAdminOnly()
-  @ApiOperation({ summary: 'Connect merchant Paymob API keys encrypted in KMS Envelope Vault' })
+  @ApiOperation({ summary: 'Connect merchant payment gateway API keys encrypted in KMS Envelope Vault' })
   connectPaymob(
     @Req() req: ApiRequest,
     @Body()
     body: {
       apiKey: string;
-      integrationIdCard: string;
+      integrationIdCard?: string;
       integrationIdWallet?: string;
-      hmacSecret: string;
+      hmacSecret?: string;
       iframeId?: string;
     },
   ) {
-    return this.payments.connectPaymob(req.storeId!, req.user!.id, body);
+    return this.payments.connectPaymob(req.storeId!, req.user!.id, {
+      apiKey: body.apiKey,
+      integrationIdCard: body.integrationIdCard ?? 'default',
+      integrationIdWallet: body.integrationIdWallet,
+      hmacSecret: body.hmacSecret ?? 'secret_hmac_default',
+      iframeId: body.iframeId,
+    });
   }
 
   @ApiBearerAuth()
@@ -67,8 +73,8 @@ export class PaymentsController {
   }
 
   @Public()
-  @Post(['webhooks/paymob', 'webhook/paymob'])
-  @ApiOperation({ summary: 'Idempotent HMAC-SHA512 verified Paymob webhook callback' })
+  @Post(['webhooks/gateway', 'webhook/gateway', 'webhooks/paymob', 'webhook/paymob'])
+  @ApiOperation({ summary: 'Idempotent HMAC-SHA512 verified payment gateway webhook callback' })
   paymobWebhook(
     @Req() req: ApiRequest & { rawBody?: Buffer },
     @Body() body: unknown,
@@ -80,7 +86,7 @@ export class PaymentsController {
         : typeof body === 'string'
           ? body
           : JSON.stringify(body);
-    const sig = hmacQuery ?? getHeader(req, 'x-paymob-hmac') ?? '';
+    const sig = hmacQuery ?? getHeader(req, 'x-payment-hmac') ?? getHeader(req, 'x-paymob-hmac') ?? '';
     return this.payments.handlePaymobWebhook(raw, sig, req.storeId);
   }
 

@@ -86,7 +86,7 @@ export function PlanGateModal() {
                 </li>
                 <li className="flex items-center gap-1.5 font-medium">
                   <Check size={14} className="text-emerald-600 shrink-0" />
-                  <span>{tr('بوابات دفع إلكتروني (Paymob/Meeza)', 'Online Payments')}</span>
+                  <span>{tr('بوابات دفع إلكتروني (بطاقات وميزة)', 'Online Payments (Cards/Meeza)')}</span>
                 </li>
               </ul>
             </div>

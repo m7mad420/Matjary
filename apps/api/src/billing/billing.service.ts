@@ -140,7 +140,7 @@ export class BillingService {
     const vatPiasters = vatCalc.vatPiasters;
     const totalPiasters = vatCalc.grossAmountPiasters;
 
-    const gw = this.database.adapters.getPaymentGateway('paymob');
+    const gw = this.database.adapters.getPaymentGateway();
     let invoiceStatus: DbSubscriptionInvoice['status'] = 'paid';
     let fawryRefCode: string | undefined;
     let checkoutUrl: string | undefined;
@@ -331,7 +331,7 @@ export class BillingService {
           const plan = this.entitlements.getPlan(sub.planCode);
           const net = this.getCyclePricePiasters(plan, sub.billingCycle);
           const vat = calculateVatPiasters(net, SUBSCRIPTION_VAT_PERCENT, false);
-          const gw = this.database.adapters.getPaymentGateway('paymob');
+          const gw = this.database.adapters.getPaymentGateway();
           const charge = await gw.chargeSavedCardToken(
             sub.savedCardToken,
             vat.grossAmountPiasters,

@@ -42,7 +42,7 @@ let PaymentsService = class PaymentsService {
         const gw = this.database.adapters.getPaymentGateway('paymob');
         const valid = await gw.validateCredentials(input.apiKey, input.integrationIdCard);
         if (!valid) {
-            throw new common_1.BadRequestException('Invalid Paymob API key or integration ID');
+            throw new common_1.BadRequestException('Invalid payment gateway API key or integration ID');
         }
         const encrypted = this.database.db.vault.encrypt(storeId, 'psp:paymob', {
             apiKey: input.apiKey.trim(),
@@ -481,7 +481,7 @@ let PaymentsService = class PaymentsService {
                 return dec.hmacSecret;
             }
         }
-        return this.database.globalConfig.platformPaymobHmacSecret;
+        return this.database.globalConfig.platformPaymentHmacSecret || this.database.globalConfig.platformPaymobHmacSecret;
     }
     // ============================================================================
     // Phase 2 — Growth Release: Advanced Payment & COD Features (FR-PAY-005, 007, 009, 013, 016)

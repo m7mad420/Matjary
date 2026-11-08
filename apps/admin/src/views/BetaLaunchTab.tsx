@@ -174,8 +174,8 @@ export function BetaLaunchTab() {
     },
     {
       id: 'gate-10',
-      titleAr: 'جاهزية الموقع التعريفي، صفحة مقارنة الباقات، والحملات التسويقية والشراكات مع Paymob وبوسطة',
-      titleEn: 'Public website, pricing page, partner co-marketing with Paymob & Bosta ready',
+      titleAr: 'جاهزية الموقع التعريفي، صفحة مقارنة الباقات، والحملات التسويقية والشراكات مع بوسطة وقنوات الدفع',
+      titleEn: 'Public website, pricing page, partner co-marketing with Bosta & Payment Providers ready',
       owner: 'Marketing / Growth',
       status: 'approved',
     },

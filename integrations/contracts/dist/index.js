@@ -1381,7 +1381,7 @@ class ProviderAdapterRegistry {
         this.payments.set(adapter.providerName, adapter);
     }
     getPaymentGateway(name = 'paymob') {
-        const gw = this.payments.get(name);
+        const gw = this.payments.get(name) ?? this.payments.get('kashier') ?? Array.from(this.payments.values())[0];
         if (!gw)
             throw new Error(`Payment gateway adapter '${name}' not registered`);
         return gw;

@@ -291,7 +291,7 @@ export function StoreHeader() {
 
           <div className="flex items-center gap-4 text-xs font-semibold text-slate-600">
             <span>{isAr ? '✅ استبدال واسترجاع ١٤ يوماً' : '✅ 14-Day Easy Returns'}</span>
-            <span>{isAr ? '💳 Paymob • ميزة • إنستاباي • COD' : '💳 COD • Paymob • Meeza • InstaPay'}</span>
+            <span>{isAr ? '💳 إنستاباي • ميزة • فودافون كاش • الدفع عند الاستلام' : '💳 COD • InstaPay • Meeza • Mobile Wallets'}</span>
           </div>
         </div>
       </nav>
