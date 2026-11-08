@@ -93,25 +93,37 @@ export declare const ReservedSubdomains: string[];
 export declare const SubdomainSchema: z.ZodEffects<z.ZodString, string, string>;
 export declare const CreateStoreWizardSchema: z.ZodObject<{
     name: z.ZodString;
+    nameAr: z.ZodOptional<z.ZodString>;
+    nameEn: z.ZodOptional<z.ZodString>;
     subdomain: z.ZodEffects<z.ZodString, string, string>;
     category: z.ZodEnum<["fashion", "beauty", "grocery", "electronics", "handmade", "other"]>;
     primaryLanguage: z.ZodDefault<z.ZodEnum<["ar", "en"]>>;
     whatsappNumber: z.ZodEffects<z.ZodEffects<z.ZodString, string, string>, string, string>;
     logoUrl: z.ZodOptional<z.ZodString>;
+    primaryColor: z.ZodOptional<z.ZodString>;
+    accentColor: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     subdomain: string;
     category: "fashion" | "beauty" | "grocery" | "electronics" | "handmade" | "other";
     primaryLanguage: "ar" | "en";
     whatsappNumber: string;
+    nameAr?: string | undefined;
+    nameEn?: string | undefined;
     logoUrl?: string | undefined;
+    primaryColor?: string | undefined;
+    accentColor?: string | undefined;
 }, {
     name: string;
     subdomain: string;
     category: "fashion" | "beauty" | "grocery" | "electronics" | "handmade" | "other";
     whatsappNumber: string;
+    nameAr?: string | undefined;
+    nameEn?: string | undefined;
     primaryLanguage?: "ar" | "en" | undefined;
     logoUrl?: string | undefined;
+    primaryColor?: string | undefined;
+    accentColor?: string | undefined;
 }>;
 export declare const MaintenanceModeSchema: z.ZodObject<{
     enabled: z.ZodBoolean;
@@ -390,18 +402,18 @@ export declare const CreateCategorySchema: z.ZodObject<{
     seoTitle: z.ZodOptional<z.ZodString>;
     seoDescription: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    slug: string;
     nameAr: string;
+    slug: string;
+    nameEn?: string | undefined;
     seoTitle?: string | undefined;
     seoDescription?: string | undefined;
-    nameEn?: string | undefined;
     parentId?: string | undefined;
 }, {
-    slug: string;
     nameAr: string;
+    slug: string;
+    nameEn?: string | undefined;
     seoTitle?: string | undefined;
     seoDescription?: string | undefined;
-    nameEn?: string | undefined;
     parentId?: string | undefined;
 }>;
 export declare const StockAdjustmentReasons: readonly ["received", "damaged", "correction", "returned", "other"];

@@ -9,6 +9,8 @@ export declare class InsufficientStockError extends Error {
 export interface DbStore {
     id: string;
     name: string;
+    nameAr?: string;
+    nameEn?: string;
     subdomain: string;
     status: 'trial' | 'active' | 'suspended' | 'closed';
     category: string;

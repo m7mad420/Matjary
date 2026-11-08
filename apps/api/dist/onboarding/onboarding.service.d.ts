@@ -7,6 +7,7 @@ export declare class OnboardingService {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -28,6 +29,7 @@ export declare class OnboardingService {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -50,6 +52,7 @@ export declare class OnboardingService {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -65,6 +68,7 @@ export declare class OnboardingService {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -95,6 +99,7 @@ export declare class OnboardingService {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -156,6 +161,7 @@ export declare class OnboardingService {
      * default shipping zones, 14-day Free Trial subscription, and COD enabled (FR-ONB-004, FR-ONB-006).
      */
     completeStoreWizard(userId: string, rawInput: unknown): {
+        storeId: string;
         store: DbStore;
         subscription: {
             id: `${string}-${string}-${string}-${string}-${string}`;
@@ -286,6 +292,7 @@ export declare class OnboardingService {
         numerals?: "western" | "eastern";
     };
     createAdditionalStoreForMerchant(userId: string, rawInput: unknown): {
+        storeId: string;
         store: DbStore;
         subscription: {
             id: `${string}-${string}-${string}-${string}-${string}`;

@@ -83,6 +83,9 @@ let StorefrontService = class StorefrontService {
         return {
             id: store.id,
             name: store.name,
+            nameAr: store.nameAr || store.name,
+            nameEn: store.nameEn || store.name,
+            category: store.category,
             subdomain: store.subdomain,
             defaultLanguage: store.defaultLanguage,
             enabledLanguages: store.enabledLanguages,
@@ -90,7 +93,11 @@ let StorefrontService = class StorefrontService {
             timezone: store.timezone,
             logoUrl: store.logoUrl,
             faviconUrl: store.faviconUrl,
-            whatsappChatUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(`مرحباً ${store.name}، لدي استفسار`)}`,
+            whatsappNumber: store.whatsappNumber,
+            contactEmail: store.contactEmail,
+            contactPhone: store.contactPhone,
+            address: store.address,
+            whatsappChatUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(`مرحباً ${store.nameAr || store.name}، لدي استفسار`)}`,
             themeConfig: structuredClone(store.themeConfig),
             navigationMenus: structuredClone(store.navigationMenus),
             categories: this.catalog.listCategories(store.id),
@@ -254,14 +261,30 @@ let StorefrontService = class StorefrontService {
             if (!theme) {
                 throw new common_1.NotFoundException(`Theme '${input.themeId}' does not exist`);
             }
+            const themeChanged = store.themeConfig.themeId !== theme.id;
             store.themeConfig.themeId = theme.id;
-            if (!input.sections) {
-                store.themeConfig.sections = theme.sections.map((s) => ({
-                    id: s.id,
-                    type: s.type,
-                    visible: s.visible ?? true,
-                    settings: structuredClone(s.settings),
-                }));
+            if (!input.sections && (themeChanged || !store.themeConfig.sections?.length)) {
+                const nameAr = (store.nameAr || store.name).trim();
+                const nameEn = (store.nameEn || store.name).trim();
+                store.themeConfig.sections = theme.sections.map((s) => {
+                    const sSettings = structuredClone(s.settings);
+                    if (s.type === 'hero_banner') {
+                        if (store.category === 'grocery') {
+                            sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${nameAr}`;
+                            sSettings.titleEn = `Fresh Products and Delicious Foods by ${nameEn}`;
+                        }
+                        else {
+                            sSettings.titleAr = `أحدث تشكيلات ${nameAr}`;
+                            sSettings.titleEn = `Latest Collections from ${nameEn}`;
+                        }
+                    }
+                    return {
+                        id: s.id,
+                        type: s.type,
+                        visible: s.visible ?? true,
+                        settings: sSettings,
+                    };
+                });
             }
         }
         if (input.sections) {
@@ -548,6 +571,8 @@ let StorefrontService = class StorefrontService {
             slug: product.slug,
             tags: product.tags,
             categoryId: product.categoryId,
+            industry: store.category,
+            createdAt: product.createdAt,
             optionDefinitions: product.optionDefinitions,
             images: product.images,
             seoTitle: product.seoTitle,

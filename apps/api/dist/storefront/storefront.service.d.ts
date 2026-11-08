@@ -35,6 +35,9 @@ export declare class StorefrontService {
     }): {
         id: string;
         name: string;
+        nameAr: string;
+        nameEn: string;
+        category: string;
         subdomain: string;
         defaultLanguage: "ar" | "en";
         enabledLanguages: ("ar" | "en")[];
@@ -42,6 +45,10 @@ export declare class StorefrontService {
         timezone: string;
         logoUrl: string | undefined;
         faviconUrl: string | undefined;
+        whatsappNumber: string;
+        contactEmail: string | undefined;
+        contactPhone: string | undefined;
+        address: string | undefined;
         whatsappChatUrl: string;
         themeConfig: {
             themeId: string;
@@ -102,6 +109,8 @@ export declare class StorefrontService {
         slug: string;
         tags: string[];
         categoryId: string | undefined;
+        industry: string;
+        createdAt: string;
         optionDefinitions: {
             name: string;
             values: string[];
@@ -156,6 +165,8 @@ export declare class StorefrontService {
         slug: string;
         tags: string[];
         categoryId: string | undefined;
+        industry: string;
+        createdAt: string;
         optionDefinitions: {
             name: string;
             values: string[];

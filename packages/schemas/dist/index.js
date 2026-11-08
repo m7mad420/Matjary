@@ -86,11 +86,15 @@ exports.SubdomainSchema = zod_1.z
 });
 exports.CreateStoreWizardSchema = zod_1.z.object({
     name: zod_1.z.string().min(2).max(100),
+    nameAr: zod_1.z.string().max(100).optional(),
+    nameEn: zod_1.z.string().max(100).optional(),
     subdomain: exports.SubdomainSchema,
     category: zod_1.z.enum(['fashion', 'beauty', 'grocery', 'electronics', 'handmade', 'other']),
     primaryLanguage: zod_1.z.enum(['ar', 'en']).default('ar'),
     whatsappNumber: exports.PhoneSchema,
-    logoUrl: zod_1.z.string().url().optional(),
+    logoUrl: zod_1.z.string().optional(),
+    primaryColor: zod_1.z.string().optional(),
+    accentColor: zod_1.z.string().optional(),
 });
 exports.MaintenanceModeSchema = zod_1.z.object({
     enabled: zod_1.z.boolean(),
@@ -165,7 +169,7 @@ exports.ProductVariantInputSchema = zod_1.z.object({
     lowStockThreshold: zod_1.z.number().int().nonnegative().default(5),
     trackInventory: zod_1.z.boolean().default(true),
     allowBackorder: zod_1.z.boolean().default(false),
-    imageUrl: zod_1.z.string().url().optional(),
+    imageUrl: zod_1.z.string().optional(),
     options: zod_1.z.record(zod_1.z.string(), zod_1.z.string()).default({}),
 });
 exports.CreateProductSchema = zod_1.z.object({

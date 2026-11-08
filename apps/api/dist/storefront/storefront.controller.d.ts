@@ -8,6 +8,9 @@ export declare class StorefrontController {
     getBootstrap(req: ApiRequest, subdomain?: string, hostname?: string, maintenancePassword?: string): {
         id: string;
         name: string;
+        nameAr: string;
+        nameEn: string;
+        category: string;
         subdomain: string;
         defaultLanguage: "ar" | "en";
         enabledLanguages: ("ar" | "en")[];
@@ -15,6 +18,10 @@ export declare class StorefrontController {
         timezone: string;
         logoUrl: string | undefined;
         faviconUrl: string | undefined;
+        whatsappNumber: string;
+        contactEmail: string | undefined;
+        contactPhone: string | undefined;
+        address: string | undefined;
         whatsappChatUrl: string;
         themeConfig: {
             themeId: string;
@@ -72,6 +79,8 @@ export declare class StorefrontController {
         slug: string;
         tags: string[];
         categoryId: string | undefined;
+        industry: string;
+        createdAt: string;
         optionDefinitions: {
             name: string;
             values: string[];
@@ -126,6 +135,8 @@ export declare class StorefrontController {
         slug: string;
         tags: string[];
         categoryId: string | undefined;
+        industry: string;
+        createdAt: string;
         optionDefinitions: {
             name: string;
             values: string[];
@@ -156,6 +167,10 @@ export declare class StorefrontController {
     getRobots(req: ApiRequest): string;
     listThemes(): import("@matjary/themes").ThemeConfig[];
     updateActiveTheme(req: ApiRequest, body: {
+        name?: string;
+        nameAr?: string;
+        nameEn?: string;
+        category?: string;
         themeId?: string;
         sections?: Array<{
             id: string;
@@ -170,6 +185,9 @@ export declare class StorefrontController {
     }): {
         id: string;
         name: string;
+        nameAr: string;
+        nameEn: string;
+        category: string;
         subdomain: string;
         defaultLanguage: "ar" | "en";
         enabledLanguages: ("ar" | "en")[];
@@ -177,6 +195,10 @@ export declare class StorefrontController {
         timezone: string;
         logoUrl: string | undefined;
         faviconUrl: string | undefined;
+        whatsappNumber: string;
+        contactEmail: string | undefined;
+        contactPhone: string | undefined;
+        address: string | undefined;
         whatsappChatUrl: string;
         themeConfig: {
             themeId: string;

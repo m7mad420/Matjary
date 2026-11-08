@@ -456,9 +456,13 @@ let OnboardingService = class OnboardingService {
         const defaultTheme = themes_1.CORE_THEMES.find((t) => t.id === targetThemeId) ?? themes_1.CORE_THEMES[0];
         const now = new Date().toISOString();
         const storeId = (0, node_crypto_1.randomUUID)();
+        const nameAr = (input.nameAr || input.name).trim();
+        const nameEn = (input.nameEn || input.name).trim();
         const store = {
             id: storeId,
-            name: input.name.trim(),
+            name: nameAr,
+            nameAr,
+            nameEn,
             subdomain: input.subdomain,
             status: 'trial',
             category: input.category,
@@ -493,20 +497,20 @@ let OnboardingService = class OnboardingService {
             pixelsConfig: {},
             themeConfig: {
                 themeId: defaultTheme.id,
-                primaryColor: defaultTheme.defaultPrimaryColor,
-                accentColor: defaultTheme.defaultAccentColor,
+                primaryColor: input.primaryColor || defaultTheme.defaultPrimaryColor,
+                accentColor: input.accentColor || defaultTheme.defaultAccentColor,
                 arabicFont: 'Cairo',
                 buttonStyle: defaultTheme.defaultButtonStyle,
                 sections: defaultTheme.sections.map((s) => {
                     const sSettings = structuredClone(s.settings);
                     if (s.type === 'hero_banner') {
                         if (input.category === 'grocery') {
-                            sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${input.name.trim()}`;
-                            sSettings.titleEn = `Fresh Products and Delicious Foods by ${input.name.trim()}`;
+                            sSettings.titleAr = `أشهى المأكولات والمنتجات الطازجة من ${nameAr}`;
+                            sSettings.titleEn = `Fresh Products and Delicious Foods by ${nameEn}`;
                         }
                         else {
-                            sSettings.titleAr = `أحدث تشكيلات ${input.name.trim()}`;
-                            sSettings.titleEn = `Latest Collections from ${input.name.trim()}`;
+                            sSettings.titleAr = `أحدث تشكيلات ${nameAr}`;
+                            sSettings.titleEn = `Latest Collections from ${nameEn}`;
                         }
                     }
                     return {
@@ -641,9 +645,9 @@ let OnboardingService = class OnboardingService {
             creditsPiasters: 0,
         };
         this.database.db.subscriptions.set(storeId, subscription);
-        // Bind user's active sessions to new store if unbound
+        // Bind user's active sessions to new store
         for (const session of this.database.db.sessions.values()) {
-            if (session.userId === user.id && !session.revoked && !session.storeId) {
+            if (session.userId === user.id && !session.revoked) {
                 session.storeId = storeId;
             }
         }
@@ -657,6 +661,7 @@ let OnboardingService = class OnboardingService {
             after: { subdomain: store.subdomain, planCode: subscription.planCode },
         });
         return {
+            storeId: store.id,
             store,
             subscription,
             storefrontUrl: `https://${store.subdomain}.matjary.com`,
@@ -806,6 +811,7 @@ let OnboardingService = class OnboardingService {
         return {
             id: user.id,
             name: user.name,
+            fullName: user.name,
             phone: user.phone,
             email: user.email,
             isPhoneVerified: user.isPhoneVerified,

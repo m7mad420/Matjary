@@ -7,6 +7,7 @@ export declare class OnboardingController {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -28,6 +29,7 @@ export declare class OnboardingController {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -50,6 +52,7 @@ export declare class OnboardingController {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -65,6 +68,7 @@ export declare class OnboardingController {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -94,6 +98,7 @@ export declare class OnboardingController {
         user: {
             id: string;
             name: string;
+            fullName: string;
             phone: string;
             email: string | undefined;
             isPhoneVerified: boolean;
@@ -148,6 +153,7 @@ export declare class OnboardingController {
         message?: undefined;
     };
     completeWizard(req: ApiRequest, body: unknown): {
+        storeId: string;
         store: import("@matjary/database").DbStore;
         subscription: {
             id: `${string}-${string}-${string}-${string}-${string}`;
