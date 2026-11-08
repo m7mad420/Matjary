@@ -139,11 +139,11 @@ export function StoreHeader() {
           >
             {isAr ? storeProfile.logoLetterAr : storeProfile.logoLetterEn}
           </div>
-          <div className="hidden sm:block text-start">
-            <span className="block font-extrabold text-base md:text-lg text-slate-900 leading-tight">
-              {isAr ? storeProfile.nameAr : storeProfile.nameEn}
+          <div className="flex flex-col justify-center text-start">
+            <span className="block font-extrabold text-sm sm:text-base md:text-lg text-slate-900 leading-tight">
+              {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}
             </span>
-            <span className="block text-xs text-slate-500 max-w-[230px] truncate">
+            <span className="hidden sm:block text-[11px] md:text-xs text-slate-500 max-w-[230px] truncate">
               {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)} •{' '}
               {isAr ? 'متجر معتمد' : 'Verified Store'}
             </span>

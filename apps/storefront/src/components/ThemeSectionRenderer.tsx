@@ -49,15 +49,18 @@ export function ThemeSectionRenderer({ sections }: { sections: ThemeSection[] })
               const rawTitleAr = String(settings.titleAr ?? storeProfile.taglineAr ?? '');
               const rawTitleEn = String(settings.titleEn ?? storeProfile.taglineEn ?? '');
 
+              const storeDisplayNameAr = storeProfile.nameAr || (activeTheme.id === 'theme-baqala' ? 'Kitchen Soso' : activeTheme.nameAr);
+              const storeDisplayNameEn = storeProfile.nameEn || (activeTheme.id === 'theme-baqala' ? 'Kitchen Soso' : activeTheme.name);
+
               // Guard against template mismatch: If grocery store, do not display fashion cotton copy
               const titleAr =
-                activeTheme.industry === 'grocery' && rawTitleAr.includes('الموضة')
-                  ? `أشهى المأكولات والمنتجات الطازجة من ${storeProfile.nameAr || 'المتجر'}`
-                  : rawTitleAr || (isAr ? `مرحباً بكم في ${storeProfile.nameAr}` : `Welcome to ${storeProfile.nameEn}`);
+                activeTheme.industry === 'grocery' && (rawTitleAr.includes('الموضة') || !rawTitleAr)
+                  ? `أشهى المأكولات والمنتجات الطازجة من ${storeDisplayNameAr}`
+                  : rawTitleAr || (isAr ? `مرحباً بكم في ${storeDisplayNameAr}` : `Welcome to ${storeDisplayNameEn}`);
               const titleEn =
-                activeTheme.industry === 'grocery' && rawTitleEn.includes('Fashion')
-                  ? `Fresh Groceries & Homemade Foods by ${storeProfile.nameEn || 'Store'}`
-                  : rawTitleEn || `Welcome to ${storeProfile.nameEn || storeProfile.nameAr}`;
+                activeTheme.industry === 'grocery' && (rawTitleEn.includes('Fashion') || !rawTitleEn)
+                  ? `Fresh Groceries & Homemade Foods by ${storeDisplayNameEn}`
+                  : rawTitleEn || `Welcome to ${storeDisplayNameEn}`;
 
               const title = isAr ? titleAr : titleEn;
               const subtitle = isAr

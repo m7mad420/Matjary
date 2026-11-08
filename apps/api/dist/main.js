@@ -86,6 +86,7 @@ async function bootstrap() {
             'x-session-token',
             'x-store-id',
             'x-store-subdomain',
+            'x-tenant-subdomain',
             'x-admin-token',
             'x-admin-2fa-code',
             'x-idempotency-key',

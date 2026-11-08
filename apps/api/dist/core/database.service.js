@@ -135,7 +135,8 @@ let DatabaseService = class DatabaseService {
         return store;
     }
     findStoreBySubdomain(subdomain) {
-        const clean = subdomain.trim().toLowerCase();
+        const rawClean = subdomain.trim().toLowerCase();
+        const clean = rawClean === 'anaka-eg' ? 'anaka' : rawClean;
         for (const store of this.db.stores.values()) {
             if (store.subdomain.toLowerCase() === clean) {
                 return store;

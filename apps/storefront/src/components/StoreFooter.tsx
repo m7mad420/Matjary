@@ -79,7 +79,7 @@ export function StoreFooter() {
             </div>
             <div>
               <h2 className="font-extrabold text-base text-white">
-                {isAr ? storeProfile.nameAr : storeProfile.nameEn}
+                {isAr ? (storeProfile.nameAr || activeTheme.nameAr) : (storeProfile.nameEn || activeTheme.name)}
               </h2>
               <p className="text-xs text-slate-400">
                 {isAr ? `س.ض: ${storeProfile.taxRegistrationNumber}` : `Tax ID: ${storeProfile.taxRegistrationNumber}`}

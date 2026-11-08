@@ -154,7 +154,8 @@ export class DatabaseService implements OnModuleDestroy {
   }
 
   findStoreBySubdomain(subdomain: string): DbStore | undefined {
-    const clean = subdomain.trim().toLowerCase();
+    const rawClean = subdomain.trim().toLowerCase();
+    const clean = rawClean === 'anaka-eg' ? 'anaka' : rawClean;
     for (const store of this.db.stores.values()) {
       if (store.subdomain.toLowerCase() === clean) {
         return store;

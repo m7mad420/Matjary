@@ -60,13 +60,17 @@ const LOCAL_ORDERS_KEY = 'matjary_local_orders_v1';
 const LOCAL_ORDER_SEQ_KEY = 'matjary_local_order_seq_v1';
 
 export function getActiveSubdomain(): string {
-  if (typeof window === 'undefined') return 'anaka-eg';
+  if (typeof window === 'undefined') return 'kitchensoso';
   try {
     const params = new URLSearchParams(window.location.search);
     const storeParam = params.get('store') || params.get('tenant') || params.get('subdomain');
     if (storeParam) {
-      window.localStorage.setItem('matjary_active_subdomain', storeParam);
-      return storeParam;
+      const clean = storeParam.trim().toLowerCase();
+      window.localStorage.setItem('matjary_active_subdomain', clean);
+      try {
+        document.cookie = `matjary_store=${encodeURIComponent(clean)}; path=/; max-age=2592000; SameSite=Lax`;
+      } catch {}
+      return clean === 'anaka-eg' ? 'anaka' : clean;
     }
     const host = window.location.hostname;
     if (host.endsWith('.matjary.com')) {
@@ -75,9 +79,18 @@ export function getActiveSubdomain(): string {
         return sub;
       }
     }
-    return window.localStorage.getItem('matjary_active_subdomain') || 'anaka-eg';
+    const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
+    if (cookieMatch && cookieMatch[1]) {
+      const c = decodeURIComponent(cookieMatch[1]);
+      return c === 'anaka-eg' ? 'anaka' : c;
+    }
+    const stored = window.localStorage.getItem('matjary_active_subdomain');
+    if (stored) {
+      return stored === 'anaka-eg' ? 'anaka' : stored;
+    }
+    return 'kitchensoso';
   } catch {
-    return 'anaka-eg';
+    return 'kitchensoso';
   }
 }
 
@@ -98,7 +111,6 @@ async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs =
       headers: {
         'Content-Type': 'application/json',
         'x-store-subdomain': activeSub,
-        'x-tenant-subdomain': activeSub,
         ...(init?.headers ?? {}),
       },
     });

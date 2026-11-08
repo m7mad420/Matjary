@@ -133,10 +133,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const p = new URLSearchParams(window.location.search);
       const qTheme = p.get('theme');
       if (qTheme && getThemeById(qTheme)) return qTheme;
-      const sub = (p.get('store') || p.get('subdomain') || p.get('tenant') || '').toLowerCase();
+      const querySub = p.get('store') || p.get('subdomain') || p.get('tenant');
+      const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
+      const cookieSub = cookieMatch && cookieMatch[1] ? decodeURIComponent(cookieMatch[1]) : null;
+      const storedSub = window.localStorage.getItem('matjary_active_subdomain');
+      const sub = (querySub || cookieSub || storedSub || 'kitchensoso').toLowerCase();
+      if (sub === 'anaka') return 'theme-rawnaq';
       if (sub === 'kitchensoso') return 'theme-baqala';
     }
-    return 'theme-rawnaq';
+    return 'theme-baqala';
   });
   const [isMaintenanceMode, setMaintenanceMode] = useState<boolean>(false);
   const [isMaintenanceUnlocked, setIsMaintenanceUnlocked] = useState<boolean>(false);
@@ -155,7 +160,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [customProfile, setCustomProfile] = useState<Partial<StoreProfile> | null>(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
-      const sub = (p.get('store') || p.get('subdomain') || p.get('tenant') || '').toLowerCase();
+      const querySub = p.get('store') || p.get('subdomain') || p.get('tenant');
+      const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
+      const cookieSub = cookieMatch && cookieMatch[1] ? decodeURIComponent(cookieMatch[1]) : null;
+      const storedSub = window.localStorage.getItem('matjary_active_subdomain');
+      const sub = (querySub || cookieSub || storedSub || 'kitchensoso').toLowerCase();
       if (sub === 'kitchensoso') {
         return {
           nameAr: 'Kitchen Soso',
