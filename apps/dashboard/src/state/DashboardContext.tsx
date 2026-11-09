@@ -728,6 +728,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           codFeePiasters: patch.codFeePiasters ?? storeSettings.codFeePiasters,
           instapayEnabled: patch.instapayEnabled ?? storeSettings.instapayEnabled,
           instapayAddress: patch.instapayAddress ?? storeSettings.instapayAddress,
+          onlineCardEnabled: patch.paymobConnected ?? storeSettings.paymobConnected ?? false,
+          mobileWalletEnabled: patch.walletTransferEnabled ?? storeSettings.walletTransferEnabled ?? false,
+          bankTransferEnabled: patch.bankTransferEnabled ?? storeSettings.bankTransferEnabled ?? false,
           payoutSettings: {
             payoutMethod: patch.payoutMethod ?? storeSettings.payoutMethod,
             payoutFrequency: patch.payoutFrequency ?? storeSettings.payoutFrequency,
@@ -777,6 +780,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           codFeePiasters: patch.codFeePiasters ?? storeSettings.codFeePiasters,
           instapayEnabled: patch.instapayEnabled ?? storeSettings.instapayEnabled,
           instapayAddress: patch.instapayAddress ?? storeSettings.instapayAddress,
+          onlineCardEnabled: patch.paymobConnected ?? storeSettings.paymobConnected ?? false,
+          mobileWalletEnabled: patch.walletTransferEnabled ?? storeSettings.walletTransferEnabled ?? false,
+          bankTransferEnabled: patch.bankTransferEnabled ?? storeSettings.bankTransferEnabled ?? false,
           payoutSettings: {
             payoutMethod: patch.payoutMethod ?? storeSettings.payoutMethod,
             payoutFrequency: patch.payoutFrequency ?? storeSettings.payoutFrequency,

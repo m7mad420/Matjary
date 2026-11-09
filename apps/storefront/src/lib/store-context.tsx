@@ -181,6 +181,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (sub !== 'anaka' && sub !== 'anaka-eg') {
         const initChar = sub.charAt(0).toUpperCase() || 'S';
+        const localSettings = (() => {
+          try {
+            return JSON.parse(window.localStorage.getItem('matjary_store_settings') || '{}');
+          } catch {
+            return {};
+          }
+        })();
         return {
           subdomain: sub,
           nameAr: sub,
@@ -188,6 +195,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           logoLetterAr: initChar,
           logoLetterEn: initChar,
           logoUrl: '',
+          codEnabled: typeof localSettings.codEnabled === 'boolean' ? localSettings.codEnabled : false,
+          onlineCardEnabled: typeof localSettings.onlineCardEnabled === 'boolean' ? localSettings.onlineCardEnabled : false,
+          instapayEnabled: typeof localSettings.instapayEnabled === 'boolean' ? localSettings.instapayEnabled : true,
+          walletTransferEnabled: typeof localSettings.walletTransferEnabled === 'boolean' ? localSettings.walletTransferEnabled : false,
+          bankTransferEnabled: typeof localSettings.bankTransferEnabled === 'boolean' ? localSettings.bankTransferEnabled : false,
         };
       }
     }
@@ -380,10 +392,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ? `بنك: ${localSettings.bankName} — آيبان: ${localSettings.bankIban} — باسم: ${localSettings.bankAccountHolder || rawNameAr}`
               : undefined);
 
+          const isDemo = isDemoSoso || isDemoAnaka;
+
           const resolvedCodEnabled =
-            bootstrap.settings?.codEnabled ??
-            localSettings.codEnabled ??
-            true;
+            typeof bootstrap.settings?.codEnabled === 'boolean'
+              ? bootstrap.settings.codEnabled
+              : typeof localSettings.codEnabled === 'boolean'
+                ? localSettings.codEnabled
+                : isDemo;
 
           const resolvedCodFeePiasters =
             bootstrap.settings?.codFeePiasters ??
@@ -391,16 +407,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             (isDemoSoso ? 1000 : 1500);
 
           const resolvedOnlineCardEnabled =
-            bootstrap.settings?.onlineCardEnabled ??
-            bootstrap.settings?.paymobConnected ??
-            localSettings.paymobConnected ??
-            true;
+            typeof bootstrap.settings?.onlineCardEnabled === 'boolean'
+              ? bootstrap.settings.onlineCardEnabled
+              : typeof bootstrap.settings?.paymobConnected === 'boolean'
+                ? bootstrap.settings.paymobConnected
+                : typeof localSettings.onlineCardEnabled === 'boolean'
+                  ? localSettings.onlineCardEnabled
+                  : typeof localSettings.paymobConnected === 'boolean'
+                    ? localSettings.paymobConnected
+                    : isDemo;
 
           const resolvedInstapayEnabled =
-            bootstrap.settings?.instapayEnabled ??
-            bootstrap.settings?.customerPaymentSettings?.instapayEnabled ??
-            localSettings.instapayEnabled ??
-            true;
+            typeof bootstrap.settings?.customerPaymentSettings?.instapayEnabled === 'boolean'
+              ? bootstrap.settings.customerPaymentSettings.instapayEnabled
+              : typeof bootstrap.settings?.instapayEnabled === 'boolean'
+                ? bootstrap.settings.instapayEnabled
+                : typeof localSettings.customerPaymentSettings?.instapayEnabled === 'boolean'
+                  ? localSettings.customerPaymentSettings.instapayEnabled
+                  : typeof localSettings.instapayEnabled === 'boolean'
+                    ? localSettings.instapayEnabled
+                    : true;
 
           const resolvedInstapayRequireReceipt =
             bootstrap.settings?.customerPaymentSettings?.instapayRequireReceipt ??
@@ -408,10 +434,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             true;
 
           const resolvedWalletTransferEnabled =
-            bootstrap.settings?.mobileWalletEnabled ??
-            bootstrap.settings?.customerPaymentSettings?.walletEnabled ??
-            localSettings.walletTransferEnabled ??
-            true;
+            typeof bootstrap.settings?.customerPaymentSettings?.walletEnabled === 'boolean'
+              ? bootstrap.settings.customerPaymentSettings.walletEnabled
+              : typeof bootstrap.settings?.mobileWalletEnabled === 'boolean'
+                ? bootstrap.settings.mobileWalletEnabled
+                : typeof localSettings.customerPaymentSettings?.walletEnabled === 'boolean'
+                  ? localSettings.customerPaymentSettings.walletEnabled
+                  : typeof localSettings.walletTransferEnabled === 'boolean'
+                    ? localSettings.walletTransferEnabled
+                    : isDemo;
 
           const resolvedWalletRequireReceipt =
             bootstrap.settings?.customerPaymentSettings?.walletRequireReceipt ??
@@ -427,9 +458,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             localSettings.walletInstructionsEn;
 
           const resolvedBankTransferEnabled =
-            bootstrap.settings?.customerPaymentSettings?.bankTransferEnabled ??
-            localSettings.bankTransferEnabled ??
-            false;
+            typeof bootstrap.settings?.customerPaymentSettings?.bankTransferEnabled === 'boolean'
+              ? bootstrap.settings.customerPaymentSettings.bankTransferEnabled
+              : typeof localSettings.customerPaymentSettings?.bankTransferEnabled === 'boolean'
+                ? localSettings.customerPaymentSettings.bankTransferEnabled
+                : typeof localSettings.bankTransferEnabled === 'boolean'
+                  ? localSettings.bankTransferEnabled
+                  : false;
 
           const resolvedBankName =
             bootstrap.settings?.customerPaymentSettings?.bankName ||
@@ -632,13 +667,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       instapayAddress: customProfile.instapayAddress || (isDemoStore ? base.instapayAddress : `${customProfile.subdomain || 'store'}@instapay`),
       instapayPhone: customProfile.instapayPhone,
       instapayName: customProfile.instapayName,
+      instapayEnabled: customProfile.instapayEnabled ?? (isDemoStore ? true : false),
+      instapayRequireReceipt: customProfile.instapayRequireReceipt ?? true,
       instapayInstructionsAr: customProfile.instapayInstructionsAr,
       instapayInstructionsEn: customProfile.instapayInstructionsEn,
       walletNumber: customProfile.walletNumber,
       walletHolderName: customProfile.walletHolderName,
       walletProvider: customProfile.walletProvider,
+      walletTransferEnabled: customProfile.walletTransferEnabled ?? (isDemoStore ? true : false),
+      walletRequireReceipt: customProfile.walletRequireReceipt ?? true,
       walletInstructionsAr: customProfile.walletInstructionsAr,
       walletInstructionsEn: customProfile.walletInstructionsEn,
+      bankTransferEnabled: customProfile.bankTransferEnabled ?? false,
+      bankName: customProfile.bankName,
+      bankAccountHolder: customProfile.bankAccountHolder,
+      bankAccountNumber: customProfile.bankAccountNumber,
+      bankIban: customProfile.bankIban,
+      bankInstructionsAr: customProfile.bankInstructionsAr,
+      bankInstructionsEn: customProfile.bankInstructionsEn,
+      codEnabled: customProfile.codEnabled ?? (isDemoStore ? true : false),
+      codFeePiasters: customProfile.codFeePiasters ?? (isDemoStore ? 1500 : 0),
+      onlineCardEnabled: customProfile.onlineCardEnabled ?? (isDemoStore ? true : false),
       bankDetailsAr: customProfile.bankDetailsAr ?? (isDemoStore ? base.bankDetailsAr : ''),
       bankDetailsEn: customProfile.bankDetailsEn ?? (isDemoStore ? base.bankDetailsEn : ''),
       whatsappChatUrl: customProfile.whatsappChatUrl || base.whatsappChatUrl,

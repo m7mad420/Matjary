@@ -68,43 +68,28 @@ export default function GuestCheckoutPage() {
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
 
+  const isCodAvail = storeProfile.codEnabled === true;
+  const isInstapayAvail = storeProfile.instapayEnabled === true;
+  const isWalletAvail = storeProfile.walletTransferEnabled === true;
+  const isCardAvail = storeProfile.onlineCardEnabled === true;
+  const isBankAvail = storeProfile.bankTransferEnabled === true;
+
+  const availablePaymentMethods = useMemo<CheckoutPaymentMethod[]>(() => {
+    const methods: CheckoutPaymentMethod[] = [];
+    if (isCodAvail) methods.push('cod');
+    if (isInstapayAvail) methods.push('instapay_manual');
+    if (isWalletAvail) methods.push('wallet');
+    if (isCardAvail) methods.push('card');
+    if (isBankAvail) methods.push('bank_transfer');
+    return methods;
+  }, [isCodAvail, isInstapayAvail, isWalletAvail, isCardAvail, isBankAvail]);
+
   // Keep payment method synchronized with merchant availability
   useEffect(() => {
-    const isCodAvail = storeProfile.codEnabled !== false;
-    const isInstapayAvail = storeProfile.instapayEnabled !== false;
-    const isWalletAvail = storeProfile.walletTransferEnabled !== false;
-    const isCardAvail = storeProfile.onlineCardEnabled !== false;
-    const isBankAvail = storeProfile.bankTransferEnabled === true;
-
-    if (paymentMethod === 'cod' && !isCodAvail) {
-      if (isInstapayAvail) setPaymentMethod('instapay_manual');
-      else if (isWalletAvail) setPaymentMethod('wallet');
-      else if (isCardAvail) setPaymentMethod('card');
-      else if (isBankAvail) setPaymentMethod('bank_transfer');
-    } else if (paymentMethod === 'instapay_manual' && !isInstapayAvail) {
-      if (isCodAvail) setPaymentMethod('cod');
-      else if (isWalletAvail) setPaymentMethod('wallet');
-      else if (isCardAvail) setPaymentMethod('card');
-      else if (isBankAvail) setPaymentMethod('bank_transfer');
-    } else if (paymentMethod === 'wallet' && !isWalletAvail) {
-      if (isCodAvail) setPaymentMethod('cod');
-      else if (isInstapayAvail) setPaymentMethod('instapay_manual');
-      else if (isCardAvail) setPaymentMethod('card');
-      else if (isBankAvail) setPaymentMethod('bank_transfer');
-    } else if (paymentMethod === 'card' && !isCardAvail) {
-      if (isCodAvail) setPaymentMethod('cod');
-      else if (isInstapayAvail) setPaymentMethod('instapay_manual');
-      else if (isWalletAvail) setPaymentMethod('wallet');
-      else if (isBankAvail) setPaymentMethod('bank_transfer');
+    if (availablePaymentMethods.length > 0 && !availablePaymentMethods.includes(paymentMethod)) {
+      setPaymentMethod(availablePaymentMethods[0]);
     }
-  }, [
-    paymentMethod,
-    storeProfile.codEnabled,
-    storeProfile.instapayEnabled,
-    storeProfile.walletTransferEnabled,
-    storeProfile.onlineCardEnabled,
-    storeProfile.bankTransferEnabled,
-  ]);
+  }, [availablePaymentMethods, paymentMethod]);
 
   // WhatsApp & Marketing Explicit Consent (FR-WAP-013)
   const [whatsappUpdatesConsent, setWhatsappUpdatesConsent] = useState(true);
@@ -891,7 +876,7 @@ export default function GuestCheckoutPage() {
 
             <div className="space-y-3">
               {/* Option 1: Cash on Delivery (COD) */}
-              {storeProfile.codEnabled !== false && (
+              {isCodAvail && (
                 <label
                   className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
                     paymentMethod === 'cod'
@@ -936,7 +921,7 @@ export default function GuestCheckoutPage() {
               )}
 
               {/* Option 2: Credit/Debit Card or Meeza (Paymob 3-D Secure) */}
-              {storeProfile.onlineCardEnabled !== false && (
+              {isCardAvail && (
                 <label
                   className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
                     paymentMethod === 'card'
@@ -976,7 +961,7 @@ export default function GuestCheckoutPage() {
               )}
 
               {/* Option 3: Mobile Wallets (Vodafone Cash, Orange, e&, WE Pay) */}
-              {storeProfile.walletTransferEnabled !== false && (
+              {isWalletAvail && (
                 <div
                   className={`p-4 border-2 rounded-2xl transition ${
                     paymentMethod === 'wallet'
@@ -1122,7 +1107,7 @@ export default function GuestCheckoutPage() {
               )}
 
               {/* Option 4: InstaPay Direct Transfer */}
-              {storeProfile.instapayEnabled !== false && (
+              {isInstapayAvail && (
                 <div
                   className={`p-4 border-2 rounded-2xl transition ${
                     paymentMethod === 'instapay_manual'
@@ -1252,7 +1237,7 @@ export default function GuestCheckoutPage() {
               )}
 
               {/* Option 5: Direct Bank Wire (When enabled by merchant) */}
-              {storeProfile.bankTransferEnabled === true && (
+              {isBankAvail && (
                 <div
                   className={`p-4 border-2 rounded-2xl transition ${
                     paymentMethod === 'bank_transfer'
@@ -1371,6 +1356,14 @@ export default function GuestCheckoutPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {availablePaymentMethods.length === 0 && (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold text-center">
+                  {isAr
+                    ? '⚠️ لا توجد وسائل دفع مفعلة حالياً في هذا المتجر. يرجى التواصل مع المتجر مباشرة عبر واتساب.'
+                    : '⚠️ No active payment methods are currently configured for this store. Please contact the store directly via WhatsApp.'}
                 </div>
               )}
             </div>
