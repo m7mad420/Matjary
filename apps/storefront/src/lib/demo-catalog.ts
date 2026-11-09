@@ -121,6 +121,11 @@ export interface StoreProfile {
   workingHoursAr: string;
   workingHoursEn: string;
   instapayAddress: string;
+  instapayPhone?: string;
+  instapayName?: string;
+  walletNumber?: string;
+  walletHolderName?: string;
+  walletProvider?: string;
   bankDetailsAr: string;
   bankDetailsEn: string;
   freeShippingThresholdPiasters: number;

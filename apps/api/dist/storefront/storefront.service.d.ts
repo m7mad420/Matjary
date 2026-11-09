@@ -80,6 +80,45 @@ export declare class StorefrontService {
                 url: string;
             }>;
         };
+        settings: {
+            codEnabled: boolean;
+            codFeePiasters: number;
+            codMinOrderPiasters: number;
+            codMaxOrderPiasters: number;
+            codGovernorateAllowlist: string[];
+            minOrderPiasters: number;
+            onlineCardEnabled: boolean;
+            mobileWalletEnabled: boolean;
+            instapayEnabled: boolean;
+            instapayAddress?: string;
+            hideOutOfStock: boolean;
+            lowStockThreshold: number;
+            kashierEnabled?: boolean;
+            fawryEnabled?: boolean;
+            fawryExpiryHours?: number;
+            bnplEnabled?: boolean;
+            bnplProviders?: Array<"valu" | "sympl" | "souhoola">;
+            codPartialDepositEnabled?: boolean;
+            codPartialDepositType?: "fixed" | "percentage";
+            codPartialDepositValue?: number;
+            codOtpVerificationEnabled?: boolean;
+            merchantAlertsWhatsapp?: {
+                enabled: boolean;
+                phone?: string;
+                notifyOnNewOrder: boolean;
+                notifyOnLowStock: boolean;
+                notifyOnCancellation: boolean;
+            };
+            quickReplies?: Array<{
+                id: string;
+                shortcut: string;
+                title: string;
+                textAr: string;
+                textEn?: string;
+            }>;
+            payoutSettings?: Record<string, any>;
+            customerPaymentSettings?: Record<string, any>;
+        };
         categories: import("@matjary/database").DbCategory[];
         publicPixels: {
             metaPixelId: string | undefined;

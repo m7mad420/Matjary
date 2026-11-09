@@ -69,6 +69,8 @@ export interface DbStore {
       notifyOnCancellation: boolean;
     };
     quickReplies?: Array<{ id: string; shortcut: string; title: string; textAr: string; textEn?: string }>;
+    payoutSettings?: Record<string, any>;
+    customerPaymentSettings?: Record<string, any>;
   };
   taxSettings: {
     taxEnabled: boolean;

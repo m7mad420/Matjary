@@ -65,6 +65,8 @@ export interface DbStore {
             textAr: string;
             textEn?: string;
         }>;
+        payoutSettings?: Record<string, any>;
+        customerPaymentSettings?: Record<string, any>;
     };
     taxSettings: {
         taxEnabled: boolean;

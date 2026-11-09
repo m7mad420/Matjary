@@ -208,7 +208,20 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     dailySummary: { push: false, email: true, whatsapp: false },
     billingAlerts: { push: true, email: true, whatsapp: true },
   });
-  const [storeSettings, setStoreSettings] = useState<StoreSettingsState>(INITIAL_STORE_SETTINGS);
+  const [storeSettings, setStoreSettings] = useState<StoreSettingsState>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('matjary_store_settings');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          return { ...INITIAL_STORE_SETTINGS, ...parsed };
+        }
+      } catch (err) {
+        // ignore
+      }
+    }
+    return INITIAL_STORE_SETTINGS;
+  });
   const [checklistSteps, setChecklistSteps] = useState<Record<string, boolean>>({
     step_product: true,
     step_theme: true,
@@ -249,21 +262,72 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const boot = await apiClient.getBootstrap();
     if (boot.ok && boot.data) {
       const b = boot.data;
-      setStoreSettings((prev) => ({
-        ...prev,
-        storeNameAr: b.nameAr || b.name || prev.storeNameAr,
-        storeNameEn: b.nameEn || b.name || prev.storeNameEn,
-        category: b.category || prev.category,
-        subdomain: b.subdomain || prev.subdomain,
-        activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
-        branding: {
-          ...prev.branding,
-          primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
-          accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
-          logoUrl: b.logoUrl ?? '',
-        },
-        whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
-      }));
+      setStoreSettings((prev) => {
+        const merged: StoreSettingsState = {
+          ...prev,
+          storeNameAr: b.nameAr || b.name || prev.storeNameAr,
+          storeNameEn: b.nameEn || b.name || prev.storeNameEn,
+          category: b.category || prev.category,
+          subdomain: b.subdomain || prev.subdomain,
+          activeThemeId: b.themeConfig?.themeId || prev.activeThemeId,
+          branding: {
+            ...prev.branding,
+            primaryColor: b.themeConfig?.primaryColor || prev.branding?.primaryColor,
+            accentColor: b.themeConfig?.accentColor || prev.branding?.accentColor,
+            logoUrl: b.logoUrl ?? '',
+          },
+          whatsappClickToChatPhone: b.whatsappNumber || prev.whatsappClickToChatPhone,
+          ...(b.settings?.payoutSettings
+            ? {
+                payoutMethod: b.settings.payoutSettings.payoutMethod || prev.payoutMethod,
+                payoutFrequency: b.settings.payoutSettings.payoutFrequency || prev.payoutFrequency,
+                payoutBankName: b.settings.payoutSettings.bankName || prev.payoutBankName,
+                payoutBankAccountHolder: b.settings.payoutSettings.bankAccountHolder || prev.payoutBankAccountHolder,
+                payoutBankAccountNumber: b.settings.payoutSettings.bankAccountNumber || prev.payoutBankAccountNumber,
+                payoutBankIban: b.settings.payoutSettings.bankIban || prev.payoutBankIban,
+                payoutBankSwiftCode: b.settings.payoutSettings.bankSwiftCode || prev.payoutBankSwiftCode,
+                payoutInstapayAddress: b.settings.payoutSettings.instapayAddress || prev.payoutInstapayAddress,
+                payoutInstapayPhone: b.settings.payoutSettings.instapayPhone || prev.payoutInstapayPhone,
+                payoutInstapayName: b.settings.payoutSettings.instapayName || prev.payoutInstapayName,
+                payoutWalletProvider: b.settings.payoutSettings.walletProvider || prev.payoutWalletProvider,
+                payoutWalletPhone: b.settings.payoutSettings.walletPhoneNumber || prev.payoutWalletPhone,
+                payoutWalletHolderName: b.settings.payoutSettings.walletHolderName || prev.payoutWalletHolderName,
+              }
+            : {}),
+          ...(b.settings?.customerPaymentSettings
+            ? {
+                instapayPhone: b.settings.customerPaymentSettings.instapayPhone || prev.instapayPhone,
+                instapayName: b.settings.customerPaymentSettings.instapayName || prev.instapayName,
+                instapayInstructionsAr: b.settings.customerPaymentSettings.instapayInstructionsAr || prev.instapayInstructionsAr,
+                instapayInstructionsEn: b.settings.customerPaymentSettings.instapayInstructionsEn || prev.instapayInstructionsEn,
+                walletTransferEnabled: b.settings.customerPaymentSettings.walletEnabled ?? prev.walletTransferEnabled,
+                walletProvider: b.settings.customerPaymentSettings.walletProvider || prev.walletProvider,
+                walletPhoneNumber: b.settings.customerPaymentSettings.walletPhoneNumber || prev.walletPhoneNumber,
+                walletHolderName: b.settings.customerPaymentSettings.walletHolderName || prev.walletHolderName,
+                walletInstructionsAr: b.settings.customerPaymentSettings.walletInstructionsAr || prev.walletInstructionsAr,
+                walletInstructionsEn: b.settings.customerPaymentSettings.walletInstructionsEn || prev.walletInstructionsEn,
+                bankTransferEnabled: b.settings.customerPaymentSettings.bankTransferEnabled ?? prev.bankTransferEnabled,
+                bankName: b.settings.customerPaymentSettings.bankName || prev.bankName,
+                bankAccountHolder: b.settings.customerPaymentSettings.bankAccountHolder || prev.bankAccountHolder,
+                bankAccountNumber: b.settings.customerPaymentSettings.bankAccountNumber || prev.bankAccountNumber,
+                bankIban: b.settings.customerPaymentSettings.bankIban || prev.bankIban,
+                bankInstructionsAr: b.settings.customerPaymentSettings.bankInstructionsAr || prev.bankInstructionsAr,
+                bankInstructionsEn: b.settings.customerPaymentSettings.bankInstructionsEn || prev.bankInstructionsEn,
+              }
+            : {}),
+          ...(b.settings?.instapayAddress ? { instapayAddress: b.settings.instapayAddress } : {}),
+          ...(b.settings?.codEnabled !== undefined ? { codEnabled: b.settings.codEnabled } : {}),
+          ...(b.settings?.codFeePiasters !== undefined ? { codFeePiasters: b.settings.codFeePiasters } : {}),
+        };
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('matjary_store_settings', JSON.stringify(merged));
+          } catch (e) {
+            // ignore
+          }
+        }
+        return merged;
+      });
     }
 
     // 2. Fetch live products from backend
@@ -482,6 +546,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const updateStoreSettings = useCallback((patch: Partial<StoreSettingsState>) => {
     setStoreSettings((prev) => {
       const updated = { ...prev, ...patch };
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('matjary_store_settings', JSON.stringify(updated));
+        } catch (e) {
+          // ignore
+        }
+      }
       // Transparently sync branding, colors, logo and WhatsApp with the backend
       apiClient
         .updateActiveTheme({
@@ -628,7 +699,20 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const updateStoreSettingsInApi = useCallback(
     async (patch: Partial<StoreSettingsState>) => {
-      setStoreSettings((prev) => ({ ...prev, ...patch }));
+      let updated: StoreSettingsState = { ...storeSettings, ...patch };
+      setStoreSettings((prev) => {
+        updated = { ...prev, ...patch };
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('matjary_store_settings', JSON.stringify(updated));
+          } catch (e) {
+            // ignore
+          }
+        }
+        return updated;
+      });
+
+      // 1. Update active theme & core branding
       await apiClient.updateActiveTheme({
         name: patch.storeNameAr ?? storeSettings.storeNameAr,
         nameAr: patch.storeNameAr ?? storeSettings.storeNameAr,
@@ -640,19 +724,62 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         logoUrl: patch.branding?.logoUrl !== undefined ? patch.branding.logoUrl : storeSettings.branding.logoUrl,
         whatsappNumber: patch.whatsappClickToChatPhone || storeSettings.whatsappClickToChatPhone,
       });
-      showToast('تم حفظ وتحديث إعدادات وهوية المتجر', 'Store settings and branding updated');
+
+      // 2. Update marketing & payout settings
+      await apiClient.updateStoreSettings({
+        name: patch.storeNameAr ?? storeSettings.storeNameAr,
+        whatsappNumber: patch.whatsappClickToChatPhone || storeSettings.whatsappClickToChatPhone,
+        settings: {
+          codEnabled: patch.codEnabled ?? storeSettings.codEnabled,
+          codFeePiasters: patch.codFeePiasters ?? storeSettings.codFeePiasters,
+          instapayEnabled: patch.instapayEnabled ?? storeSettings.instapayEnabled,
+          instapayAddress: patch.instapayAddress ?? storeSettings.instapayAddress,
+          payoutSettings: {
+            payoutMethod: patch.payoutMethod ?? storeSettings.payoutMethod,
+            payoutFrequency: patch.payoutFrequency ?? storeSettings.payoutFrequency,
+            bankName: patch.payoutBankName ?? storeSettings.payoutBankName,
+            bankAccountHolder: patch.payoutBankAccountHolder ?? storeSettings.payoutBankAccountHolder,
+            bankAccountNumber: patch.payoutBankAccountNumber ?? storeSettings.payoutBankAccountNumber,
+            bankIban: patch.payoutBankIban ?? storeSettings.payoutBankIban,
+            bankSwiftCode: patch.payoutBankSwiftCode ?? storeSettings.payoutBankSwiftCode,
+            instapayAddress: patch.payoutInstapayAddress ?? storeSettings.payoutInstapayAddress,
+            instapayPhone: patch.payoutInstapayPhone ?? storeSettings.payoutInstapayPhone,
+            instapayName: patch.payoutInstapayName ?? storeSettings.payoutInstapayName,
+            walletProvider: patch.payoutWalletProvider ?? storeSettings.payoutWalletProvider,
+            walletPhoneNumber: patch.payoutWalletPhone ?? storeSettings.payoutWalletPhone,
+            walletHolderName: patch.payoutWalletHolderName ?? storeSettings.payoutWalletHolderName,
+          },
+          customerPaymentSettings: {
+            instapayEnabled: patch.instapayEnabled ?? storeSettings.instapayEnabled,
+            instapayAddress: patch.instapayAddress ?? storeSettings.instapayAddress,
+            instapayPhone: patch.instapayPhone ?? storeSettings.instapayPhone,
+            instapayName: patch.instapayName ?? storeSettings.instapayName,
+            instapayInstructionsAr: patch.instapayInstructionsAr ?? storeSettings.instapayInstructionsAr,
+            instapayInstructionsEn: patch.instapayInstructionsEn ?? storeSettings.instapayInstructionsEn,
+            walletEnabled: patch.walletTransferEnabled ?? storeSettings.walletTransferEnabled,
+            walletProvider: patch.walletProvider ?? storeSettings.walletProvider,
+            walletPhoneNumber: patch.walletPhoneNumber ?? storeSettings.walletPhoneNumber,
+            walletHolderName: patch.walletHolderName ?? storeSettings.walletHolderName,
+            walletInstructionsAr: patch.walletInstructionsAr ?? storeSettings.walletInstructionsAr,
+            walletInstructionsEn: patch.walletInstructionsEn ?? storeSettings.walletInstructionsEn,
+            bankTransferEnabled: patch.bankTransferEnabled ?? storeSettings.bankTransferEnabled,
+            bankName: patch.bankName ?? storeSettings.bankName,
+            bankAccountHolder: patch.bankAccountHolder ?? storeSettings.bankAccountHolder,
+            bankAccountNumber: patch.bankAccountNumber ?? storeSettings.bankAccountNumber,
+            bankIban: patch.bankIban ?? storeSettings.bankIban,
+            bankSwiftCode: patch.bankSwiftCode ?? storeSettings.bankSwiftCode,
+            bankInstructionsAr: patch.bankInstructionsAr ?? storeSettings.bankInstructionsAr,
+            bankInstructionsEn: patch.bankInstructionsEn ?? storeSettings.bankInstructionsEn,
+          },
+        },
+      });
+
+      showToast('تم حفظ وتحديث إعدادات استلام الأموال وهوية المتجر', 'Payment receiving and store settings updated');
       return true;
     },
     [
       showToast,
-      storeSettings.activeThemeId,
-      storeSettings.branding.accentColor,
-      storeSettings.branding.logoUrl,
-      storeSettings.branding.primaryColor,
-      storeSettings.category,
-      storeSettings.storeNameAr,
-      storeSettings.storeNameEn,
-      storeSettings.whatsappClickToChatPhone,
+      storeSettings,
     ],
   );
 

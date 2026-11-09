@@ -474,6 +474,13 @@ class ApiClient {
 
   // ==================== STORE BUILDER & THEMES ====================
 
+  async updateStoreSettings(settingsPayload: any) {
+    return this.request<any>('/marketing/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settingsPayload),
+    });
+  }
+
   async getBootstrap(subdomain?: string) {
     const qs = subdomain ? `?subdomain=${encodeURIComponent(subdomain)}` : '';
     return this.request<any>(`/storefront/public/bootstrap${qs}`);

@@ -95,6 +95,8 @@ export declare class MarketingService {
                 textAr: string;
                 textEn?: string;
             }>;
+            payoutSettings?: Record<string, any>;
+            customerPaymentSettings?: Record<string, any>;
         };
         taxSettings: {
             taxEnabled: boolean;
@@ -160,6 +162,8 @@ export declare class MarketingService {
                 textAr: string;
                 textEn?: string;
             }>;
+            payoutSettings?: Record<string, any>;
+            customerPaymentSettings?: Record<string, any>;
         };
         taxSettings: {
             taxEnabled: boolean;
@@ -227,6 +231,8 @@ export declare class MarketingService {
                     textAr: string;
                     textEn?: string;
                 }>;
+                payoutSettings?: Record<string, any>;
+                customerPaymentSettings?: Record<string, any>;
             };
             taxSettings: {
                 taxEnabled: boolean;

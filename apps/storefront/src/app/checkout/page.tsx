@@ -942,9 +942,38 @@ export default function GuestCheckoutPage() {
                       ))}
                     </div>
 
+                    {storeProfile.walletNumber && (
+                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="block text-[11px] font-bold text-amber-800">
+                            {isAr ? 'رقم محفظة المتجر للتحويل إليها:' : 'Merchant Wallet Number to Transfer to:'}
+                          </span>
+                          <strong className="font-mono text-base text-amber-950" dir="ltr">
+                            {storeProfile.walletNumber}
+                          </strong>
+                          {storeProfile.walletHolderName && (
+                            <span className="block text-[11px] text-amber-800 mt-0.5">
+                              {isAr ? `باسم: ${storeProfile.walletHolderName}` : `Holder: ${storeProfile.walletHolderName}`}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                              void navigator.clipboard.writeText(storeProfile.walletNumber || '');
+                            }
+                          }}
+                          className="min-h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                        >
+                          {isAr ? 'نسخ الرقم' : 'Copy'}
+                        </button>
+                      </div>
+                    )}
+
                     <div>
                       <label htmlFor="wallet-phone" className="block text-xs font-bold text-slate-700 mb-1">
-                        {isAr ? 'رقم موبايل المحفظة الإلكترونية *' : 'Mobile Wallet Phone Number *'}
+                        {isAr ? 'رقم موبايل محفظتك التي قمت بالتحويل منها *' : 'Your Mobile Wallet Phone Number *'}
                       </label>
                       <input
                         id="wallet-phone"
@@ -1007,6 +1036,11 @@ export default function GuestCheckoutPage() {
                         <strong className="font-mono text-base text-purple-950" dir="ltr">
                           {storeProfile.instapayAddress}
                         </strong>
+                        {storeProfile.instapayPhone && (
+                          <span className="block text-xs font-mono font-bold text-purple-900 mt-0.5" dir="ltr">
+                            {storeProfile.instapayPhone} {storeProfile.instapayName ? `(${storeProfile.instapayName})` : ''}
+                          </span>
+                        )}
                         <span className="block text-[11px] text-purple-700 mt-0.5">
                           {isAr ? storeProfile.bankDetailsAr : storeProfile.bankDetailsEn}
                         </span>

@@ -302,6 +302,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 ? '/anaka-logo.svg'
                 : '';
 
+          const localSettings =
+            typeof window !== 'undefined'
+              ? (() => {
+                  try {
+                    return JSON.parse(localStorage.getItem('matjary_store_settings') || '{}');
+                  } catch {
+                    return {};
+                  }
+                })()
+              : {};
+
+          const resolvedInstapayAddress =
+            bootstrap.settings?.instapayAddress ||
+            bootstrap.settings?.customerPaymentSettings?.instapayAddress ||
+            localSettings.instapayAddress ||
+            `${sub}@instapay`;
+
+          const resolvedInstapayPhone =
+            bootstrap.settings?.customerPaymentSettings?.instapayPhone ||
+            localSettings.instapayPhone;
+
+          const resolvedInstapayName =
+            bootstrap.settings?.customerPaymentSettings?.instapayName ||
+            localSettings.instapayName;
+
+          const resolvedWalletNumber =
+            bootstrap.settings?.customerPaymentSettings?.walletPhoneNumber ||
+            localSettings.walletPhoneNumber;
+
+          const resolvedWalletHolder =
+            bootstrap.settings?.customerPaymentSettings?.walletHolderName ||
+            localSettings.walletHolderName;
+
+          const resolvedWalletProvider =
+            bootstrap.settings?.customerPaymentSettings?.walletProvider ||
+            localSettings.walletProvider;
+
+          const resolvedBankDetailsAr =
+            bootstrap.settings?.customerPaymentSettings?.bankInstructionsAr ||
+            localSettings.bankInstructionsAr ||
+            (localSettings.bankName && localSettings.bankIban
+              ? `بنك: ${localSettings.bankName} — آيبان: ${localSettings.bankIban} — باسم: ${localSettings.bankAccountHolder || rawNameAr}`
+              : undefined);
+
           setCustomProfile({
             id: bootstrap.id || bootstrap.store?.id || `store-${sub}`,
             subdomain: sub,
@@ -328,7 +372,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             addressEn:
               bootstrap.address ||
               (isDemoSoso || isDemoAnaka ? undefined : 'Egypt — Fast Nationwide Delivery Across All 27 Governorates'),
-            instapayAddress: `${sub}@instapay`,
+            instapayAddress: resolvedInstapayAddress,
+            instapayPhone: resolvedInstapayPhone,
+            instapayName: resolvedInstapayName,
+            walletNumber: resolvedWalletNumber,
+            walletHolderName: resolvedWalletHolder,
+            walletProvider: resolvedWalletProvider,
+            ...(resolvedBankDetailsAr ? { bankDetailsAr: resolvedBankDetailsAr } : {}),
             whatsappGreetingAr: `مرحباً ${rawNameAr}، أود الاستفسار عن المنتجات المتاحة.`,
             whatsappGreetingEn: `Hello ${rawNameEn}, I would like to inquire about your products.`,
             whatsappChatUrl:

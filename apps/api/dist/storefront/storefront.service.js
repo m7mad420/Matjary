@@ -100,6 +100,7 @@ let StorefrontService = class StorefrontService {
             whatsappChatUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(`مرحباً ${store.nameAr || store.name}، لدي استفسار`)}`,
             themeConfig: structuredClone(store.themeConfig),
             navigationMenus: structuredClone(store.navigationMenus),
+            settings: structuredClone(store.settings),
             categories: this.catalog.listCategories(store.id),
             publicPixels: {
                 metaPixelId: store.pixelsConfig.metaPixelId,
