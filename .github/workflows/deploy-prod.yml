@@ -29,6 +29,7 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install Dependencies
         run: pnpm install --no-frozen-lockfile
@@ -36,8 +37,8 @@ jobs:
       - name: Build Shared Monorepo Packages & Test Targets
         run: |
           pnpm run build:packages
-          node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json
-          node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json
+          pnpm exec tsc -p apps/api/tsconfig.json
+          pnpm exec tsc -p apps/worker/tsconfig.json
 
       - name: Run 27 Automated Test Suites (RLS, Money, Concurrency, Adapters, Beta)
         run: pnpm run test
@@ -63,6 +64,7 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install Dependencies
         run: pnpm install --no-frozen-lockfile

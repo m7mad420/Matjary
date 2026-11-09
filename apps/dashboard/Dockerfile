@@ -13,8 +13,8 @@ COPY integrations/ ./integrations/
 COPY apps/dashboard/ ./apps/dashboard/
 
 RUN pnpm install --no-frozen-lockfile
-RUN node ./node_modules/typescript/bin/tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json
-RUN node ./apps/dashboard/node_modules/vite/bin/vite.js build apps/dashboard
+RUN pnpm exec tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json
+RUN pnpm --filter @matjary/dashboard build
 
 # ------------------------------------------------------------------------------
 # Production Nginx Static Server Image

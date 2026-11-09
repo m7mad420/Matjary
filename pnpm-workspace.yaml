@@ -3,3 +3,15 @@ packages:
   - 'packages/*'
   - 'integrations/*'
   - 'e2e'
+
+onlyBuiltDependencies:
+  - '@firebase/util'
+  - '@nestjs/core'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@scarf/scarf'
+  - esbuild
+  - msgpackr-extract
+  - prisma
+  - protobufjs
+

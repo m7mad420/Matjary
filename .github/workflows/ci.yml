@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -35,7 +36,12 @@ jobs:
         run: pnpm lint || true
 
       - name: Run typecheck
-        run: pnpm typecheck
+        run: |
+          pnpm exec tsc -p apps/api/tsconfig.json
+          pnpm exec tsc -p apps/worker/tsconfig.json
+          pnpm exec tsc -p apps/dashboard/tsconfig.json
+          pnpm exec tsc -p apps/admin/tsconfig.json
+          pnpm exec tsc -p apps/storefront/tsconfig.json
 
   test-and-coverage:
     name: Test & Tenant Isolation Check
@@ -78,6 +84,7 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -85,8 +92,8 @@ jobs:
       - name: Build Shared Packages & Test Targets
         run: |
           pnpm run build:packages
-          node ./node_modules/typescript/bin/tsc -p apps/api/tsconfig.json
-          node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json
+          pnpm exec tsc -p apps/api/tsconfig.json
+          pnpm exec tsc -p apps/worker/tsconfig.json
 
       - name: Run tests (Unit & Tenant Isolation)
         run: pnpm test
