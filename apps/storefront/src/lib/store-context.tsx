@@ -346,6 +346,89 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ? `بنك: ${localSettings.bankName} — آيبان: ${localSettings.bankIban} — باسم: ${localSettings.bankAccountHolder || rawNameAr}`
               : undefined);
 
+          const resolvedCodEnabled =
+            bootstrap.settings?.codEnabled ??
+            localSettings.codEnabled ??
+            true;
+
+          const resolvedCodFeePiasters =
+            bootstrap.settings?.codFeePiasters ??
+            localSettings.codFeePiasters ??
+            (isDemoSoso ? 1000 : 1500);
+
+          const resolvedOnlineCardEnabled =
+            bootstrap.settings?.onlineCardEnabled ??
+            bootstrap.settings?.paymobConnected ??
+            localSettings.paymobConnected ??
+            true;
+
+          const resolvedInstapayEnabled =
+            bootstrap.settings?.instapayEnabled ??
+            bootstrap.settings?.customerPaymentSettings?.instapayEnabled ??
+            localSettings.instapayEnabled ??
+            true;
+
+          const resolvedInstapayRequireReceipt =
+            bootstrap.settings?.customerPaymentSettings?.instapayRequireReceipt ??
+            localSettings.instapayRequireReceipt ??
+            true;
+
+          const resolvedInstapayInstructionsAr =
+            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsAr ||
+            localSettings.instapayInstructionsAr;
+
+          const resolvedInstapayInstructionsEn =
+            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsEn ||
+            localSettings.instapayInstructionsEn;
+
+          const resolvedWalletTransferEnabled =
+            bootstrap.settings?.mobileWalletEnabled ??
+            bootstrap.settings?.customerPaymentSettings?.walletEnabled ??
+            localSettings.walletTransferEnabled ??
+            true;
+
+          const resolvedWalletRequireReceipt =
+            bootstrap.settings?.customerPaymentSettings?.walletRequireReceipt ??
+            localSettings.walletRequireReceipt ??
+            true;
+
+          const resolvedWalletInstructionsAr =
+            bootstrap.settings?.customerPaymentSettings?.walletInstructionsAr ||
+            localSettings.walletInstructionsAr;
+
+          const resolvedWalletInstructionsEn =
+            bootstrap.settings?.customerPaymentSettings?.walletInstructionsEn ||
+            localSettings.walletInstructionsEn;
+
+          const resolvedBankTransferEnabled =
+            bootstrap.settings?.customerPaymentSettings?.bankTransferEnabled ??
+            localSettings.bankTransferEnabled ??
+            false;
+
+          const resolvedBankName =
+            bootstrap.settings?.customerPaymentSettings?.bankName ||
+            localSettings.bankName;
+
+          const resolvedBankAccountHolder =
+            bootstrap.settings?.customerPaymentSettings?.bankAccountHolder ||
+            localSettings.bankAccountHolder;
+
+          const resolvedBankAccountNumber =
+            bootstrap.settings?.customerPaymentSettings?.bankAccountNumber ||
+            localSettings.bankAccountNumber;
+
+          const resolvedBankIban =
+            bootstrap.settings?.customerPaymentSettings?.bankIban ||
+            localSettings.bankIban;
+
+          const resolvedBankInstructionsAr =
+            bootstrap.settings?.customerPaymentSettings?.bankInstructionsAr ||
+            localSettings.bankInstructionsAr;
+
+          const resolvedBankInstructionsEn =
+            bootstrap.settings?.customerPaymentSettings?.bankInstructionsEn ||
+            localSettings.bankInstructionsEn;
+
           setCustomProfile({
             id: bootstrap.id || bootstrap.store?.id || `store-${sub}`,
             subdomain: sub,
@@ -375,9 +458,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             instapayAddress: resolvedInstapayAddress,
             instapayPhone: resolvedInstapayPhone,
             instapayName: resolvedInstapayName,
+            instapayEnabled: resolvedInstapayEnabled,
+            instapayRequireReceipt: resolvedInstapayRequireReceipt,
+            instapayInstructionsAr: resolvedInstapayInstructionsAr,
+            instapayInstructionsEn: resolvedInstapayInstructionsEn,
             walletNumber: resolvedWalletNumber,
             walletHolderName: resolvedWalletHolder,
             walletProvider: resolvedWalletProvider,
+            walletTransferEnabled: resolvedWalletTransferEnabled,
+            walletRequireReceipt: resolvedWalletRequireReceipt,
+            walletInstructionsAr: resolvedWalletInstructionsAr,
+            walletInstructionsEn: resolvedWalletInstructionsEn,
+            bankTransferEnabled: resolvedBankTransferEnabled,
+            bankName: resolvedBankName,
+            bankAccountHolder: resolvedBankAccountHolder,
+            bankAccountNumber: resolvedBankAccountNumber,
+            bankIban: resolvedBankIban,
+            bankInstructionsAr: resolvedBankInstructionsAr,
+            bankInstructionsEn: resolvedBankInstructionsEn,
+            codEnabled: resolvedCodEnabled,
+            codFeePiasters: resolvedCodFeePiasters,
+            onlineCardEnabled: resolvedOnlineCardEnabled,
             ...(resolvedBankDetailsAr ? { bankDetailsAr: resolvedBankDetailsAr } : {}),
             whatsappGreetingAr: `مرحباً ${rawNameAr}، أود الاستفسار عن المنتجات المتاحة.`,
             whatsappGreetingEn: `Hello ${rawNameEn}, I would like to inquire about your products.`,

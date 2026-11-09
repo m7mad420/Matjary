@@ -58,9 +58,53 @@ export default function GuestCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cod');
   const [walletProvider, setWalletProvider] = useState<MobileWalletProvider>('vodafone_cash');
   const [walletNumber, setWalletNumber] = useState('');
+  const [walletReceiptName, setWalletReceiptName] = useState('');
+  const [walletReference, setWalletReference] = useState('');
+  const [bankReceiptName, setBankReceiptName] = useState('');
+  const [bankReference, setBankReference] = useState('');
   const [instapayReference, setInstapayReference] = useState('');
   const [instapayReceiptName, setInstapayReceiptName] = useState('');
   const [copiedInstapay, setCopiedInstapay] = useState(false);
+  const [copiedWallet, setCopiedWallet] = useState(false);
+  const [copiedBank, setCopiedBank] = useState(false);
+
+  // Keep payment method synchronized with merchant availability
+  useEffect(() => {
+    const isCodAvail = storeProfile.codEnabled !== false;
+    const isInstapayAvail = storeProfile.instapayEnabled !== false;
+    const isWalletAvail = storeProfile.walletTransferEnabled !== false;
+    const isCardAvail = storeProfile.onlineCardEnabled !== false;
+    const isBankAvail = storeProfile.bankTransferEnabled === true;
+
+    if (paymentMethod === 'cod' && !isCodAvail) {
+      if (isInstapayAvail) setPaymentMethod('instapay_manual');
+      else if (isWalletAvail) setPaymentMethod('wallet');
+      else if (isCardAvail) setPaymentMethod('card');
+      else if (isBankAvail) setPaymentMethod('bank_transfer');
+    } else if (paymentMethod === 'instapay_manual' && !isInstapayAvail) {
+      if (isCodAvail) setPaymentMethod('cod');
+      else if (isWalletAvail) setPaymentMethod('wallet');
+      else if (isCardAvail) setPaymentMethod('card');
+      else if (isBankAvail) setPaymentMethod('bank_transfer');
+    } else if (paymentMethod === 'wallet' && !isWalletAvail) {
+      if (isCodAvail) setPaymentMethod('cod');
+      else if (isInstapayAvail) setPaymentMethod('instapay_manual');
+      else if (isCardAvail) setPaymentMethod('card');
+      else if (isBankAvail) setPaymentMethod('bank_transfer');
+    } else if (paymentMethod === 'card' && !isCardAvail) {
+      if (isCodAvail) setPaymentMethod('cod');
+      else if (isInstapayAvail) setPaymentMethod('instapay_manual');
+      else if (isWalletAvail) setPaymentMethod('wallet');
+      else if (isBankAvail) setPaymentMethod('bank_transfer');
+    }
+  }, [
+    paymentMethod,
+    storeProfile.codEnabled,
+    storeProfile.instapayEnabled,
+    storeProfile.walletTransferEnabled,
+    storeProfile.onlineCardEnabled,
+    storeProfile.bankTransferEnabled,
+  ]);
 
   // WhatsApp & Marketing Explicit Consent (FR-WAP-013)
   const [whatsappUpdatesConsent, setWhatsappUpdatesConsent] = useState(true);
@@ -186,9 +230,21 @@ export default function GuestCheckoutPage() {
         walletProvider: paymentMethod === 'wallet' ? walletProvider : undefined,
         walletNumber: paymentMethod === 'wallet' ? walletNumber.trim() : undefined,
         instapayReference:
-          paymentMethod === 'instapay_manual' ? instapayReference.trim() : undefined,
+          paymentMethod === 'instapay_manual'
+            ? instapayReference.trim()
+            : paymentMethod === 'wallet'
+              ? walletReference.trim() || undefined
+              : paymentMethod === 'bank_transfer'
+                ? bankReference.trim() || undefined
+                : undefined,
         instapayReceiptName:
-          paymentMethod === 'instapay_manual' ? instapayReceiptName || undefined : undefined,
+          paymentMethod === 'instapay_manual'
+            ? instapayReceiptName || undefined
+            : paymentMethod === 'wallet'
+              ? walletReceiptName || undefined
+              : paymentMethod === 'bank_transfer'
+                ? bankReceiptName || undefined
+                : undefined,
         whatsappConsent: whatsappUpdatesConsent,
         marketingConsent: whatsappMarketingConsent,
         discountCode: appliedDiscountCode || undefined,
@@ -284,6 +340,7 @@ export default function GuestCheckoutPage() {
 
     if (
       paymentMethod === 'instapay_manual' &&
+      storeProfile.instapayRequireReceipt &&
       !instapayReference.trim() &&
       !instapayReceiptName
     ) {
@@ -291,6 +348,19 @@ export default function GuestCheckoutPage() {
         isAr
           ? 'يرجى إدخال رقم مرجع تحويل إنستاباي أو إرفاق صورة إيصال التحويل.'
           : 'Please enter your InstaPay transaction reference or upload the transfer receipt.',
+      );
+      return;
+    }
+
+    if (
+      paymentMethod === 'bank_transfer' &&
+      !bankReference.trim() &&
+      !bankReceiptName
+    ) {
+      setFormError(
+        isAr
+          ? 'يرجى إدخال رقم إشعار التحويل البنكي أو إرفاق صورة الحوالة.'
+          : 'Please enter your bank transfer reference or upload the deposit slip.',
       );
       return;
     }
@@ -315,15 +385,26 @@ export default function GuestCheckoutPage() {
       confirmedOrder.phone,
     )}`;
 
+    const paymentLabel =
+      confirmedOrder.paymentMethod === 'cod'
+        ? (isAr ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery')
+        : confirmedOrder.paymentMethod === 'instapay_manual'
+          ? (isAr ? `إنستاباي (${storeProfile.instapayAddress})` : `InstaPay (${storeProfile.instapayAddress})`)
+          : confirmedOrder.paymentMethod === 'wallet'
+            ? (isAr ? `محفظة إلكترونية (${confirmedOrder.walletProvider || 'كاش'})` : `Mobile Wallet (${confirmedOrder.walletProvider || 'Cash'})`)
+            : confirmedOrder.paymentMethod === 'bank_transfer'
+              ? (isAr ? `تحويل بنكي (${storeProfile.bankName || 'حساب بنكي'})` : `Bank Wire (${storeProfile.bankName || 'Bank'})`)
+              : (isAr ? 'بطاقة بنكية / ميزة' : 'Card / Meeza');
+
     const waConfirmMsg = isAr
       ? `مرحباً ${storeProfile.nameAr}، أؤكد طلبي رقم ${confirmedOrder.orderNumber} باسم ${confirmedOrder.customerName} بقيمة ${formatEgp(
           confirmedOrder.totalPiasters,
           'ar',
-        )}.`
+        )} (طريقة الدفع: ${paymentLabel}).`
       : `Hello ${storeProfile.nameEn}, confirming my order ${confirmedOrder.orderNumber} for ${confirmedOrder.customerName} (${formatEgp(
           confirmedOrder.totalPiasters,
           'en',
-        )}).`;
+        )}) (Payment: ${paymentLabel}).`;
 
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -412,6 +493,10 @@ export default function GuestCheckoutPage() {
                       ? isAr
                         ? 'مدفوع — محفظة إلكترونية'
                         : 'Paid — Mobile Wallet'
+                    : confirmedOrder.paymentMethod === 'bank_transfer'
+                      ? isAr
+                        ? 'تحويل بنكي — قيد تأكيد الإشعار'
+                        : 'Bank Wire — Awaiting Slip Verification'
                       : isAr
                         ? 'إنستاباي — قيد مراجعة الإيصال'
                         : 'InstaPay — Awaiting Receipt Verification'}
@@ -806,306 +891,486 @@ export default function GuestCheckoutPage() {
 
             <div className="space-y-3">
               {/* Option 1: Cash on Delivery (COD) */}
-              <label
-                className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
-                  paymentMethod === 'cod'
-                    ? 'border-slate-900 bg-slate-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cod"
-                      checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
-                      className="w-5 h-5 accent-slate-900"
-                    />
-                    <div>
-                      <span className="font-extrabold text-sm text-slate-900 block">
-                        💵 {isAr ? 'الدفع نقداً عند الاستلام (COD)' : 'Cash on Delivery (COD)'}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {isAr
-                          ? 'ادفع نقداً لمندوب الشحن عند استلام ومعاينة طلبك'
-                          : 'Pay cash upon package delivery & inspection'}
-                      </span>
+              {storeProfile.codEnabled !== false && (
+                <label
+                  className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
+                    paymentMethod === 'cod'
+                      ? 'border-slate-900 bg-slate-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="cod"
+                        checked={paymentMethod === 'cod'}
+                        onChange={() => setPaymentMethod('cod')}
+                        className="w-5 h-5 accent-slate-900"
+                      />
+                      <div>
+                        <span className="font-extrabold text-sm text-slate-900 block">
+                          💵 {isAr ? 'الدفع نقداً عند الاستلام (COD)' : 'Cash on Delivery (COD)'}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {isAr
+                            ? 'ادفع نقداً لمندوب الشحن عند استلام ومعاينة طلبك'
+                            : 'Pay cash upon package delivery & inspection'}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold shrink-0">
-                    {shippingMethod === 'pickup'
-                      ? isAr
-                        ? 'بدون رسوم'
-                        : 'No Fee'
-                      : `+ ${formatEgp(storeProfile.codFeePiasters, locale)}`}
-                  </span>
-                </div>
-              </label>
-
-              {/* Option 2: Credit/Debit Card or Meeza (Paymob 3-D Secure) */}
-              <label
-                className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
-                  paymentMethod === 'card'
-                    ? 'border-slate-900 bg-slate-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="card"
-                      checked={paymentMethod === 'card'}
-                      onChange={() => setPaymentMethod('card')}
-                      className="w-5 h-5 accent-slate-900"
-                    />
-                    <div>
-                      <span className="font-extrabold text-sm text-slate-900 block">
-                        💳{' '}
-                        {isAr
-                          ? 'بطاقة بنكية أو كارت ميزة (3-D Secure)'
-                          : 'Credit / Debit Card or Meeza (3-D Secure)'}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {isAr
-                          ? 'دفع فوري مشفر بدون رسوم تحصيل إضافية (Visa / Mastercard / ميزة)'
-                          : 'Instant 3-D Secure encrypted payment — Zero COD fee'}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
-                    {isAr ? 'دفع آمن' : 'Secure 3DS'}
-                  </span>
-                </div>
-              </label>
-
-              {/* Option 3: Mobile Wallets (Vodafone Cash, Orange, e&, WE Pay) */}
-              <div
-                className={`p-4 border-2 rounded-2xl transition ${
-                  paymentMethod === 'wallet'
-                    ? 'border-slate-900 bg-slate-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="wallet"
-                      checked={paymentMethod === 'wallet'}
-                      onChange={() => setPaymentMethod('wallet')}
-                      className="w-5 h-5 accent-slate-900"
-                    />
-                    <div>
-                      <span className="font-extrabold text-sm text-slate-900 block">
-                        📱{' '}
-                        {isAr
-                          ? 'المحافظ الإلكترونية (فودافون كاش / أورنج / e& / WE Pay)'
-                          : 'Mobile Wallets (Vodafone Cash / Orange / e& / WE Pay)'}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {isAr
-                          ? 'تأكيد الدفع عبر تطبيق المحفظة على موبايلك'
-                          : 'Approve payment straight from your mobile wallet app'}
-                      </span>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold shrink-0">
+                      {shippingMethod === 'pickup'
+                        ? isAr
+                          ? 'بدون رسوم'
+                          : 'No Fee'
+                        : storeProfile.codFeePiasters > 0
+                        ? `+ ${formatEgp(storeProfile.codFeePiasters, locale)}`
+                        : isAr
+                        ? 'بدون رسوم إضافية'
+                        : 'Free COD'}
+                    </span>
                   </div>
                 </label>
+              )}
 
-                {paymentMethod === 'wallet' && (
-                  <div className="mt-4 pt-3 border-t border-slate-200 space-y-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {(
-                        [
-                          { id: 'vodafone_cash', labelAr: 'فودافون كاش', labelEn: 'Vodafone Cash' },
-                          { id: 'orange_cash', labelAr: 'أورنج كاش', labelEn: 'Orange Cash' },
-                          { id: 'eand_cash', labelAr: 'اتصالات e& كاش', labelEn: 'e& Cash' },
-                          { id: 'we_pay', labelAr: 'وي باي WE Pay', labelEn: 'WE Pay' },
-                        ] as const
-                      ).map((w) => (
-                        <button
-                          key={w.id}
-                          type="button"
-                          onClick={() => setWalletProvider(w.id)}
-                          className={`min-h-[42px] px-2.5 rounded-xl text-xs font-bold border ${
-                            walletProvider === w.id
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-white text-slate-700 border-slate-300'
-                          }`}
-                        >
-                          {isAr ? w.labelAr : w.labelEn}
-                        </button>
-                      ))}
+              {/* Option 2: Credit/Debit Card or Meeza (Paymob 3-D Secure) */}
+              {storeProfile.onlineCardEnabled !== false && (
+                <label
+                  className={`block p-4 border-2 rounded-2xl cursor-pointer transition ${
+                    paymentMethod === 'card'
+                      ? 'border-slate-900 bg-slate-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="card"
+                        checked={paymentMethod === 'card'}
+                        onChange={() => setPaymentMethod('card')}
+                        className="w-5 h-5 accent-slate-900"
+                      />
+                      <div>
+                        <span className="font-extrabold text-sm text-slate-900 block">
+                          💳{' '}
+                          {isAr
+                            ? 'بطاقة بنكية أو كارت ميزة (3-D Secure)'
+                            : 'Credit / Debit Card or Meeza (3-D Secure)'}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {isAr
+                            ? 'دفع فوري مشفر بدون رسوم تحصيل إضافية (Visa / Mastercard / ميزة)'
+                            : 'Instant 3-D Secure encrypted payment — Zero COD fee'}
+                        </span>
+                      </div>
                     </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
+                      {isAr ? 'دفع آمن 3DS' : 'Secure 3DS'}
+                    </span>
+                  </div>
+                </label>
+              )}
 
-                    {storeProfile.walletNumber && (
-                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+              {/* Option 3: Mobile Wallets (Vodafone Cash, Orange, e&, WE Pay) */}
+              {storeProfile.walletTransferEnabled !== false && (
+                <div
+                  className={`p-4 border-2 rounded-2xl transition ${
+                    paymentMethod === 'wallet'
+                      ? 'border-slate-900 bg-slate-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="wallet"
+                        checked={paymentMethod === 'wallet'}
+                        onChange={() => setPaymentMethod('wallet')}
+                        className="w-5 h-5 accent-slate-900"
+                      />
+                      <div>
+                        <span className="font-extrabold text-sm text-slate-900 block">
+                          📱{' '}
+                          {isAr
+                            ? 'المحافظ الإلكترونية (فودافون كاش / أورنج / e& / WE Pay)'
+                            : 'Mobile Wallets (Vodafone Cash / Orange / e& / WE Pay)'}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {isAr
+                            ? 'حوّل المبلغ مباشرة عبر المحفظة وأكد رقم المحول منه'
+                            : 'Transfer amount directly via mobile wallet and confirm sender phone'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold shrink-0">
+                      {isAr ? 'كاش' : 'Cash Wallet'}
+                    </span>
+                  </label>
+
+                  {paymentMethod === 'wallet' && (
+                    <div className="mt-4 pt-3 border-t border-slate-200 space-y-3">
+                      {/* Merchant Custom Instructions */}
+                      {storeProfile.walletInstructionsAr && (
+                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+                          <span className="font-bold block mb-0.5">ℹ️ {isAr ? 'تعليمات المتجر للتحويل:' : 'Store Transfer Instructions:'}</span>
+                          {isAr ? storeProfile.walletInstructionsAr : (storeProfile.walletInstructionsEn || storeProfile.walletInstructionsAr)}
+                        </div>
+                      )}
+
+                      {/* Merchant Wallet Card to Transfer to */}
+                      {storeProfile.walletNumber && (
+                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="block text-[11px] font-bold text-amber-800">
+                              {isAr ? 'رقم محفظة المتجر للتحويل إليها:' : 'Merchant Wallet Number to Transfer to:'}
+                            </span>
+                            <strong className="font-mono text-base text-amber-950" dir="ltr">
+                              {storeProfile.walletNumber}
+                            </strong>
+                            {storeProfile.walletHolderName && (
+                              <span className="block text-[11px] text-amber-800 mt-0.5">
+                                {isAr ? `باسم: ${storeProfile.walletHolderName}` : `Holder: ${storeProfile.walletHolderName}`}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                void navigator.clipboard.writeText(storeProfile.walletNumber || '');
+                              }
+                              setCopiedWallet(true);
+                              setTimeout(() => setCopiedWallet(false), 2000);
+                            }}
+                            className="min-h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                          >
+                            {copiedWallet ? (isAr ? '✓ تم النسخ' : '✓ Copied') : (isAr ? 'نسخ الرقم' : 'Copy Number')}
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Customer's Wallet Network Selection */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {isAr ? 'اختر شبكة محفظتك التي قمت بالتحويل منها:' : 'Select Your Wallet Network:'}
+                        </label>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {(
+                            [
+                              { id: 'vodafone_cash', labelAr: 'فودافون كاش', labelEn: 'Vodafone Cash' },
+                              { id: 'orange_cash', labelAr: 'أورنج كاش', labelEn: 'Orange Cash' },
+                              { id: 'eand_cash', labelAr: 'اتصالات e& كاش', labelEn: 'e& Cash' },
+                              { id: 'we_pay', labelAr: 'وي باي WE Pay', labelEn: 'WE Pay' },
+                            ] as const
+                          ).map((w) => (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => setWalletProvider(w.id)}
+                              className={`min-h-[42px] px-2.5 rounded-xl text-xs font-bold border transition ${
+                                walletProvider === w.id
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+                              }`}
+                            >
+                              {isAr ? w.labelAr : w.labelEn}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <span className="block text-[11px] font-bold text-amber-800">
-                            {isAr ? 'رقم محفظة المتجر للتحويل إليها:' : 'Merchant Wallet Number to Transfer to:'}
+                          <label htmlFor="wallet-phone" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'رقم موبايل محفظتك *' : 'Your Wallet Phone Number *'}
+                          </label>
+                          <input
+                            id="wallet-phone"
+                            type="tel"
+                            dir="ltr"
+                            value={walletNumber}
+                            onChange={(e) => setWalletNumber(e.target.value)}
+                            placeholder="010XXXXXXXX"
+                            className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm ${buttonRadiusClass}`}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="wallet-ref" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'رقم عملية التحويل (اختياري)' : 'Transaction Reference / Code (Optional)'}
+                          </label>
+                          <input
+                            id="wallet-ref"
+                            type="text"
+                            dir="ltr"
+                            value={walletReference}
+                            onChange={(e) => setWalletReference(e.target.value)}
+                            placeholder="TXN-123456"
+                            className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm font-mono ${buttonRadiusClass}`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Option 4: InstaPay Direct Transfer */}
+              {storeProfile.instapayEnabled !== false && (
+                <div
+                  className={`p-4 border-2 rounded-2xl transition ${
+                    paymentMethod === 'instapay_manual'
+                      ? 'border-slate-900 bg-slate-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="instapay_manual"
+                        checked={paymentMethod === 'instapay_manual'}
+                        onChange={() => setPaymentMethod('instapay_manual')}
+                        className="w-5 h-5 accent-slate-900"
+                      />
+                      <div>
+                        <span className="font-extrabold text-sm text-slate-900 block">
+                          ⚡{' '}
+                          {isAr
+                            ? 'إنستاباي (InstaPay) — تحويل فوري مباشر'
+                            : 'InstaPay — Instant Bank Transfer'}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {isAr
+                            ? 'حوّل مباشرة إلى عنوان إنستاباي الخاص بالمتجر وأرفق رقم المرجع أو الإيصال'
+                            : 'Transfer directly to merchant InstaPay IPA and attach reference/receipt'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 text-xs font-extrabold shrink-0">
+                      InstaPay
+                    </span>
+                  </label>
+
+                  {paymentMethod === 'instapay_manual' && (
+                    <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
+                      {/* Merchant Custom Instructions */}
+                      {storeProfile.instapayInstructionsAr && (
+                        <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200 text-xs text-purple-950 leading-relaxed">
+                          <span className="font-bold block mb-0.5">ℹ️ {isAr ? 'تعليمات المتجر للتحويل:' : 'Store Transfer Instructions:'}</span>
+                          {isAr ? storeProfile.instapayInstructionsAr : (storeProfile.instapayInstructionsEn || storeProfile.instapayInstructionsAr)}
+                        </div>
+                      )}
+
+                      <div className="p-3.5 rounded-xl bg-purple-50 border border-purple-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="block text-[11px] font-bold text-purple-700">
+                            {isAr ? 'عنوان إنستاباي المعتمد للمتجر (IPA):' : 'Merchant InstaPay Address (IPA):'}
                           </span>
-                          <strong className="font-mono text-base text-amber-950" dir="ltr">
-                            {storeProfile.walletNumber}
+                          <strong className="font-mono text-base text-purple-950" dir="ltr">
+                            {storeProfile.instapayAddress}
                           </strong>
-                          {storeProfile.walletHolderName && (
-                            <span className="block text-[11px] text-amber-800 mt-0.5">
-                              {isAr ? `باسم: ${storeProfile.walletHolderName}` : `Holder: ${storeProfile.walletHolderName}`}
+                          {storeProfile.instapayPhone && (
+                            <span className="block text-xs font-mono font-bold text-purple-900 mt-0.5" dir="ltr">
+                              {storeProfile.instapayPhone} {storeProfile.instapayName ? `(${storeProfile.instapayName})` : ''}
                             </span>
                           )}
+                          <span className="block text-[11px] text-purple-700 mt-0.5">
+                            {isAr ? storeProfile.bankDetailsAr : storeProfile.bankDetailsEn}
+                          </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => {
                             if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                              void navigator.clipboard.writeText(storeProfile.walletNumber || '');
+                              void navigator.clipboard.writeText(storeProfile.instapayAddress);
                             }
+                            setCopiedInstapay(true);
+                            setTimeout(() => setCopiedInstapay(false), 2000);
                           }}
-                          className="min-h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                          className="min-h-[42px] px-3.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition"
                         >
-                          {isAr ? 'نسخ الرقم' : 'Copy'}
+                          {copiedInstapay
+                            ? isAr
+                              ? '✓ تم النسخ'
+                              : '✓ Copied'
+                            : isAr
+                              ? 'نسخ العنوان'
+                              : 'Copy IPA'}
                         </button>
                       </div>
-                    )}
 
-                    <div>
-                      <label htmlFor="wallet-phone" className="block text-xs font-bold text-slate-700 mb-1">
-                        {isAr ? 'رقم موبايل محفظتك التي قمت بالتحويل منها *' : 'Your Mobile Wallet Phone Number *'}
-                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="instapay-ref" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'رقم مرجع التحويل (Reference #)' : 'InstaPay Reference Number'}
+                          </label>
+                          <input
+                            id="instapay-ref"
+                            type="text"
+                            dir="ltr"
+                            value={instapayReference}
+                            onChange={(e) => setInstapayReference(e.target.value)}
+                            placeholder="IPN-994820123"
+                            className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm font-mono ${buttonRadiusClass}`}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="instapay-file" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'أو رفع لقطة شاشة الإيصال' : 'Or Upload Receipt Screenshot'}
+                          </label>
+                          <input
+                            id="instapay-file"
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              setInstapayReceiptName(f ? f.name : '');
+                            }}
+                            className="w-full min-h-[48px] text-xs text-slate-700 file:me-3 file:py-2.5 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white cursor-pointer"
+                          />
+                          {instapayReceiptName && (
+                            <p className="text-[11px] text-emerald-700 font-bold mt-1">
+                              📎 {instapayReceiptName}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Option 5: Direct Bank Wire (When enabled by merchant) */}
+              {storeProfile.bankTransferEnabled === true && (
+                <div
+                  className={`p-4 border-2 rounded-2xl transition ${
+                    paymentMethod === 'bank_transfer'
+                      ? 'border-slate-900 bg-slate-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-3">
                       <input
-                        id="wallet-phone"
-                        type="tel"
-                        dir="ltr"
-                        value={walletNumber}
-                        onChange={(e) => setWalletNumber(e.target.value)}
-                        placeholder="010XXXXXXXX"
-                        className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm ${buttonRadiusClass}`}
+                        type="radio"
+                        name="paymentMethod"
+                        value="bank_transfer"
+                        checked={paymentMethod === 'bank_transfer'}
+                        onChange={() => setPaymentMethod('bank_transfer')}
+                        className="w-5 h-5 accent-slate-900"
                       />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Option 4: InstaPay / Bank Transfer */}
-              <div
-                className={`p-4 border-2 rounded-2xl transition ${
-                  paymentMethod === 'instapay_manual'
-                    ? 'border-slate-900 bg-slate-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="instapay_manual"
-                      checked={paymentMethod === 'instapay_manual'}
-                      onChange={() => setPaymentMethod('instapay_manual')}
-                      className="w-5 h-5 accent-slate-900"
-                    />
-                    <div>
-                      <span className="font-extrabold text-sm text-slate-900 block">
-                        🏦{' '}
-                        {isAr
-                          ? 'إنستاباي (InstaPay) / تحويل بنكي لحظي'
-                          : 'InstaPay / Instant Bank Transfer'}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {isAr
-                          ? 'حوّل مباشرة إلى عنوان إنستاباي الخاص بالمتجر وأرفق رقم المرجع أو الإيصال'
-                          : 'Transfer directly to merchant InstaPay IPA and attach reference/receipt'}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 text-xs font-extrabold shrink-0">
-                    InstaPay
-                  </span>
-                </label>
-
-                {paymentMethod === 'instapay_manual' && (
-                  <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
-                    <div className="p-3.5 rounded-xl bg-purple-50 border border-purple-200 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="block text-[11px] font-bold text-purple-700">
-                          {isAr ? 'عنوان إنستاباي المعتمد للمتجر (IPA):' : 'Merchant InstaPay Address (IPA):'}
+                        <span className="font-extrabold text-sm text-slate-900 block">
+                          🏛️{' '}
+                          {isAr
+                            ? 'التحويل البنكي المباشر (Bank Transfer)'
+                            : 'Direct Bank Wire'}
                         </span>
-                        <strong className="font-mono text-base text-purple-950" dir="ltr">
-                          {storeProfile.instapayAddress}
-                        </strong>
-                        {storeProfile.instapayPhone && (
-                          <span className="block text-xs font-mono font-bold text-purple-900 mt-0.5" dir="ltr">
-                            {storeProfile.instapayPhone} {storeProfile.instapayName ? `(${storeProfile.instapayName})` : ''}
+                        <span className="text-xs text-slate-500">
+                          {isAr
+                            ? 'تحويل بنكي مباشر لحساب متجرنا مع إرفاق إشعار أو رقم العملية'
+                            : 'Wire transfer directly to our bank account and attach deposit slip'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-extrabold shrink-0">
+                      Bank Wire
+                    </span>
+                  </label>
+
+                  {paymentMethod === 'bank_transfer' && (
+                    <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
+                      {/* Merchant Custom Instructions */}
+                      {storeProfile.bankInstructionsAr && (
+                        <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-blue-950 leading-relaxed">
+                          <span className="font-bold block mb-0.5">ℹ️ {isAr ? 'تعليمات التحويل البنكي:' : 'Bank Transfer Instructions:'}</span>
+                          {isAr ? storeProfile.bankInstructionsAr : (storeProfile.bankInstructionsEn || storeProfile.bankInstructionsAr)}
+                        </div>
+                      )}
+
+                      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="block text-[11px] font-bold text-blue-800">
+                            {isAr ? 'بيانات الحساب البنكي للمتجر:' : 'Store Bank Account Details:'}
                           </span>
-                        )}
-                        <span className="block text-[11px] text-purple-700 mt-0.5">
-                          {isAr ? storeProfile.bankDetailsAr : storeProfile.bankDetailsEn}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                            void navigator.clipboard.writeText(storeProfile.instapayAddress);
-                          }
-                          setCopiedInstapay(true);
-                          setTimeout(() => setCopiedInstapay(false), 2000);
-                        }}
-                        className="min-h-[42px] px-3.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold"
-                      >
-                        {copiedInstapay
-                          ? isAr
-                            ? '✓ تم النسخ'
-                            : '✓ Copied'
-                          : isAr
-                            ? 'نسخ العنوان'
-                            : 'Copy IPA'}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="instapay-ref" className="block text-xs font-bold text-slate-700 mb-1">
-                          {isAr ? 'رقم مرجع التحويل (Reference #)' : 'InstaPay Reference Number'}
-                        </label>
-                        <input
-                          id="instapay-ref"
-                          type="text"
-                          dir="ltr"
-                          value={instapayReference}
-                          onChange={(e) => setInstapayReference(e.target.value)}
-                          placeholder="IPN-994820123"
-                          className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm font-mono ${buttonRadiusClass}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="instapay-file" className="block text-xs font-bold text-slate-700 mb-1">
-                          {isAr ? 'أو رفع لقطة شاشة الإيصال' : 'Or Upload Receipt Screenshot'}
-                        </label>
-                        <input
-                          id="instapay-file"
-                          type="file"
-                          accept="image/*,application/pdf"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            setInstapayReceiptName(f ? f.name : '');
-                          }}
-                          className="w-full min-h-[48px] text-xs text-slate-700 file:me-3 file:py-2.5 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white cursor-pointer"
-                        />
-                        {instapayReceiptName && (
-                          <p className="text-[11px] text-emerald-700 font-bold mt-1">
-                            📎 {instapayReceiptName}
+                          <p className="font-bold text-sm text-blue-950 mt-0.5">
+                            {storeProfile.bankName || 'البنك التجاري الدولي (CIB)'}
                           </p>
-                        )}
+                          {storeProfile.bankAccountHolder && (
+                            <span className="block text-[11px] text-blue-850 mt-0.5">
+                              {isAr ? `المستفيد: ${storeProfile.bankAccountHolder}` : `Beneficiary: ${storeProfile.bankAccountHolder}`}
+                            </span>
+                          )}
+                          <strong className="font-mono text-sm text-blue-950 block mt-1" dir="ltr">
+                            {storeProfile.bankIban || storeProfile.bankAccountNumber || 'EG000000000000000000000000000'}
+                          </strong>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const toCopy = storeProfile.bankIban || storeProfile.bankAccountNumber || '';
+                            if (toCopy && typeof navigator !== 'undefined' && navigator.clipboard) {
+                              void navigator.clipboard.writeText(toCopy);
+                            }
+                            setCopiedBank(true);
+                            setTimeout(() => setCopiedBank(false), 2000);
+                          }}
+                          className="min-h-[38px] px-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition"
+                        >
+                          {copiedBank ? (isAr ? '✓ تم النسخ' : '✓ Copied') : (isAr ? 'نسخ الآيبان / الحساب' : 'Copy IBAN')}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="bank-ref" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'رقم الإشعار / مرجع الحوالة' : 'Bank Slip Reference Number'}
+                          </label>
+                          <input
+                            id="bank-ref"
+                            type="text"
+                            dir="ltr"
+                            value={bankReference}
+                            onChange={(e) => setBankReference(e.target.value)}
+                            placeholder="REF-994820"
+                            className={`w-full min-h-[48px] px-3.5 bg-white border border-slate-300 text-sm font-mono ${buttonRadiusClass}`}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="bank-file" className="block text-xs font-bold text-slate-700 mb-1">
+                            {isAr ? 'رفع إشعار أو صورة الحوالة' : 'Upload Bank Transfer Slip'}
+                          </label>
+                          <input
+                            id="bank-file"
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              setBankReceiptName(f ? f.name : '');
+                            }}
+                            className="w-full min-h-[48px] text-xs text-slate-700 file:me-3 file:py-2.5 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white cursor-pointer"
+                          />
+                          {bankReceiptName && (
+                            <p className="text-[11px] text-emerald-700 font-bold mt-1">
+                              📎 {bankReceiptName}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 

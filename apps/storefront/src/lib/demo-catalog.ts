@@ -123,11 +123,28 @@ export interface StoreProfile {
   instapayAddress: string;
   instapayPhone?: string;
   instapayName?: string;
+  instapayEnabled?: boolean;
+  instapayRequireReceipt?: boolean;
+  instapayInstructionsAr?: string;
+  instapayInstructionsEn?: string;
   walletNumber?: string;
   walletHolderName?: string;
   walletProvider?: string;
+  walletTransferEnabled?: boolean;
+  walletRequireReceipt?: boolean;
+  walletInstructionsAr?: string;
+  walletInstructionsEn?: string;
   bankDetailsAr: string;
   bankDetailsEn: string;
+  bankTransferEnabled?: boolean;
+  bankName?: string;
+  bankAccountHolder?: string;
+  bankAccountNumber?: string;
+  bankIban?: string;
+  bankInstructionsAr?: string;
+  bankInstructionsEn?: string;
+  codEnabled?: boolean;
+  onlineCardEnabled?: boolean;
   freeShippingThresholdPiasters: number;
   codFeePiasters: number;
   vatRatePercent: number;
@@ -155,7 +172,7 @@ export interface DiscountCodeRule {
   titleEn: string;
 }
 
-export type CheckoutPaymentMethod = 'cod' | 'card' | 'wallet' | 'instapay_manual';
+export type CheckoutPaymentMethod = 'cod' | 'card' | 'wallet' | 'instapay_manual' | 'bank_transfer';
 export type CheckoutShippingMethod = 'courier' | 'self_delivery' | 'pickup';
 export type MobileWalletProvider = 'vodafone_cash' | 'orange_cash' | 'eand_cash' | 'we_pay';
 
