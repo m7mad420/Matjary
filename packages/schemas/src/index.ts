@@ -31,7 +31,7 @@ export const GoogleSignInSchema = z.object({
   idToken: z.string().min(10),
   email: z.string().email(),
   name: z.string().min(2),
-  phone: PhoneSchema.optional(),
+  phone: z.string().optional().nullable().transform((v) => (v && v.trim() ? v.trim() : undefined)),
 });
 
 export const LoginSchema = z.object({

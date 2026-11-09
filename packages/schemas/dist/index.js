@@ -30,7 +30,7 @@ exports.GoogleSignInSchema = zod_1.z.object({
     idToken: zod_1.z.string().min(10),
     email: zod_1.z.string().email(),
     name: zod_1.z.string().min(2),
-    phone: exports.PhoneSchema.optional(),
+    phone: zod_1.z.string().optional().nullable().transform((v) => (v && v.trim() ? v.trim() : undefined)),
 });
 exports.LoginSchema = zod_1.z.object({
     identifier: zod_1.z.string().trim().min(3), // phone or email

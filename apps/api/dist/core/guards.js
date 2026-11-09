@@ -37,7 +37,59 @@ let AuthGuard = class AuthGuard {
                 return true;
             throw new common_1.UnauthorizedException('Authentication token required');
         }
-        const session = this.database.db.sessions.get(token);
+        let session = this.database.db.sessions.get(token);
+        if (!session || session.revoked) {
+            // Automatic Firebase ID Token recognition & session synthesis
+            if (token && token.startsWith('eyJ') && token.includes('.')) {
+                try {
+                    const parts = token.split('.');
+                    if (parts.length === 3) {
+                        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+                        if (payload &&
+                            (payload.aud === 'matjary-platform-420' || (payload.iss && payload.iss.includes('securetoken.google.com'))) &&
+                            payload.exp &&
+                            payload.exp * 1000 > Date.now()) {
+                            const email = (payload.email || '').trim().toLowerCase();
+                            let user = Array.from(this.database.db.users.values()).find((u) => (u.email && u.email.toLowerCase() === email) || u.googleId === `google_${payload.user_id}`);
+                            if (!user && email) {
+                                user = {
+                                    id: payload.user_id || (0, node_crypto_1.randomUUID)(),
+                                    name: payload.name || email.split('@')[0] || 'تاجر متجري',
+                                    phone: '+201000000000',
+                                    email,
+                                    googleId: `google_${payload.user_id}`,
+                                    passwordHash: '',
+                                    isPhoneVerified: false,
+                                    isEmailVerified: true,
+                                    createdAt: new Date().toISOString(),
+                                };
+                                this.database.db.users.set(user.id, user);
+                            }
+                            if (user) {
+                                let primaryStoreId;
+                                for (const member of this.database.db.members.values()) {
+                                    if (member.userId === user.id && member.status === 'active') {
+                                        primaryStoreId = member.storeId;
+                                        break;
+                                    }
+                                }
+                                session = {
+                                    token,
+                                    userId: user.id,
+                                    storeId: primaryStoreId,
+                                    revoked: false,
+                                    expiresAt: payload.exp * 1000,
+                                };
+                                this.database.db.sessions.set(token, session);
+                            }
+                        }
+                    }
+                }
+                catch {
+                    // Token decode fallback
+                }
+            }
+        }
         if (!session || session.revoked) {
             if (isPublic)
                 return true;

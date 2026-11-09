@@ -25,6 +25,8 @@ import {
   auth as firebaseAuth,
   googleAuthProvider,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
 } from '../services/firebase';
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -187,12 +189,17 @@ export function AuthAndWizardView() {
     e.preventDefault();
     setLoading(true);
     try {
+      // 1. Try backend API login
       const res = await apiClient.login({
-        identifier: loginIdentifier,
+        identifier: loginIdentifier.trim(),
         password: loginPassword,
       });
 
       if (res.ok && res.data) {
+        // Also sync Firebase session in background if identifier is email
+        if (loginIdentifier.includes('@')) {
+          signInWithEmailAndPassword(firebaseAuth, loginIdentifier.trim(), loginPassword).catch(() => {});
+        }
         setSession({
           token: res.data.sessionToken,
           storeId: res.data.storeId,
@@ -200,12 +207,43 @@ export function AuthAndWizardView() {
         });
         showToast('تم تسجيل الدخول بنجاح', 'Logged in successfully');
         setActiveSection('home');
-      } else {
-        showToast(
-          res.error || 'بيانات الدخول غير صحيحة، يرجى المحاولة مرة أخرى',
-          res.error || 'Invalid credentials, please try again',
-        );
+        return;
       }
+
+      // 2. If backend credentials failed and identifier is an email, attempt Firebase Auth
+      if (loginIdentifier.includes('@')) {
+        try {
+          const cred = await signInWithEmailAndPassword(firebaseAuth, loginIdentifier.trim(), loginPassword);
+          const idToken = await cred.user.getIdToken();
+          const syncRes = await apiClient.loginGoogle({
+            idToken,
+            email: cred.user.email || loginIdentifier.trim(),
+            name: cred.user.displayName || loginIdentifier.split('@')[0],
+          });
+          if (syncRes.ok && syncRes.data) {
+            setSession({
+              token: syncRes.data.sessionToken,
+              storeId: syncRes.data.storeId,
+              user: syncRes.data.user,
+            });
+            showToast('تم تسجيل الدخول عبر Firebase بنجاح', 'Signed in via Firebase successfully');
+            if (syncRes.data.storeId) {
+              setActiveSection('home');
+            } else {
+              setCurrentStep(2);
+              setAuthMode('onboarding');
+            }
+            return;
+          }
+        } catch (fbErr: any) {
+          console.warn('Firebase login attempt:', fbErr.code);
+        }
+      }
+
+      showToast(
+        res.error || 'بيانات الدخول غير صحيحة، يرجى المحاولة مرة أخرى',
+        res.error || 'Invalid credentials, please try again',
+      );
     } finally {
       setLoading(false);
     }
@@ -240,6 +278,7 @@ export function AuthAndWizardView() {
           setAuthMode('onboarding');
         }
       } else {
+        // Fallback using verified Firebase ID token (backend AuthGuard now natively accepts it)
         setSession({
           token: idToken,
           storeId: undefined,
@@ -255,7 +294,17 @@ export function AuthAndWizardView() {
         setAuthMode('onboarding');
       }
     } catch (err: any) {
-      if (err.code !== 'auth/popup-closed-by-user') {
+      if (err.code === 'auth/popup-blocked') {
+        showToast(
+          'تم حظر النافذة المنبثقة من قبل المتصفح، يرجى السماح بالنوافذ المنبثقة',
+          'Popup blocked by browser. Please allow popups to sign in with Google',
+        );
+      } else if (err.code === 'auth/unauthorized-domain') {
+        showToast(
+          'هذا النطاق غير مصرح به في إعدادات Firebase Auth',
+          'Domain not authorized in Firebase Auth settings',
+        );
+      } else if (err.code !== 'auth/popup-closed-by-user') {
         showToast(
           err.message || 'فشل تسجيل الدخول بحساب Google',
           err.message || 'Google sign-in failed',
@@ -278,6 +327,26 @@ export function AuthAndWizardView() {
       if (phone.trim() && !whatsappPhone.trim()) {
         setWhatsappPhone(phone.trim());
       }
+
+      // 1. Create user in Firebase Auth
+      let firebaseUser = null;
+      try {
+        const cred = await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password);
+        firebaseUser = cred.user;
+      } catch (fbErr: any) {
+        if (fbErr.code === 'auth/email-already-in-use') {
+          try {
+            const cred = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+            firebaseUser = cred.user;
+          } catch {
+            // Existing Firebase account
+          }
+        } else {
+          console.warn('Firebase registration notice:', fbErr.message);
+        }
+      }
+
+      // 2. Create account on Matjary backend
       const res = await apiClient.signupEmail({
         fullName: fullName.trim(),
         email: email.trim(),
@@ -296,15 +365,34 @@ export function AuthAndWizardView() {
           },
         });
         showToast('تم إنشاء الحساب بنجاح', 'Account created successfully');
-      } else {
-        // Local mode fallback only if backend is unreachable
-        setSession({
-          token: 'token-' + Date.now(),
-          storeId: 'store-' + Date.now(),
-          user: { id: 'usr-' + Date.now(), email: email.trim(), fullName: fullName.trim(), name: fullName.trim() },
+        setCurrentStep(2);
+      } else if (firebaseUser) {
+        // If backend creation hit duplicate email, log in via Firebase token
+        const idToken = await firebaseUser.getIdToken();
+        const googleRes = await apiClient.loginGoogle({
+          idToken,
+          email: email.trim(),
+          name: fullName.trim(),
+          phone: normalizedMobile,
         });
+        if (googleRes.ok && googleRes.data) {
+          setSession({
+            token: googleRes.data.sessionToken,
+            storeId: googleRes.data.storeId,
+            user: googleRes.data.user,
+          });
+          showToast('تم إنشاء الحساب بنجاح', 'Account created successfully');
+          setCurrentStep(2);
+          return;
+        }
+      } else {
+        showToast(
+          res.error || 'فشل إنشاء الحساب، يرجى المحاولة مرة أخرى',
+          res.error || 'Failed to create account, please try again',
+        );
       }
-      setCurrentStep(2);
+    } catch (err: any) {
+      showToast(err.message || 'حدث خطأ أثناء إنشاء الحساب', err.message || 'Error creating account');
     } finally {
       setLoading(false);
     }

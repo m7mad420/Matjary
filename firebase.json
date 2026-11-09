@@ -13,7 +13,10 @@
           "http://localhost:5174",
           "https://matjary-dashboard.vercel.app",
           "https://storefront-alpha-wheat.vercel.app",
-          "https://matjaryapi-production.up.railway.app"
+          "https://matjaryapi-production.up.railway.app",
+          "https://matjarydashboard-production.up.railway.app",
+          "https://matjaryadmin-production.up.railway.app",
+          "https://matjarystorefront-production.up.railway.app"
         ]
       }
     }

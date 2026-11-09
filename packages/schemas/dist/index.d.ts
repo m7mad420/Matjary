@@ -34,7 +34,7 @@ export declare const GoogleSignInSchema: z.ZodObject<{
     idToken: z.ZodString;
     email: z.ZodString;
     name: z.ZodString;
-    phone: z.ZodOptional<z.ZodEffects<z.ZodEffects<z.ZodString, string, string>, string, string>>;
+    phone: z.ZodEffects<z.ZodNullable<z.ZodOptional<z.ZodString>>, string | undefined, string | null | undefined>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     email: string;
@@ -44,7 +44,7 @@ export declare const GoogleSignInSchema: z.ZodObject<{
     name: string;
     email: string;
     idToken: string;
-    phone?: string | undefined;
+    phone?: string | null | undefined;
 }>;
 export declare const LoginSchema: z.ZodObject<{
     identifier: z.ZodString;

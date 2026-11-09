@@ -298,14 +298,17 @@ class ApiClient {
   }
 
   async loginGoogle(body: { idToken: string; email: string; name?: string; phone?: string }) {
+    const payload: { idToken: string; email: string; name: string; phone?: string } = {
+      idToken: body.idToken,
+      email: body.email.trim().toLowerCase(),
+      name: (body.name || '').trim() || body.email.split('@')[0] || 'تاجر متجري',
+    };
+    if (body.phone && typeof body.phone === 'string' && body.phone.trim().length > 0) {
+      payload.phone = body.phone.trim();
+    }
     return this.request<{ sessionToken: string; user: any; storeId?: string }>('/onboarding/auth/google', {
       method: 'POST',
-      body: JSON.stringify({
-        idToken: body.idToken,
-        email: body.email,
-        name: body.name || 'تاجر متجري',
-        phone: body.phone,
-      }),
+      body: JSON.stringify(payload),
     });
   }
 
