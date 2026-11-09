@@ -34,9 +34,14 @@ export default defineConfig({
     },
   },
   resolve: {
-    preserveSymlinks: true,
     alias: {
       ...resolveSchedulerAlias(),
+      '@matjary/money': path.resolve(__dirname, '../../packages/money/src/index.ts'),
+      '@matjary/eg-geo': path.resolve(__dirname, '../../packages/eg-geo/src/index.ts'),
+      '@matjary/i18n': path.resolve(__dirname, '../../packages/i18n/src/index.ts'),
+      '@matjary/schemas': path.resolve(__dirname, '../../packages/schemas/src/index.ts'),
+      '@matjary/themes': path.resolve(__dirname, '../../packages/themes/src/index.ts'),
+      '@matjary/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
     },
   },
   build: {

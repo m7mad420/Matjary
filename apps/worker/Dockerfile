@@ -12,7 +12,7 @@ COPY packages/ ./packages/
 COPY integrations/ ./integrations/
 COPY apps/worker/ ./apps/worker/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-frozen-lockfile
 RUN node ./node_modules/typescript/bin/tsc -b packages/money/tsconfig.json packages/eg-geo/tsconfig.json packages/i18n/tsconfig.json packages/schemas/tsconfig.json packages/themes/tsconfig.json packages/ui/tsconfig.json packages/database/tsconfig.json integrations/contracts/tsconfig.json
 RUN node ./node_modules/typescript/bin/tsc -p apps/worker/tsconfig.json
 
