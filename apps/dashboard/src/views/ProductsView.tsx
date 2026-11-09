@@ -93,7 +93,7 @@ export function ProductsView() {
       return (
         fuzzyArabicMatch(p.titleAr, searchQuery) ||
         fuzzyArabicMatch(p.titleEn, searchQuery) ||
-        p.variants.some((v) => v.sku.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+        p.variants.some((v) => (v?.sku || '').toLowerCase().includes((searchQuery || '').trim().toLowerCase()))
       );
     });
   }, [products, searchQuery, statusFilter]);

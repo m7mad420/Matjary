@@ -184,7 +184,7 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
   // Store Closure with 30-Day Grace Confirmation (FR-ONB-013)
   const handleCloseStore = () => {
     if (
-      closureConfirmSub.trim().toLowerCase() !== storeSettings.subdomain.toLowerCase() ||
+      (closureConfirmSub || '').trim().toLowerCase() !== (storeSettings.subdomain || '').toLowerCase() ||
       closureReason.trim().length < 3
     ) {
       showToast(

@@ -356,24 +356,27 @@ export function HomeOverview() {
               </div>
             ) : (
               orders.slice(0, 5).map((order) => {
-              const gov = getGovernorateById(order.governorateId);
-              return (
-                <button
-                  key={order.id}
-                  type="button"
-                  onClick={() => setActiveSection('orders')}
-                  className="w-full text-start p-3.5 rounded-xl border border-slate-100 hover:border-emerald-200 bg-slate-50/60 hover:bg-emerald-50/30 transition flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-extrabold text-sm text-slate-900">#{order.orderNumber}</span>
-                      <span className="text-xs font-semibold text-slate-700 truncate">
-                        {order.customerName}
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        • {gov ? (locale === 'ar' ? gov.nameAr : gov.nameEn) : order.governorateId}
-                      </span>
-                    </div>
+                const govId = order.governorateId || (order as any).shippingAddress?.governorateId;
+                const gov = getGovernorateById(govId);
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => setActiveSection('orders')}
+                    className="w-full text-start p-3.5 rounded-xl border border-slate-100 hover:border-emerald-200 bg-slate-50/60 hover:bg-emerald-50/30 transition flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm text-slate-900">#{order.orderNumber}</span>
+                        <span className="text-xs font-semibold text-slate-700 truncate">
+                          {order.customerName}
+                        </span>
+                        {govId && (
+                          <span className="text-[11px] text-slate-500">
+                            • {gov ? (locale === 'ar' ? gov.nameAr : gov.nameEn) : govId}
+                          </span>
+                        )}
+                      </div>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span
                         className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${

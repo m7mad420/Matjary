@@ -339,9 +339,14 @@ exports.EGYPTIAN_GOVERNORATES = [
     },
 ];
 function getGovernorateById(id) {
-    return exports.EGYPTIAN_GOVERNORATES.find((g) => g.id === id || g.code.toLowerCase() === id.toLowerCase());
+    if (!id || typeof id !== 'string')
+        return undefined;
+    const target = id.trim().toLowerCase();
+    return exports.EGYPTIAN_GOVERNORATES.find((g) => g.id.toLowerCase() === target || g.code.toLowerCase() === target);
 }
 function getCityById(governorateId, cityId) {
+    if (!governorateId || !cityId)
+        return undefined;
     const gov = getGovernorateById(governorateId);
     return gov?.cities.find((c) => c.id === cityId);
 }
@@ -353,6 +358,8 @@ function getAllGovernorates() {
  * Supports Eastern Arabic digits (٠١٠...) as well as Western digits (SRS DR-004, CON-7).
  */
 function normalizeEgyptianPhone(rawPhone) {
+    if (!rawPhone || typeof rawPhone !== 'string')
+        return null;
     const westernized = rawPhone
         .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
         .replace(/[\s\-().]/g, '');
@@ -370,6 +377,8 @@ function isValidEgyptianPhone(rawPhone) {
  * Unifies Alef/Hamza variants, Taa Marbuta/Haa, Alef Maqsura/Yaa, strips tashkeel & tatweel.
  */
 function normalizeArabicText(input) {
+    if (!input || typeof input !== 'string')
+        return '';
     return input
         .toLowerCase()
         .replace(/[\u064B-\u065F\u0670]/g, '') // Strip Arabic diacritics (tashkeel)
@@ -383,25 +392,27 @@ function normalizeArabicText(input) {
         .trim();
 }
 function levenshteinDistance(a, b) {
-    if (a === b)
+    const strA = typeof a === 'string' ? a : '';
+    const strB = typeof b === 'string' ? b : '';
+    if (strA === strB)
         return 0;
-    if (a.length === 0)
-        return b.length;
-    if (b.length === 0)
-        return a.length;
-    const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-    const curr = new Array(b.length + 1);
-    for (let i = 1; i <= a.length; i++) {
+    if (strA.length === 0)
+        return strB.length;
+    if (strB.length === 0)
+        return strA.length;
+    const prev = Array.from({ length: strB.length + 1 }, (_, i) => i);
+    const curr = new Array(strB.length + 1);
+    for (let i = 1; i <= strA.length; i++) {
         curr[0] = i;
-        for (let j = 1; j <= b.length; j++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        for (let j = 1; j <= strB.length; j++) {
+            const cost = strA[i - 1] === strB[j - 1] ? 0 : 1;
             curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
         }
-        for (let j = 0; j <= b.length; j++) {
+        for (let j = 0; j <= strB.length; j++) {
             prev[j] = curr[j];
         }
     }
-    return prev[b.length];
+    return prev[strB.length];
 }
 function fuzzyArabicMatch(text, query, maxTypos = 1) {
     const normText = normalizeArabicText(text);

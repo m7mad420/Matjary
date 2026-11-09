@@ -48,7 +48,7 @@ export function getDashboardApiBaseUrl(): string {
 export const API_BASE_URL = getDashboardApiBaseUrl();
 
 export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: string): string {
-  const cleanSub = (subdomain || 'anaka-eg').trim().toLowerCase();
+  const cleanSub = (typeof subdomain === 'string' && subdomain.trim() ? subdomain : 'anaka-eg').trim().toLowerCase();
 
   // If merchant has a verified custom domain
   if (customDomain && customDomain.trim()) {
@@ -67,7 +67,7 @@ export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: stri
     return `https://storefront-alpha-wheat.vercel.app/?store=${encodeURIComponent(cleanSub)}`;
   }
 
-  const hostname = window.location.hostname.toLowerCase();
+  const hostname = (window.location?.hostname || '').toLowerCase();
 
   // If running on a dedicated custom platform domain with live wildcard DNS
   if (hostname.endsWith('.matjary.com') && !hostname.includes('vercel')) {
@@ -284,7 +284,7 @@ class ApiClient {
       body: JSON.stringify({
         name: rawName,
         phone: generateFreshPhone(),
-        email: firstTry.error?.toLowerCase().includes('email') ? fallbackEmail : cleanEmail,
+        email: (firstTry.error && typeof firstTry.error === 'string' && firstTry.error.toLowerCase().includes('email')) ? fallbackEmail : cleanEmail,
         password: safePassword,
       }),
     });
@@ -300,7 +300,7 @@ class ApiClient {
   async loginGoogle(body: { idToken: string; email: string; name?: string; phone?: string }) {
     const payload: { idToken: string; email: string; name: string; phone?: string } = {
       idToken: body.idToken,
-      email: body.email.trim().toLowerCase(),
+      email: (body.email || '').trim().toLowerCase(),
       name: (body.name || '').trim() || body.email.split('@')[0] || 'تاجر متجري',
     };
     if (body.phone && typeof body.phone === 'string' && body.phone.trim().length > 0) {

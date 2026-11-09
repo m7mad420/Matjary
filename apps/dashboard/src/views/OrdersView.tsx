@@ -706,7 +706,7 @@ export function OrdersView() {
                 </tr>
               ) : (
                 filteredOrders.map((order) => {
-                const gov = getGovernorateById(order.governorateId);
+                const gov = getGovernorateById(order.governorateId || (order as any).shippingAddress?.governorateId);
                 const selected = selectedIds.includes(order.id);
                 return (
                   <tr key={order.id} className="hover:bg-slate-50/80 transition">
@@ -831,7 +831,7 @@ export function OrdersView() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  {formatCairoDateTime(activeOrder.createdAt, locale)} • {activeOrder.source.toUpperCase()}
+                  {formatCairoDateTime(activeOrder.createdAt, locale)} • {(activeOrder.source || 'online').toUpperCase()}
                 </p>
               </div>
 

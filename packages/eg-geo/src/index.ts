@@ -343,13 +343,16 @@ export const EGYPTIAN_GOVERNORATES: EgyptianGovernorate[] = [
   },
 ];
 
-export function getGovernorateById(id: string): EgyptianGovernorate | undefined {
+export function getGovernorateById(id?: string | null): EgyptianGovernorate | undefined {
+  if (!id || typeof id !== 'string') return undefined;
+  const target = id.trim().toLowerCase();
   return EGYPTIAN_GOVERNORATES.find(
-    (g) => g.id === id || g.code.toLowerCase() === id.toLowerCase(),
+    (g) => g.id.toLowerCase() === target || g.code.toLowerCase() === target,
   );
 }
 
-export function getCityById(governorateId: string, cityId: string): EgyptianCity | undefined {
+export function getCityById(governorateId?: string | null, cityId?: string | null): EgyptianCity | undefined {
+  if (!governorateId || !cityId) return undefined;
   const gov = getGovernorateById(governorateId);
   return gov?.cities.find((c) => c.id === cityId);
 }
@@ -362,7 +365,8 @@ export function getAllGovernorates(): EgyptianGovernorate[] {
  * Normalizes an Egyptian mobile phone number (010, 011, 012, 015) to E.164 (+201XXXXXXXXX).
  * Supports Eastern Arabic digits (٠١٠...) as well as Western digits (SRS DR-004, CON-7).
  */
-export function normalizeEgyptianPhone(rawPhone: string): string | null {
+export function normalizeEgyptianPhone(rawPhone?: string | null): string | null {
+  if (!rawPhone || typeof rawPhone !== 'string') return null;
   const westernized = rawPhone
     .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
     .replace(/[\s\-().]/g, '');
@@ -374,7 +378,7 @@ export function normalizeEgyptianPhone(rawPhone: string): string | null {
   return `+20${match[1]}`;
 }
 
-export function isValidEgyptianPhone(rawPhone: string): boolean {
+export function isValidEgyptianPhone(rawPhone?: string | null): boolean {
   return normalizeEgyptianPhone(rawPhone) !== null;
 }
 
@@ -382,7 +386,8 @@ export function isValidEgyptianPhone(rawPhone: string): boolean {
  * Normalizes Arabic & Latin text for typo-tolerant search indexing & querying (SRS FR-STF-003).
  * Unifies Alef/Hamza variants, Taa Marbuta/Haa, Alef Maqsura/Yaa, strips tashkeel & tatweel.
  */
-export function normalizeArabicText(input: string): string {
+export function normalizeArabicText(input?: string | null): string {
+  if (!input || typeof input !== 'string') return '';
   return input
     .toLowerCase()
     .replace(/[\u064B-\u065F\u0670]/g, '') // Strip Arabic diacritics (tashkeel)
@@ -396,28 +401,30 @@ export function normalizeArabicText(input: string): string {
     .trim();
 }
 
-export function levenshteinDistance(a: string, b: string): number {
-  if (a === b) return 0;
-  if (a.length === 0) return b.length;
-  if (b.length === 0) return a.length;
+export function levenshteinDistance(a?: string | null, b?: string | null): number {
+  const strA = typeof a === 'string' ? a : '';
+  const strB = typeof b === 'string' ? b : '';
+  if (strA === strB) return 0;
+  if (strA.length === 0) return strB.length;
+  if (strB.length === 0) return strA.length;
 
-  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  const curr = new Array<number>(b.length + 1);
+  const prev = Array.from({ length: strB.length + 1 }, (_, i) => i);
+  const curr = new Array<number>(strB.length + 1);
 
-  for (let i = 1; i <= a.length; i++) {
+  for (let i = 1; i <= strA.length; i++) {
     curr[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+    for (let j = 1; j <= strB.length; j++) {
+      const cost = strA[i - 1] === strB[j - 1] ? 0 : 1;
       curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
     }
-    for (let j = 0; j <= b.length; j++) {
+    for (let j = 0; j <= strB.length; j++) {
       prev[j] = curr[j];
     }
   }
-  return prev[b.length];
+  return prev[strB.length];
 }
 
-export function fuzzyArabicMatch(text: string, query: string, maxTypos = 1): boolean {
+export function fuzzyArabicMatch(text?: string | null, query?: string | null, maxTypos = 1): boolean {
   const normText = normalizeArabicText(text);
   const normQuery = normalizeArabicText(query);
   if (!normQuery) return true;

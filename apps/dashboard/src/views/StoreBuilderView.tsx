@@ -445,7 +445,7 @@ export function StoreBuilderView() {
                           className="text-start flex-1 min-w-0"
                         >
                           <p className="font-bold text-xs text-slate-900 truncate">
-                            {idx + 1}. {sec.type.replace(/_/g, ' ').toUpperCase()}
+                            {idx + 1}. {(sec.type || '').replace(/_/g, ' ').toUpperCase()}
                           </p>
                           <p className="text-[11px] text-slate-500 truncate">
                             {String(sec.settings.titleAr ?? sec.settings.textAr ?? '')}
