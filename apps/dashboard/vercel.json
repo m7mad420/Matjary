@@ -3,6 +3,7 @@
   "framework": "vite",
   "outputDirectory": "dist",
   "buildCommand": "pnpm run build",
+  "ignoreCommand": "npx turbo-ignore",
   "rewrites": [
     {
       "source": "/(.*)",

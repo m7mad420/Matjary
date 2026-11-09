@@ -3,5 +3,6 @@
   "framework": "nextjs",
   "installCommand": "pnpm install",
   "buildCommand": "pnpm run build:packages && pnpm --filter @matjary/storefront build",
-  "outputDirectory": "apps/storefront/.next"
+  "outputDirectory": "apps/storefront/.next",
+  "ignoreCommand": "npx turbo-ignore"
 }
