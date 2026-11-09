@@ -50,7 +50,9 @@ export function StoreHeader() {
 
   const showThemeSelector =
     !isMerchantStore &&
-    (!storeProfile.nameAr || storeProfile.nameAr === 'متجر الأناقة للأزياء') &&
+    (!storeProfile.nameAr ||
+      storeProfile.nameAr === 'متجر الأناقة للأزياء' ||
+      storeProfile.nameAr === 'متجر الأناقة المصرية') &&
     activeTheme.id === 'theme-rawnaq';
 
   return (

@@ -3,6 +3,7 @@ import {
   buildFulfilmentTimeline,
   DEMO_CATEGORIES,
   DEMO_PRODUCTS,
+  getScopedDemoCatalog,
   matchesTrackedOrder,
   type CheckoutPaymentMethod,
   type CheckoutShippingMethod,
@@ -60,7 +61,7 @@ const LOCAL_ORDERS_KEY = 'matjary_local_orders_v1';
 const LOCAL_ORDER_SEQ_KEY = 'matjary_local_order_seq_v1';
 
 export function getActiveSubdomain(): string {
-  if (typeof window === 'undefined') return 'kitchensoso';
+  if (typeof window === 'undefined') return 'anaka';
   try {
     const params = new URLSearchParams(window.location.search);
     const storeParam = params.get('store') || params.get('tenant') || params.get('subdomain');
@@ -82,15 +83,28 @@ export function getActiveSubdomain(): string {
     const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
     if (cookieMatch && cookieMatch[1]) {
       const c = decodeURIComponent(cookieMatch[1]);
-      return c === 'anaka-eg' ? 'anaka' : c;
+      if (c === 'kitchensoso') {
+        // Clear legacy demo fallback cookie
+        try {
+          document.cookie = 'matjary_store=; path=/; max-age=0;';
+        } catch {}
+      } else {
+        return c === 'anaka-eg' ? 'anaka' : c;
+      }
     }
-    const stored = window.localStorage.getItem('matjary_active_subdomain');
+    const stored = typeof window !== 'undefined' ? window.localStorage.getItem('matjary_active_subdomain') : null;
     if (stored) {
-      return stored === 'anaka-eg' ? 'anaka' : stored;
+      if (stored === 'kitchensoso') {
+        try {
+          window.localStorage.removeItem('matjary_active_subdomain');
+        } catch {}
+      } else {
+        return stored === 'anaka-eg' ? 'anaka' : stored;
+      }
     }
-    return 'kitchensoso';
+    return 'anaka';
   } catch {
-    return 'kitchensoso';
+    return 'anaka';
   }
 }
 
@@ -219,12 +233,13 @@ export async function fetchStoreCatalog(): Promise<{
     });
 
     const isDemoStore = sub === 'anaka' || sub === 'anaka-eg' || sub === 'kitchensoso';
+    const scopedDemo = getScopedDemoCatalog(sub);
     return {
       products: mapped,
       categories: Array.isArray(remote?.categories)
         ? remote.categories
         : isDemoStore
-          ? DEMO_CATEGORIES
+          ? scopedDemo.categories
           : [],
       source: 'api',
     };
@@ -239,9 +254,10 @@ export async function fetchStoreCatalog(): Promise<{
     };
   }
 
+  const scopedDemo = getScopedDemoCatalog(sub);
   return {
-    products: DEMO_PRODUCTS,
-    categories: DEMO_CATEGORIES,
+    products: scopedDemo.products,
+    categories: scopedDemo.categories,
     source: 'fallback',
   };
 }

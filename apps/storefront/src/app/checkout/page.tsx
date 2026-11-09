@@ -1167,11 +1167,6 @@ export default function GuestCheckoutPage() {
                               {storeProfile.instapayPhone} {storeProfile.instapayName ? `(${storeProfile.instapayName})` : ''}
                             </span>
                           )}
-                          {storeProfile.instapayInstructionsAr && (
-                            <p className="text-[11px] text-purple-800 mt-1 leading-relaxed">
-                              {isAr ? storeProfile.instapayInstructionsAr : storeProfile.instapayInstructionsEn || storeProfile.instapayInstructionsAr}
-                            </p>
-                          )}
                         </div>
                         <button
                           type="button"

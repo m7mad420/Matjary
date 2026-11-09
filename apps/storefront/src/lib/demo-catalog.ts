@@ -648,94 +648,6 @@ export const DISCOUNT_RULES: DiscountCodeRule[] = [
 
 export const DEMO_PRODUCTS: StoreProduct[] = [
   {
-    id: 'prod-soso-1',
-    slug: 'traditional-basbousa-ghee',
-    titleAr: 'صينية بسبوسة بالسمن البلدي والمكسرات',
-    titleEn: 'Traditional Basbousa with Ghee and Mixed Nuts',
-    descriptionAr: 'بسبوسة دايبة ومرملة بالسمن البلدي الفاخر ومغطاة باللوز والبندق المقرمش.',
-    descriptionEn: 'Melt-in-mouth traditional basbousa with pure ghee and roasted almonds.',
-    categoryId: 'cat-grocery',
-    collectionSlugs: ['new-arrivals', 'best-sellers', 'daily-deals'],
-    tags: ['حلويات', 'بسبوسة', 'أكل بيتي', 'مخبوزات'],
-    industry: 'grocery',
-    status: 'active',
-    isFeatured: true,
-    soldCount: 88,
-    createdAt: '2026-11-01T10:00:00Z',
-    optionDefinitions: [],
-    images: [
-      {
-        id: 'img-basbousa',
-        url: 'https://images.unsplash.com/photo-1579372786545-d24232daf58c?w=800',
-        altAr: 'صينية بسبوسة بالسمن البلدي',
-        altEn: 'Traditional Basbousa with Ghee',
-      },
-    ],
-    variants: [
-      {
-        id: 'var-basbousa-1',
-        sku: 'KITCHEN-BASBOUSA-01',
-        pricePiasters: 18000,
-        compareAtPricePiasters: 21000,
-        stockQty: 30,
-        lowStockThreshold: 5,
-        trackInventory: true,
-        allowBackorder: false,
-        weightGrams: 1000,
-        options: {},
-        optionsAr: {},
-      },
-    ],
-    specs: [
-      { labelAr: 'الوزن التقريبي', labelEn: 'Approx. Weight', valueAr: '١ كيلو جرام', valueEn: '1 kg' },
-      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'سمن بلدي، سميد فاخر، مكسرات طازجة، قطر سكر خفيف', valueEn: 'Pure ghee, semolina, fresh nuts, syrup' },
-    ],
-  },
-  {
-    id: 'prod-soso-2',
-    slug: 'homemade-bechamel-pasta',
-    titleAr: 'طاجن مكرونة بشاميل باللحمة المفرومة البلدي',
-    titleEn: 'Homemade Béchamel Pasta with Fresh Minced Beef',
-    descriptionAr: 'طاجن مكرونة بشاميل غني بالجبنة الموزاريلا واللحمة البلدي الطازجة تكفي 4 إلى 5 أفراد.',
-    descriptionEn: 'Rich homemade béchamel pasta with fresh local beef and mozzarella cheese.',
-    categoryId: 'cat-grocery',
-    collectionSlugs: ['new-arrivals', 'best-sellers'],
-    tags: ['مكرونة', 'بشاميل', 'أكل بيتي', 'طواجن'],
-    industry: 'grocery',
-    status: 'active',
-    isFeatured: true,
-    soldCount: 112,
-    createdAt: '2026-11-01T10:00:00Z',
-    optionDefinitions: [],
-    images: [
-      {
-        id: 'img-bechamel',
-        url: 'https://images.unsplash.com/photo-1621996346565-e3d5d628169e?w=800',
-        altAr: 'طاجن مكرونة بشاميل',
-        altEn: 'Homemade Béchamel Pasta',
-      },
-    ],
-    variants: [
-      {
-        id: 'var-bechamel-1',
-        sku: 'KITCHEN-PASTA-01',
-        pricePiasters: 22000,
-        compareAtPricePiasters: 26000,
-        stockQty: 25,
-        lowStockThreshold: 5,
-        trackInventory: true,
-        allowBackorder: false,
-        weightGrams: 1200,
-        options: {},
-        optionsAr: {},
-      },
-    ],
-    specs: [
-      { labelAr: 'الحجم', labelEn: 'Portion Size', valueAr: 'يكفي ٤ إلى ٥ أفراد', valueEn: 'Serves 4 to 5' },
-      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'مكرونة قلم، لحمة بلدي مفرومة، صوص بشاميل غني، موزاريلا', valueEn: 'Penne pasta, fresh minced beef, rich béchamel, mozzarella' },
-    ],
-  },
-  {
     id: 'prod-1',
     slug: 'egyptian-cotton-oxford-shirt',
     titleAr: 'قميص أكسفورد من القطن المصري الفاخر',
@@ -1951,7 +1863,139 @@ export const DEMO_PRODUCTS: StoreProduct[] = [
       { labelAr: 'الجودة', labelEn: 'Purity', valueAr: 'عسل خام ١٠٠٪ بدون أي إضافات سكرية', valueEn: '100% Raw Unfiltered — Zero Added Sugar' },
     ],
   },
+  {
+    id: 'prod-soso-1',
+    slug: 'traditional-basbousa-ghee',
+    titleAr: 'صينية بسبوسة بالسمن البلدي والمكسرات',
+    titleEn: 'Traditional Basbousa with Ghee and Mixed Nuts',
+    descriptionAr: 'بسبوسة دايبة ومرملة بالسمن البلدي الفاخر ومغطاة باللوز والبندق المقرمش.',
+    descriptionEn: 'Melt-in-mouth traditional basbousa with pure ghee and roasted almonds.',
+    categoryId: 'cat-grocery',
+    collectionSlugs: ['new-arrivals', 'best-sellers', 'daily-deals'],
+    tags: ['حلويات', 'بسبوسة', 'أكل بيتي', 'مخبوزات'],
+    industry: 'grocery',
+    status: 'active',
+    isFeatured: true,
+    soldCount: 88,
+    createdAt: '2026-11-01T10:00:00Z',
+    optionDefinitions: [],
+    images: [
+      {
+        id: 'img-basbousa',
+        url: 'https://images.unsplash.com/photo-1579372786545-d24232daf58c?w=800',
+        altAr: 'صينية بسبوسة بالسمن البلدي',
+        altEn: 'Traditional Basbousa with Ghee',
+      },
+    ],
+    variants: [
+      {
+        id: 'var-basbousa-1',
+        sku: 'KITCHEN-BASBOUSA-01',
+        pricePiasters: 18000,
+        compareAtPricePiasters: 21000,
+        stockQty: 30,
+        lowStockThreshold: 5,
+        trackInventory: true,
+        allowBackorder: false,
+        weightGrams: 1000,
+        options: {},
+        optionsAr: {},
+      },
+    ],
+    specs: [
+      { labelAr: 'الوزن التقريبي', labelEn: 'Approx. Weight', valueAr: '١ كيلو جرام', valueEn: '1 kg' },
+      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'سمن بلدي، سميد فاخر، مكسرات طازجة، قطر سكر خفيف', valueEn: 'Pure ghee, semolina, fresh nuts, syrup' },
+    ],
+  },
+  {
+    id: 'prod-soso-2',
+    slug: 'homemade-bechamel-pasta',
+    titleAr: 'طاجن مكرونة بشاميل باللحمة المفرومة البلدي',
+    titleEn: 'Homemade Béchamel Pasta with Fresh Minced Beef',
+    descriptionAr: 'طاجن مكرونة بشاميل غني بالجبنة الموزاريلا واللحمة البلدي الطازجة تكفي 4 إلى 5 أفراد.',
+    descriptionEn: 'Rich homemade béchamel pasta with fresh local beef and mozzarella cheese.',
+    categoryId: 'cat-grocery',
+    collectionSlugs: ['new-arrivals', 'best-sellers'],
+    tags: ['مكرونة', 'بشاميل', 'أكل بيتي', 'طواجن'],
+    industry: 'grocery',
+    status: 'active',
+    isFeatured: true,
+    soldCount: 112,
+    createdAt: '2026-11-01T10:00:00Z',
+    optionDefinitions: [],
+    images: [
+      {
+        id: 'img-bechamel',
+        url: 'https://images.unsplash.com/photo-1621996346565-e3d5d628169e?w=800',
+        altAr: 'طاجن مكرونة بشاميل',
+        altEn: 'Homemade Béchamel Pasta',
+      },
+    ],
+    variants: [
+      {
+        id: 'var-bechamel-1',
+        sku: 'KITCHEN-PASTA-01',
+        pricePiasters: 22000,
+        compareAtPricePiasters: 26000,
+        stockQty: 25,
+        lowStockThreshold: 5,
+        trackInventory: true,
+        allowBackorder: false,
+        weightGrams: 1200,
+        options: {},
+        optionsAr: {},
+      },
+    ],
+    specs: [
+      { labelAr: 'الحجم', labelEn: 'Portion Size', valueAr: 'يكفي ٤ إلى ٥ أفراد', valueEn: 'Serves 4 to 5' },
+      { labelAr: 'المكونات', labelEn: 'Ingredients', valueAr: 'مكرونة قلم، لحمة بلدي مفرومة، صوص بشاميل غني، موزاريلا', valueEn: 'Penne pasta, fresh minced beef, rich béchamel, mozzarella' },
+    ],
+  },
 ];
+
+/**
+ * Scoped demo catalogs ensuring that stores only display their relevant industry products:
+ * - 'anaka' (default): Pure Egyptian Cotton Apparel & Handcrafted Leather (no food, electronics, or cosmetics)
+ * - 'kitchensoso': Homemade meals, oriental sweets, coffee, and honey
+ */
+export function getScopedDemoCatalog(subdomain?: string): {
+  products: StoreProduct[];
+  categories: StoreCategory[];
+} {
+  const clean = (subdomain || 'anaka').trim().toLowerCase();
+  if (clean === 'kitchensoso') {
+    return {
+      products: DEMO_PRODUCTS.filter((p) => p.industry === 'grocery'),
+      categories: DEMO_CATEGORIES.filter((c) => c.industry === 'grocery'),
+    };
+  }
+  if (clean === 'techno') {
+    return {
+      products: DEMO_PRODUCTS.filter((p) => p.industry === 'electronics'),
+      categories: DEMO_CATEGORIES.filter((c) => c.industry === 'electronics'),
+    };
+  }
+  if (clean === 'nawaem') {
+    return {
+      products: DEMO_PRODUCTS.filter((p) => p.industry === 'beauty'),
+      categories: DEMO_CATEGORIES.filter((c) => c.industry === 'beauty'),
+    };
+  }
+  // Default: Anaka Egyptian Apparel (Fashion & Handcrafted Leather only)
+  return {
+    products: DEMO_PRODUCTS.filter(
+      (p) => p.industry === 'fashion' || p.industry === 'handmade'
+    ),
+    categories: DEMO_CATEGORIES.filter(
+      (c) => c.industry === 'fashion' || c.industry === 'handmade'
+    ),
+  };
+}
+
+export const ANAKA_DEMO_PRODUCTS = getScopedDemoCatalog('anaka').products;
+export const ANAKA_DEMO_CATEGORIES = getScopedDemoCatalog('anaka').categories;
+export const KITCHEN_SOSO_PRODUCTS = getScopedDemoCatalog('kitchensoso').products;
+export const KITCHEN_SOSO_CATEGORIES = getScopedDemoCatalog('kitchensoso').categories;
 
 export const DEMO_TESTIMONIALS = [
   {

@@ -11,6 +11,7 @@ import {
   DEMO_NAV_MENU,
   DEMO_PRODUCTS,
   DISCOUNT_RULES,
+  getScopedDemoCatalog,
   THEME_STORE_PROFILES,
   type DiscountCodeRule,
   type StoreCategory,
@@ -137,18 +138,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
       const cookieSub = cookieMatch && cookieMatch[1] ? decodeURIComponent(cookieMatch[1]) : null;
       const storedSub = window.localStorage.getItem('matjary_active_subdomain');
-      const sub = (querySub || cookieSub || storedSub || 'kitchensoso').toLowerCase();
-      if (sub === 'anaka') return 'theme-rawnaq';
+      const cleanCookieSub = cookieSub && cookieSub !== 'kitchensoso' ? cookieSub : null;
+      const cleanStoredSub = storedSub && storedSub !== 'kitchensoso' ? storedSub : null;
+      const sub = (querySub || cleanCookieSub || cleanStoredSub || 'anaka').toLowerCase();
       if (sub === 'kitchensoso') return 'theme-baqala';
+      return 'theme-rawnaq';
     }
-    return 'theme-baqala';
+    return 'theme-rawnaq';
   });
   const [isMaintenanceMode, setMaintenanceMode] = useState<boolean>(false);
   const [isMaintenanceUnlocked, setIsMaintenanceUnlocked] = useState<boolean>(false);
   const [isSuspendedMode, setSuspendedMode] = useState<boolean>(false);
 
-  const [products, setProducts] = useState<StoreProduct[]>(DEMO_PRODUCTS);
-  const [categories, setCategories] = useState<StoreCategory[]>(DEMO_CATEGORIES);
+  const [products, setProducts] = useState<StoreProduct[]>(() => getScopedDemoCatalog('anaka').products);
+  const [categories, setCategories] = useState<StoreCategory[]>(() => getScopedDemoCatalog('anaka').categories);
   const [navMenu, setNavMenu] = useState<StoreNavItem[]>(DEMO_NAV_MENU);
   const [catalogSource, setCatalogSource] = useState<'api' | 'fallback'>('fallback');
 
@@ -165,7 +168,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)matjary_store=([^;]+)/) : null;
       const cookieSub = cookieMatch && cookieMatch[1] ? decodeURIComponent(cookieMatch[1]) : null;
       const storedSub = window.localStorage.getItem('matjary_active_subdomain');
-      const sub = (querySub || cookieSub || storedSub || 'kitchensoso').toLowerCase();
+      const cleanCookieSub = cookieSub && cookieSub !== 'kitchensoso' ? cookieSub : null;
+      const cleanStoredSub = storedSub && storedSub !== 'kitchensoso' ? storedSub : null;
+      const sub = (querySub || cleanCookieSub || cleanStoredSub || 'anaka').toLowerCase();
       if (sub === 'kitchensoso') {
         return {
           nameAr: 'Kitchen Soso',
@@ -179,6 +184,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           whatsappChatUrl: 'https://wa.me/201099887766',
         };
       }
+      if (sub === 'anaka' || sub === 'anaka-eg') {
+        return {
+          nameAr: 'متجر الأناقة المصرية',
+          nameEn: 'Anaka Egyptian Apparel',
+          logoLetterAr: 'أ',
+          logoLetterEn: 'A',
+          logoUrl: '/anaka-logo.svg',
+          supportPhone: '01012345678',
+          whatsappNumber: '201012345678',
+          whatsappDisplay: '0101 234 5678',
+          whatsappChatUrl: 'https://wa.me/201012345678',
+        };
+      }
       if (sub !== 'anaka' && sub !== 'anaka-eg') {
         const initChar = sub.charAt(0).toUpperCase() || 'S';
         const localSettings = (() => {
@@ -188,6 +206,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             return {};
           }
         })();
+        const initCod =
+          typeof localSettings.customerPaymentSettings?.codEnabled === 'boolean'
+            ? localSettings.customerPaymentSettings.codEnabled
+            : typeof localSettings.codEnabled === 'boolean'
+              ? localSettings.codEnabled
+              : false;
+        const initCard =
+          typeof localSettings.customerPaymentSettings?.onlineCardEnabled === 'boolean'
+            ? localSettings.customerPaymentSettings.onlineCardEnabled
+            : typeof localSettings.onlineCardEnabled === 'boolean'
+              ? localSettings.onlineCardEnabled
+              : false;
+        const initInstapay =
+          typeof localSettings.customerPaymentSettings?.instapayEnabled === 'boolean'
+            ? localSettings.customerPaymentSettings.instapayEnabled
+            : typeof localSettings.instapayEnabled === 'boolean'
+              ? localSettings.instapayEnabled
+              : true;
+        const initWallet =
+          typeof localSettings.customerPaymentSettings?.walletEnabled === 'boolean'
+            ? localSettings.customerPaymentSettings.walletEnabled
+            : typeof localSettings.walletTransferEnabled === 'boolean'
+              ? localSettings.walletTransferEnabled
+              : false;
+        const initBank =
+          typeof localSettings.customerPaymentSettings?.bankTransferEnabled === 'boolean'
+            ? localSettings.customerPaymentSettings.bankTransferEnabled
+            : typeof localSettings.bankTransferEnabled === 'boolean'
+              ? localSettings.bankTransferEnabled
+              : false;
+
         return {
           subdomain: sub,
           nameAr: sub,
@@ -195,11 +244,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           logoLetterAr: initChar,
           logoLetterEn: initChar,
           logoUrl: '',
-          codEnabled: typeof localSettings.codEnabled === 'boolean' ? localSettings.codEnabled : false,
-          onlineCardEnabled: typeof localSettings.onlineCardEnabled === 'boolean' ? localSettings.onlineCardEnabled : false,
-          instapayEnabled: typeof localSettings.instapayEnabled === 'boolean' ? localSettings.instapayEnabled : true,
-          walletTransferEnabled: typeof localSettings.walletTransferEnabled === 'boolean' ? localSettings.walletTransferEnabled : false,
-          bankTransferEnabled: typeof localSettings.bankTransferEnabled === 'boolean' ? localSettings.bankTransferEnabled : false,
+          instapayAddress:
+            localSettings.customerPaymentSettings?.instapayAddress ||
+            localSettings.instapayAddress ||
+            localSettings.payoutSettings?.instapayAddress ||
+            localSettings.payoutInstapayAddress,
+          instapayPhone:
+            localSettings.customerPaymentSettings?.instapayPhone ||
+            localSettings.instapayPhone ||
+            localSettings.payoutSettings?.instapayPhone ||
+            localSettings.payoutInstapayPhone,
+          instapayName:
+            localSettings.customerPaymentSettings?.instapayName ||
+            localSettings.instapayName ||
+            localSettings.payoutSettings?.instapayName ||
+            localSettings.payoutInstapayName,
+          instapayInstructionsAr:
+            localSettings.customerPaymentSettings?.instapayInstructionsAr ||
+            localSettings.instapayInstructionsAr,
+          instapayInstructionsEn:
+            localSettings.customerPaymentSettings?.instapayInstructionsEn ||
+            localSettings.instapayInstructionsEn,
+          codEnabled: initCod,
+          onlineCardEnabled: initCard,
+          instapayEnabled: initInstapay,
+          walletTransferEnabled: initWallet,
+          bankTransferEnabled: initBank,
         };
       }
     }
@@ -664,27 +734,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       supportEmail: customProfile.supportEmail || base.supportEmail,
       addressAr: customProfile.addressAr || base.addressAr,
       addressEn: customProfile.addressEn || base.addressEn,
-      instapayAddress: customProfile.instapayAddress || (isDemoStore ? base.instapayAddress : `${customProfile.subdomain || 'store'}@instapay`),
+      instapayAddress:
+        customProfile.instapayAddress ||
+        (isDemoStore ? base.instapayAddress : (customProfile.subdomain ? `${customProfile.subdomain}@instapay` : 'store@instapay')),
       instapayPhone: customProfile.instapayPhone,
       instapayName: customProfile.instapayName,
       instapayEnabled: customProfile.instapayEnabled ?? (isDemoStore ? true : false),
       instapayRequireReceipt: customProfile.instapayRequireReceipt ?? true,
-      instapayInstructionsAr: customProfile.instapayInstructionsAr,
-      instapayInstructionsEn: customProfile.instapayInstructionsEn,
+      instapayInstructionsAr: customProfile.instapayInstructionsAr ?? (isDemoStore ? base.instapayInstructionsAr : ''),
+      instapayInstructionsEn: customProfile.instapayInstructionsEn ?? (isDemoStore ? base.instapayInstructionsEn : ''),
       walletNumber: customProfile.walletNumber,
       walletHolderName: customProfile.walletHolderName,
       walletProvider: customProfile.walletProvider,
       walletTransferEnabled: customProfile.walletTransferEnabled ?? (isDemoStore ? true : false),
       walletRequireReceipt: customProfile.walletRequireReceipt ?? true,
-      walletInstructionsAr: customProfile.walletInstructionsAr,
-      walletInstructionsEn: customProfile.walletInstructionsEn,
+      walletInstructionsAr: customProfile.walletInstructionsAr ?? '',
+      walletInstructionsEn: customProfile.walletInstructionsEn ?? '',
       bankTransferEnabled: customProfile.bankTransferEnabled ?? false,
       bankName: customProfile.bankName,
       bankAccountHolder: customProfile.bankAccountHolder,
       bankAccountNumber: customProfile.bankAccountNumber,
       bankIban: customProfile.bankIban,
-      bankInstructionsAr: customProfile.bankInstructionsAr,
-      bankInstructionsEn: customProfile.bankInstructionsEn,
+      bankInstructionsAr: customProfile.bankInstructionsAr ?? '',
+      bankInstructionsEn: customProfile.bankInstructionsEn ?? '',
       codEnabled: customProfile.codEnabled ?? (isDemoStore ? true : false),
       codFeePiasters: customProfile.codFeePiasters ?? (isDemoStore ? 1500 : 0),
       onlineCardEnabled: customProfile.onlineCardEnabled ?? (isDemoStore ? true : false),
