@@ -16,9 +16,12 @@
     "@matjary/schemas": "workspace:*",
     "@matjary/themes": "workspace:*",
     "@matjary/ui": "workspace:*",
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
@@ -30,4 +33,3 @@
     "typescript": "^5.7.2"
   }
 }
-

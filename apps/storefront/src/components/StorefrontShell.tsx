@@ -32,8 +32,12 @@ function StorefrontInnerShell({ children }: { children: React.ReactNode }) {
 
   const isAr = locale === 'ar';
 
-  // Standalone Public SaaS Marketing & Merchant Acquisition Funnel (/platform)
-  if (pathname?.startsWith('/platform')) {
+  // Standalone Public SaaS Marketing & Agency Funnels (/platform, /agency, /studio)
+  if (
+    pathname?.startsWith('/platform') ||
+    pathname?.startsWith('/agency') ||
+    pathname?.startsWith('/studio')
+  ) {
     return (
       <>
         <main id="main-content">{children}</main>
