@@ -126,7 +126,9 @@ async function fetchWithTimeout<T>(path: string, init?: RequestInit, timeoutMs =
 
 export async function fetchStoreBootstrap(): Promise<any | null> {
   const sub = getActiveSubdomain();
-  return fetchWithTimeout<any>(`/storefront/public/bootstrap?subdomain=${encodeURIComponent(sub)}`);
+  return fetchWithTimeout<any>(`/storefront/public/bootstrap?subdomain=${encodeURIComponent(sub)}&_t=${Date.now()}`, {
+    cache: 'no-store',
+  });
 }
 
 export async function fetchStoreCatalog(): Promise<{

@@ -314,33 +314,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               : {};
 
           const resolvedInstapayAddress =
-            bootstrap.settings?.instapayAddress ||
             bootstrap.settings?.customerPaymentSettings?.instapayAddress ||
+            bootstrap.settings?.instapayAddress ||
+            bootstrap.settings?.payoutSettings?.instapayAddress ||
+            localSettings.customerPaymentSettings?.instapayAddress ||
             localSettings.instapayAddress ||
+            localSettings.payoutInstapayAddress ||
             `${sub}@instapay`;
 
           const resolvedInstapayPhone =
             bootstrap.settings?.customerPaymentSettings?.instapayPhone ||
-            localSettings.instapayPhone;
+            bootstrap.settings?.payoutSettings?.instapayPhone ||
+            localSettings.customerPaymentSettings?.instapayPhone ||
+            localSettings.instapayPhone ||
+            localSettings.payoutInstapayPhone;
 
           const resolvedInstapayName =
             bootstrap.settings?.customerPaymentSettings?.instapayName ||
-            localSettings.instapayName;
+            bootstrap.settings?.payoutSettings?.instapayName ||
+            localSettings.customerPaymentSettings?.instapayName ||
+            localSettings.instapayName ||
+            localSettings.payoutInstapayName;
+
+          const resolvedInstapayInstructionsAr =
+            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsAr ||
+            localSettings.customerPaymentSettings?.instapayInstructionsAr ||
+            localSettings.instapayInstructionsAr;
+
+          const resolvedInstapayInstructionsEn =
+            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsEn ||
+            localSettings.customerPaymentSettings?.instapayInstructionsEn ||
+            localSettings.instapayInstructionsEn;
 
           const resolvedWalletNumber =
             bootstrap.settings?.customerPaymentSettings?.walletPhoneNumber ||
-            localSettings.walletPhoneNumber;
+            bootstrap.settings?.payoutSettings?.walletPhoneNumber ||
+            localSettings.customerPaymentSettings?.walletPhoneNumber ||
+            localSettings.walletPhoneNumber ||
+            localSettings.payoutWalletPhone;
 
           const resolvedWalletHolder =
             bootstrap.settings?.customerPaymentSettings?.walletHolderName ||
-            localSettings.walletHolderName;
+            bootstrap.settings?.payoutSettings?.walletHolderName ||
+            localSettings.customerPaymentSettings?.walletHolderName ||
+            localSettings.walletHolderName ||
+            localSettings.payoutWalletHolderName;
 
           const resolvedWalletProvider =
             bootstrap.settings?.customerPaymentSettings?.walletProvider ||
-            localSettings.walletProvider;
+            bootstrap.settings?.payoutSettings?.walletProvider ||
+            localSettings.customerPaymentSettings?.walletProvider ||
+            localSettings.walletProvider ||
+            localSettings.payoutWalletProvider;
 
           const resolvedBankDetailsAr =
             bootstrap.settings?.customerPaymentSettings?.bankInstructionsAr ||
+            (bootstrap.settings?.customerPaymentSettings?.bankName && bootstrap.settings?.customerPaymentSettings?.bankIban
+              ? `بنك: ${bootstrap.settings.customerPaymentSettings.bankName} — آيبان: ${bootstrap.settings.customerPaymentSettings.bankIban} — باسم: ${bootstrap.settings.customerPaymentSettings.bankAccountHolder || rawNameAr}`
+              : undefined) ||
+            (bootstrap.settings?.payoutSettings?.bankName && bootstrap.settings?.payoutSettings?.bankIban
+              ? `بنك: ${bootstrap.settings.payoutSettings.bankName} — آيبان: ${bootstrap.settings.payoutSettings.bankIban} — باسم: ${bootstrap.settings.payoutSettings.bankAccountHolder || rawNameAr}`
+              : undefined) ||
             localSettings.bankInstructionsAr ||
             (localSettings.bankName && localSettings.bankIban
               ? `بنك: ${localSettings.bankName} — آيبان: ${localSettings.bankIban} — باسم: ${localSettings.bankAccountHolder || rawNameAr}`
@@ -372,14 +406,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             bootstrap.settings?.customerPaymentSettings?.instapayRequireReceipt ??
             localSettings.instapayRequireReceipt ??
             true;
-
-          const resolvedInstapayInstructionsAr =
-            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsAr ||
-            localSettings.instapayInstructionsAr;
-
-          const resolvedInstapayInstructionsEn =
-            bootstrap.settings?.customerPaymentSettings?.instapayInstructionsEn ||
-            localSettings.instapayInstructionsEn;
 
           const resolvedWalletTransferEnabled =
             bootstrap.settings?.mobileWalletEnabled ??
@@ -582,8 +608,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const storeProfile = useMemo<StoreProfile>(() => {
     const base = THEME_STORE_PROFILES[activeTheme.id] ?? THEME_STORE_PROFILES['theme-rawnaq'];
     if (!customProfile) return base;
+    const isDemoStore = customProfile.subdomain === 'anaka' || customProfile.subdomain === 'kitchensoso';
     return {
       ...base,
+      ...customProfile,
       id: customProfile.id || base.id,
       subdomain: customProfile.subdomain || base.subdomain,
       nameAr: customProfile.nameAr || base.nameAr,
@@ -601,7 +629,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       supportEmail: customProfile.supportEmail || base.supportEmail,
       addressAr: customProfile.addressAr || base.addressAr,
       addressEn: customProfile.addressEn || base.addressEn,
-      instapayAddress: customProfile.instapayAddress || base.instapayAddress,
+      instapayAddress: customProfile.instapayAddress || (isDemoStore ? base.instapayAddress : `${customProfile.subdomain || 'store'}@instapay`),
+      instapayPhone: customProfile.instapayPhone,
+      instapayName: customProfile.instapayName,
+      instapayInstructionsAr: customProfile.instapayInstructionsAr,
+      instapayInstructionsEn: customProfile.instapayInstructionsEn,
+      walletNumber: customProfile.walletNumber,
+      walletHolderName: customProfile.walletHolderName,
+      walletProvider: customProfile.walletProvider,
+      walletInstructionsAr: customProfile.walletInstructionsAr,
+      walletInstructionsEn: customProfile.walletInstructionsEn,
+      bankDetailsAr: customProfile.bankDetailsAr ?? (isDemoStore ? base.bankDetailsAr : ''),
+      bankDetailsEn: customProfile.bankDetailsEn ?? (isDemoStore ? base.bankDetailsEn : ''),
       whatsappChatUrl: customProfile.whatsappChatUrl || base.whatsappChatUrl,
     };
   }, [activeTheme.id, customProfile]);

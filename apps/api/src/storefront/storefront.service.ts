@@ -138,7 +138,7 @@ export class StorefrontService {
       },
       customCodeConfig: store.customCodeConfig?.active ? store.customCodeConfig : undefined,
       cookieConsentRequired: hasPixels,
-      cacheControl: 'public, s-maxage=60, stale-while-revalidate=86400',
+      cacheControl: 'no-cache, no-store, max-age=0, must-revalidate',
     };
   }
 

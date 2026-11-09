@@ -407,8 +407,11 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
 
             <button
               type="button"
-              onClick={() => showToast('تم حفظ بيانات المتجر واللغات', 'Store profile saved')}
-              className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+              onClick={async () => {
+                await updateStoreSettingsInApi(storeSettings);
+                showToast('تم حفظ بيانات المتجر واللغات', 'Store profile saved');
+              }}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
             >
               {t(locale, 'common.save')}
             </button>
@@ -747,7 +750,15 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
                       dir="ltr"
                       placeholder="username@instapay"
                       value={storeSettings.payoutInstapayAddress || ''}
-                      onChange={(e) => updateStoreSettings({ payoutInstapayAddress: e.target.value })}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateStoreSettings({
+                          payoutInstapayAddress: val,
+                          ...(!storeSettings.instapayAddress || storeSettings.instapayAddress === storeSettings.payoutInstapayAddress
+                            ? { instapayAddress: val }
+                            : {}),
+                        });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-purple-300 text-xs font-mono bg-white text-purple-950"
                     />
                   </div>
@@ -761,7 +772,15 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
                       dir="ltr"
                       placeholder="010XXXXXXXX"
                       value={storeSettings.payoutInstapayPhone || ''}
-                      onChange={(e) => updateStoreSettings({ payoutInstapayPhone: e.target.value })}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateStoreSettings({
+                          payoutInstapayPhone: val,
+                          ...(!storeSettings.instapayPhone || storeSettings.instapayPhone === storeSettings.payoutInstapayPhone
+                            ? { instapayPhone: val }
+                            : {}),
+                        });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-purple-300 text-xs font-mono bg-white text-purple-950"
                     />
                   </div>
@@ -774,7 +793,15 @@ export function StaffAndSettingsView({ initialFocus }: { initialFocus: 'staff' |
                       type="text"
                       placeholder={tr('الاسم الظاهر للمحول', 'Display name on InstaPay')}
                       value={storeSettings.payoutInstapayName || ''}
-                      onChange={(e) => updateStoreSettings({ payoutInstapayName: e.target.value })}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateStoreSettings({
+                          payoutInstapayName: val,
+                          ...(!storeSettings.instapayName || storeSettings.instapayName === storeSettings.payoutInstapayName
+                            ? { instapayName: val }
+                            : {}),
+                        });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-purple-300 text-xs bg-white text-purple-950"
                     />
                   </div>
