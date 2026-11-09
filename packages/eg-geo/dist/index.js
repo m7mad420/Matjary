@@ -342,7 +342,7 @@ function getGovernorateById(id) {
     if (!id || typeof id !== 'string')
         return undefined;
     const target = id.trim().toLowerCase();
-    return exports.EGYPTIAN_GOVERNORATES.find((g) => g.id.toLowerCase() === target || g.code.toLowerCase() === target);
+    return exports.EGYPTIAN_GOVERNORATES.find((g) => (g?.id || '').toLowerCase() === target || (g?.code || '').toLowerCase() === target);
 }
 function getCityById(governorateId, cityId) {
     if (!governorateId || !cityId)

@@ -346,7 +346,7 @@ export function ProductsView() {
     }
     const computedSlug =
       slug.trim() ||
-      (titleEn || titleAr)
+      ((titleEn || titleAr || '') as string)
         .toLowerCase()
         .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
         .replace(/^-|-$/g, '') ||
@@ -469,7 +469,7 @@ export function ProductsView() {
       id: `cat-${Date.now()}`,
       nameAr: catNameAr.trim(),
       nameEn: catNameEn.trim() || catNameAr.trim(),
-      slug: (catNameEn || catNameAr).toLowerCase().replace(/\s+/g, '-'),
+      slug: ((catNameEn || catNameAr || 'category') as string).toLowerCase().replace(/\s+/g, '-'),
       parentId: parent?.id,
       level,
     };
@@ -554,7 +554,7 @@ export function ProductsView() {
           titleEn: tEn || tAr,
           descriptionAr: '',
           descriptionEn: '',
-          slug: `${skuVal.toLowerCase()}-${Date.now()}`,
+          slug: `${(skuVal || 'sku').toLowerCase()}-${Date.now()}`,
           categoryId: categories[0]?.id ?? 'cat-1',
           tags: ['CSV'],
           status: stStr === 'draft' ? 'draft' : 'active',

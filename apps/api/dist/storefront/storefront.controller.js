@@ -65,6 +65,21 @@ let StorefrontController = class StorefrontController {
     }
     updateActiveTheme(req, body) {
         const store = this.database.getStoreOrThrow(req.storeId);
+        if (body.settings && typeof body.settings === 'object') {
+            store.settings = {
+                ...store.settings,
+                ...body.settings,
+                payoutSettings: {
+                    ...store.settings?.payoutSettings,
+                    ...body.settings.payoutSettings,
+                },
+                customerPaymentSettings: {
+                    ...store.settings?.customerPaymentSettings,
+                    ...body.settings.customerPaymentSettings,
+                },
+            };
+            store.updatedAt = new Date().toISOString();
+        }
         if (body.nameAr || body.name) {
             store.nameAr = (body.nameAr || body.name).trim();
             store.name = store.nameAr;

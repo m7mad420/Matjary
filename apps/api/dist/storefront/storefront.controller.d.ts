@@ -221,6 +221,7 @@ export declare class StorefrontController {
         accentColor?: string;
         logoUrl?: string;
         whatsappNumber?: string;
+        settings?: Record<string, any>;
     }): {
         id: string;
         name: string;

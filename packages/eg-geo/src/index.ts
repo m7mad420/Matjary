@@ -347,7 +347,7 @@ export function getGovernorateById(id?: string | null): EgyptianGovernorate | un
   if (!id || typeof id !== 'string') return undefined;
   const target = id.trim().toLowerCase();
   return EGYPTIAN_GOVERNORATES.find(
-    (g) => g.id.toLowerCase() === target || g.code.toLowerCase() === target,
+    (g) => (g?.id || '').toLowerCase() === target || (g?.code || '').toLowerCase() === target,
   );
 }
 

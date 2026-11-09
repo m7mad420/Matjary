@@ -69,6 +69,11 @@ export function resolveLiveStorefrontUrl(subdomain?: string, customDomain?: stri
 
   const hostname = (window.location?.hostname || '').toLowerCase();
 
+  // If running on Railway production
+  if (hostname.includes('railway')) {
+    return `https://matjarystorefront-production.up.railway.app/?store=${encodeURIComponent(cleanSub)}`;
+  }
+
   // If running on a dedicated custom platform domain with live wildcard DNS
   if (hostname.endsWith('.matjary.com') && !hostname.includes('vercel')) {
     return `https://${encodeURIComponent(cleanSub)}.matjary.com`;

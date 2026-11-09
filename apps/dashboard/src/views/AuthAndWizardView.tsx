@@ -113,7 +113,7 @@ export function AuthAndWizardView() {
 
   // Subdomain Validation
   const subdomainValidation = useMemo(() => {
-    const cleaned = subdomain.trim().toLowerCase();
+    const cleaned = (subdomain || '').trim().toLowerCase();
     if (!cleaned) {
       return { valid: false, message: tr('أدخل رابط متجرك', 'Enter a store subdomain') };
     }
@@ -406,7 +406,7 @@ export function AuthAndWizardView() {
     }
     setLoading(true);
     try {
-      const cleanSub = subdomain.trim().toLowerCase();
+      const cleanSub = (subdomain || '').trim().toLowerCase();
       const res = await apiClient.checkSubdomainAvailability(cleanSub);
       if (res.ok && res.data && !res.data.available) {
         setIsSubdomainAvailable(false);
@@ -449,7 +449,7 @@ export function AuthAndWizardView() {
       const e164Wa = normalizeEgyptianPhone(whatsappPhone) || normalizeEgyptianPhone(phone) || '+201012345678';
       const finalNameAr = (storeNameAr || storeNameEn || 'متجر جديد').trim();
       const finalNameEn = (storeNameEn || storeNameAr || 'New Store').trim();
-      const cleanSubdomain = subdomain.trim().toLowerCase();
+      const cleanSubdomain = (subdomain || '').trim().toLowerCase();
 
       const themeByCategory: Record<string, string> = {
         fashion: 'theme-rawnaq',
@@ -936,8 +936,8 @@ export function AuthAndWizardView() {
                       showToast('يرجى إدخال اسم المتجر', 'Please enter your store name');
                       return;
                     }
-                    if (!subdomain.trim() && storeNameEn.trim()) {
-                      const suggested = storeNameEn
+                    if (!(subdomain || '').trim() && (storeNameEn || '').trim()) {
+                      const suggested = (storeNameEn || '')
                         .trim()
                         .toLowerCase()
                         .replace(/[^a-z0-9]+/g, '-')
