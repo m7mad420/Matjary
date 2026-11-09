@@ -14,7 +14,7 @@ export function AgencyNavbar({ isAr, onToggleLocale, onOpenModal }: AgencyNavbar
 
   const navLinks = [
     { href: '#services', labelAr: 'الخدمات', labelEn: 'Services' },
-    { href: '#showcase', labelAr: 'المعرض ثلاثي الأبعاد', labelEn: '3D Showcase' },
+    { href: '#showcase', labelAr: 'المعرض التفاعلي', labelEn: 'Interactive Showcase' },
     { href: '#pricing', labelAr: 'الباقات والأسعار', labelEn: 'Pricing' },
     { href: '#calculator', labelAr: 'حاسبة التكلفة', labelEn: 'Estimator' },
     { href: '#portfolio', labelAr: 'أعمالنا', labelEn: 'Portfolio' },
@@ -41,7 +41,7 @@ export function AgencyNavbar({ isAr, onToggleLocale, onOpenModal }: AgencyNavbar
               </span>
             </div>
             <div className="text-[10px] text-slate-400 tracking-wider">
-              {isAr ? 'استوديو هندسة وتصميم المتاجر' : 'E-Commerce Engineering & 3D Design'}
+              {isAr ? 'استوديو هندسة وتصميم المتاجر' : 'E-Commerce Engineering & Design'}
             </div>
           </div>
         </Link>
@@ -144,3 +144,4 @@ export function AgencyNavbar({ isAr, onToggleLocale, onOpenModal }: AgencyNavbar
     </header>
   );
 }
+

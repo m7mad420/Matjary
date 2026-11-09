@@ -517,3 +517,4 @@ export function HoloStoreCanvas3D({ isAr, onSelectFeature }: HoloStoreCanvas3DPr
     </div>
   );
 }
+

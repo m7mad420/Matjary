@@ -31,8 +31,8 @@ export function AgencyFooter({ isAr, onOpenModal }: AgencyFooterProps) {
 
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
               {isAr
-                ? 'الذراع البرمجي والتصميمي الرسمي لمنظومة متجري. نبتكر متاجر إلكترونية ثلاثية الأبعاد فائقة السرعة، مصممة خصيصاً لتحقيق أعلى معدلات التحويل والمبيعات في السوق المصري والخليج.'
-                : 'The official bespoke design & engineering agency of the Matjary ecosystem. We engineer ultra-fast 3D e-commerce experiences optimized for explosive conversion rates in Egypt and the MENA region.'}
+                ? 'الذراع البرمجي والتصميمي الرسمي لمنظومة متجري. نبتكر متاجر إلكترونية احترافية فائقة السرعة، مصممة خصيصاً لتحقيق أعلى معدلات التحويل والمبيعات في السوق المصري والخليج.'
+                : 'The official bespoke design & engineering agency of the Matjary ecosystem. We engineer ultra-fast e-commerce experiences optimized for explosive conversion rates in Egypt and the MENA region.'}
             </p>
 
             <div className="flex items-center gap-3 pt-2">
@@ -56,7 +56,7 @@ export function AgencyFooter({ isAr, onOpenModal }: AgencyFooterProps) {
             <ul className="space-y-2.5 text-xs">
               <li>
                 <a href="#services" className="hover:text-violet-400 transition-colors">
-                  {isAr ? 'تصميم متاجر 3D مخصصة' : 'Custom 3D Store Design'}
+                  {isAr ? 'تصميم متاجر إلكترونية مخصصة' : 'Custom Store Design'}
                 </a>
               </li>
               <li>
@@ -160,3 +160,4 @@ export function AgencyFooter({ isAr, onOpenModal }: AgencyFooterProps) {
     </footer>
   );
 }
+

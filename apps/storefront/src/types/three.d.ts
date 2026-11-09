@@ -36,3 +36,4 @@ declare module 'three' {
   const all: any;
   export default all;
 }
+

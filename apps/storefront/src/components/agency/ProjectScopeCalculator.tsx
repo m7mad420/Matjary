@@ -36,34 +36,14 @@ const ADDONS: Addon[] = [
     icon: '📦',
   },
   {
-    id: '3d',
-    nameAr: 'تصميم واجهة وتأثيرات 3D تفاعلية',
-    nameEn: 'Interactive 3D UI & WebGL Visuals',
-    descAr: 'عناصر ثلاثية الأبعاد تفاعلية ترفع معدل بقاء العميل وتضاعف المبيعات',
-    descEn: 'Custom 3D shaders, parallax, and interactive product configurators',
+    id: 'interactive_ui',
+    nameAr: 'تصميم واجهة تفاعلية ومؤثرات بصرية متقدمة',
+    nameEn: 'Interactive Dynamic UI & Visual Effects',
+    descAr: 'مؤثرات حركية تفاعلية ترفع معدل بقاء العميل وتضاعف المبيعات',
+    descEn: 'Dynamic motion, parallax, and interactive product configurators',
     priceEgp: 2800,
     daysAdded: 2,
     icon: '🎨',
-  },
-  {
-    id: 'speed',
-    nameAr: 'تسريع المتجر الفائق (أقل من ثانية)',
-    nameEn: 'Sub-Second Speed & SEO Optimization',
-    descAr: 'تحقيق ٩٩٪ على Google PageSpeed وضغط الصور وخوادم Edge CDN',
-    descEn: 'Google PageSpeed 99+, image optimization, and Edge CDN deployment',
-    priceEgp: 1800,
-    daysAdded: 1,
-    icon: '🚀',
-  },
-  {
-    id: 'whatsapp_bot',
-    nameAr: 'بوت استرجاع السلات المتروكة عبر واتساب',
-    nameEn: 'WhatsApp Abandoned Cart Recovery',
-    descAr: 'رسائل آلية تستعيد حتى ٣٥٪ من العملاء الذين لم يكملوا الدفع',
-    descEn: 'Automated high-conversion WhatsApp sequences for dropped carts',
-    priceEgp: 1600,
-    daysAdded: 1,
-    icon: '💬',
   },
   {
     id: 'rush',
@@ -87,7 +67,6 @@ export function ProjectScopeCalculator({ isAr, onOpenModal }: ProjectScopeCalcul
   const [selectedAddons, setSelectedAddons] = useState<string[]>([
     'instapay',
     'bosta',
-    'speed',
   ]);
 
   const basePrice = {
@@ -358,3 +337,4 @@ Please let me know how we can proceed.`;
     </div>
   );
 }
+

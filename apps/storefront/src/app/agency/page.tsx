@@ -60,8 +60,8 @@ export default function AgencyPage() {
       metricLabelAr: 'قفزة في معدل التحويل والمبيعات',
       metricLabelEn: 'Conversion Rate Jump',
       speed: '0.38s',
-      descAr: 'تحويل متجر إنستجرام تقليدي إلى تجربة تسوق 3D سينمائية مع ربط لحظي لإنستاباي وبوسطة للشحن السريع.',
-      descEn: 'Transformed an Instagram boutique into an immersive 3D store with instant InstaPay settlement and 27-governorate shipping sync.',
+      descAr: 'تحويل متجر إنستجرام تقليدي إلى تجربة تسوق احترافية سينمائية مع ربط لحظي لإنستاباي وبوسطة للشحن السريع.',
+      descEn: 'Transformed an Instagram boutique into an immersive flagship store with instant InstaPay settlement and 27-governorate shipping sync.',
       color: 'purple',
     },
     {
@@ -143,7 +143,7 @@ export default function AgencyPage() {
       turnaroundEn: '7 - 10 business days',
       featuresAr: [
         'كل مزايا باقة الانطلاقة بالكامل',
-        'تصميم 3D تفاعلي حصري ومؤثرات حركية فاخرة',
+        'تصميم تفاعلي حصري ومؤثرات حركية فاخرة',
         'تسريع فائق للمتجر (أقل من ثانية - PageSpeed 95+)',
         'ربط بوابات البطاقات والمحافظ (Paymob + Meeza)',
         'تفعيل بوت استرجاع السلات المتروكة عبر واتساب',
@@ -154,7 +154,7 @@ export default function AgencyPage() {
       ],
       featuresEn: [
         'Everything in Launch Package',
-        'Custom interactive 3D theme & luxury animations',
+        'Custom interactive theme & luxury animations',
         'Sub-second turbo speed (PageSpeed 95+)',
         'Card & Wallet gateways (Paymob + Meeza)',
         'Automated WhatsApp abandoned cart recovery',
@@ -180,7 +180,7 @@ export default function AgencyPage() {
       featuresAr: [
         'كل مزايا باقتي الانطلاقة والنمو',
         'معمارية برمجية مخصصة بالكامل (Headless / Custom API)',
-        'نماذج ثلاثية الأبعاد تفاعلية للمنتجات (3D Viewer)',
+        'تخصيص تفاعلي متقدم وتجارب منتجات بصرية مبتكرة',
         'ربط أنظمة الـ ERP ونقاط البيع والفروع المتعددة',
         'توزيع أحمال وسيرفرات فائقة تتحمل ملايين الزوار',
         'نظام ولاء ونقاط وعمولات تسويق بالعمولة (Affiliate)',
@@ -190,7 +190,7 @@ export default function AgencyPage() {
       featuresEn: [
         'Everything in Launch & Scale',
         'Fully bespoke Headless architecture & custom APIs',
-        'Interactive 3D product visualizer / configurator',
+        'Interactive product customizer / configurator',
         'Multi-warehouse & ERP / POS integration',
         'High-concurrency load balancing for million-visitor surges',
         'Custom loyalty rewards & affiliate referral system',
@@ -266,7 +266,7 @@ export default function AgencyPage() {
                   <span>
                     {isAr
                       ? '⚡ استوديو متجري الرسمي — تصميم وبرمجة المتاجر الفاخرة'
-                      : '⚡ Matjary Official Studio — Bespoke 3D E-Commerce Engineering'}
+                      : '⚡ Matjary Official Studio — Bespoke E-Commerce Engineering'}
                   </span>
                 </div>
 
@@ -276,7 +276,7 @@ export default function AgencyPage() {
                     <>
                       نبني متاجر إلكترونية{' '}
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-fuchsia-300 to-emerald-400 drop-shadow-[0_0_30px_rgba(168,85,247,0.4)]">
-                        ثلاثية الأبعاد
+                        احترافية فاخرة
                       </span>{' '}
                       تضاعف مبيعاتك وتسرق أنظار عملائك.
                     </>
@@ -284,7 +284,7 @@ export default function AgencyPage() {
                     <>
                       We Engineer Immersive{' '}
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-fuchsia-300 to-emerald-400 drop-shadow-[0_0_30px_rgba(168,85,247,0.4)]">
-                        3D E-Commerce Stores
+                        E-Commerce Stores
                       </span>{' '}
                       Built to Outperform & Convert.
                     </>
@@ -362,7 +362,7 @@ export default function AgencyPage() {
                   />
 
                   <div className="text-center py-2 text-[10px] text-slate-500">
-                    👆 {isAr ? 'حرّك الماوس أو المس الشاشة للتفاعل مع المتجر ثلاثي الأبعاد والمدارات' : 'Move cursor or touch screen to orbit the 3D holographic store'}
+                    👆 {isAr ? 'حرّك الماوس أو المس الشاشة للتفاعل مع المتجر والمدارات التفاعلية' : 'Move cursor or touch screen to interact with the holographic store'}
                   </div>
                 </div>
               </div>
@@ -434,8 +434,8 @@ export default function AgencyPage() {
               </h2>
               <p className="text-sm md:text-base text-slate-400 leading-relaxed">
                 {isAr
-                  ? 'لا نكتفي بتركيب قوالب جاهزة؛ بل نبتكر لكل علامة تجارية هوية بصرية مذهلة ثلاثية الأبعاد مع بنية تحتية تقنية تضمن سرعة البرق ومعدلات تحويل قياسية.'
-                  : 'We do not install off-the-shelf templates; we craft bespoke 3D brand experiences backed by elite cloud infrastructure for record-breaking conversions.'}
+                  ? 'لا نكتفي بتركيب قوالب جاهزة؛ بل نبتكر لكل علامة تجارية هوية بصرية مذهلة مع بنية تحتية تقنية تضمن سرعة البرق ومعدلات تحويل قياسية.'
+                  : 'We do not install off-the-shelf templates; we craft bespoke luxury brand experiences backed by elite cloud infrastructure for record-breaking conversions.'}
               </p>
             </div>
 
@@ -446,17 +446,17 @@ export default function AgencyPage() {
                   🎨
                 </div>
                 <h3 className="text-xl font-bold text-white mb-2">
-                  {isAr ? 'تصميم واجهات 3D وتجربة تسوق سينمائية' : '3D Immersive Storefronts'}
+                  {isAr ? 'تصميم واجهات وتجربة تسوق سينمائية تفاعلية' : 'Immersive Interactive Storefronts'}
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed mb-6">
                   {isAr
-                    ? 'تصميمات بصرية حصرية تدمج العناصر ثلاثية الأبعاد والمؤثرات التفاعلية لجذب انتباه المتسوقين ورفع متوسط سلة الشراء بنسبة تصل إلى +٤٠٪.'
-                    : 'Bespoke UI/UX blending real-time 3D elements and micro-interactions that captivate shoppers and boost average order values.'}
+                    ? 'تصميمات بصرية حصرية تدمج المؤثرات التفاعلية لجذب انتباه المتسوقين ورفع متوسط سلة الشراء بنسبة تصل إلى +٤٠٪.'
+                    : 'Bespoke UI/UX blending dynamic visual elements and micro-interactions that captivate shoppers and boost average order values.'}
                 </p>
                 <ul className="space-y-2 text-xs text-slate-300">
                   <li className="flex items-center gap-2">
                     <span className="text-violet-400">✓</span>
-                    {isAr ? 'هوية بصرية ثلاثية الأبعاد متناسقة' : 'Custom 3D visual identity'}
+                    {isAr ? 'هوية بصرية متناسقة فائقة الجاذبية' : 'Custom bespoke visual identity'}
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="text-violet-400">✓</span>
@@ -880,13 +880,13 @@ export default function AgencyPage() {
               <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
                 {isAr
                   ? 'جاهز لإطلاق متجرك الإلكتروني الفاخر؟'
-                  : 'Ready to Launch Your High-Converting 3D Store?'}
+                  : 'Ready to Launch Your High-Converting Store?'}
               </h2>
 
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                 {isAr
                   ? 'احجز استشارتك المجانية اليوم، ودع مهندسي استوديو متجري يبنون لك متجراً فائق القوة والسرعة يضاعف مبيعاتك من أول يوم.'
-                  : 'Book your free strategy session today and let Matjary Studio engineers launch a powerhouse 3D store that scales your brand.'}
+                  : 'Book your free strategy session today and let Matjary Studio engineers launch a powerhouse store that scales your brand.'}
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
@@ -926,3 +926,4 @@ export default function AgencyPage() {
     </div>
   );
 }
+
