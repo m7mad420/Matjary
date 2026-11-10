@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { StoreProvider, useStore } from '@/lib/store-context';
@@ -31,6 +31,72 @@ function StorefrontInnerShell({ children }: { children: React.ReactNode }) {
   const [passwordError, setPasswordError] = useState(false);
 
   const isAr = locale === 'ar';
+
+  // Dynamic Browser Tab Title synchronized with the business name and route (FR-STF-001)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    // Do not override marketing funnels (/agency, /platform, /studio)
+    if (
+      pathname?.startsWith('/platform') ||
+      pathname?.startsWith('/agency') ||
+      pathname?.startsWith('/studio')
+    ) {
+      return;
+    }
+
+    const businessName = isAr
+      ? (storeProfile.nameAr || storeProfile.nameEn || 'متجري')
+      : (storeProfile.nameEn || storeProfile.nameAr || 'Matjary');
+
+    const businessSubtitle = isAr
+      ? (storeProfile.nameEn && storeProfile.nameEn !== storeProfile.nameAr
+          ? storeProfile.nameEn
+          : (storeProfile.taglineAr || 'متجر معتمد'))
+      : (storeProfile.taglineEn || 'Official Store');
+
+    let pageTitle = '';
+
+    if (pathname === '/' || !pathname) {
+      pageTitle = `${businessName} | ${businessSubtitle} — Powered by Matjary`;
+    } else if (pathname === '/products') {
+      pageTitle = `${isAr ? 'جميع المنتجات' : 'All Products'} | ${businessName}`;
+    } else if (pathname === '/cart') {
+      pageTitle = `${isAr ? 'سلة المشتريات' : 'Shopping Cart'} | ${businessName}`;
+    } else if (pathname === '/checkout') {
+      pageTitle = `${isAr ? 'إتمام الطلب والدفع' : 'Checkout'} | ${businessName}`;
+    } else if (pathname === '/track') {
+      pageTitle = `${isAr ? 'تتبع حالة طلبك' : 'Track Order'} | ${businessName}`;
+    } else if (pathname === '/search') {
+      pageTitle = `${isAr ? 'البحث في المنتجات' : 'Search Products'} | ${businessName}`;
+    } else if (pathname.startsWith('/pages/about')) {
+      pageTitle = `${isAr ? 'من نحن' : 'About Us'} | ${businessName}`;
+    } else if (pathname.startsWith('/pages/return-policy')) {
+      pageTitle = `${isAr ? 'سياسة الاستبدال والاسترجاع' : 'Return Policy'} | ${businessName}`;
+    } else if (pathname.startsWith('/pages/privacy-policy')) {
+      pageTitle = `${isAr ? 'سياسة الخصوصية وحماية البيانات' : 'Privacy Policy'} | ${businessName}`;
+    } else if (pathname.startsWith('/pages/shipping-policy')) {
+      pageTitle = `${isAr ? 'سياسة الشحن والتوصيل' : 'Shipping Policy'} | ${businessName}`;
+    } else if (pathname.startsWith('/pages/terms-of-service')) {
+      pageTitle = `${isAr ? 'الشروط والأحكام' : 'Terms of Service'} | ${businessName}`;
+    } else if (pathname.startsWith('/collections/')) {
+      pageTitle = `${isAr ? 'التشكيلات' : 'Collections'} | ${businessName}`;
+    } else if (pathname.startsWith('/products/')) {
+      pageTitle = `${isAr ? 'تفاصيل المنتج' : 'Product Details'} | ${businessName}`;
+    } else {
+      pageTitle = `${businessName} — Powered by Matjary`;
+    }
+
+    document.title = pageTitle;
+  }, [
+    pathname,
+    locale,
+    isAr,
+    storeProfile.nameAr,
+    storeProfile.nameEn,
+    storeProfile.taglineAr,
+    storeProfile.taglineEn,
+  ]);
 
   // Standalone Public SaaS Marketing & Agency Funnels (/platform, /agency, /studio)
   if (

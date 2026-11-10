@@ -39,6 +39,62 @@ export function StoreHeader() {
 
   const freeShipText = formatEgp(storeProfile.freeShippingThresholdPiasters, locale);
 
+  const searchPlaceholder = React.useMemo(() => {
+    const ind = activeTheme?.industry;
+    const nameEn = storeProfile.nameEn || '';
+    const nameAr = storeProfile.nameAr || '';
+    const isFood =
+      ind === 'grocery' ||
+      /food|kitchen|طعام|مأكولات|أكل|مطعم|وجبات|حلويات/i.test(nameEn) ||
+      /food|kitchen|طعام|مأكولات|أكل|مطعم|وجبات|حلويات/i.test(nameAr);
+    if (isFood) {
+      return isAr
+        ? 'ابحث عن وجبة أو منتج (مثال: قهوة، عسل، حلويات، وجبة)...'
+        : 'Search food & items (e.g. coffee, honey, sweets, meals)...';
+    }
+    if (ind === 'electronics') {
+      return isAr
+        ? 'ابحث عن جهاز أو ملحق (مثال: سماعة، شاحن، كابل، باوربانك)...'
+        : 'Search electronics (e.g. earbuds, charger, cable)...';
+    }
+    if (ind === 'beauty') {
+      return isAr
+        ? 'ابحث عن منتجات العناية والجمال (مثال: سيروم، كريم، عطر)...'
+        : 'Search beauty & cosmetics (e.g. serum, cream, perfume)...';
+    }
+    if (ind === 'fashion' || (!ind && /أناقة|ملابس|fashion|clothing|apparel/i.test(nameEn + nameAr))) {
+      return isAr
+        ? 'ابحث عن منتج (مثال: قميص، فستان، بنطلون، قطن)...'
+        : 'Search apparel (e.g. shirt, dress, trousers, cotton)...';
+    }
+    const storeName = isAr ? (storeProfile.nameAr || storeProfile.nameEn) : (storeProfile.nameEn || storeProfile.nameAr);
+    return isAr ? `ابحث في منتجات ${storeName}...` : `Search products in ${storeName}...`;
+  }, [activeTheme?.industry, storeProfile.nameAr, storeProfile.nameEn, isAr]);
+
+  const mobileSearchPlaceholder = React.useMemo(() => {
+    const ind = activeTheme?.industry;
+    const nameEn = storeProfile.nameEn || '';
+    const nameAr = storeProfile.nameAr || '';
+    const isFood =
+      ind === 'grocery' ||
+      /food|kitchen|طعام|مأكولات|أكل|مطعم|وجبات|حلويات/i.test(nameEn) ||
+      /food|kitchen|طعام|مأكولات|أكل|مطعم|وجبات|حلويات/i.test(nameAr);
+    if (isFood) {
+      return isAr ? 'ابحث (قهوة، عسل، وجبات)...' : 'Search (coffee, honey, meals)...';
+    }
+    if (ind === 'electronics') {
+      return isAr ? 'ابحث (سماعة، شاحن، كابل)...' : 'Search (earbuds, charger)...';
+    }
+    if (ind === 'beauty') {
+      return isAr ? 'ابحث (سيروم، كريم، عطر)...' : 'Search (serum, cream, perfume)...';
+    }
+    if (ind === 'fashion' || (!ind && /أناقة|ملابس|fashion|clothing|apparel/i.test(nameEn + nameAr))) {
+      return isAr ? 'ابحث (قميص، فستان، قطن)...' : 'Search (shirt, dress, cotton)...';
+    }
+    const storeName = isAr ? (storeProfile.nameAr || storeProfile.nameEn) : (storeProfile.nameEn || storeProfile.nameAr);
+    return isAr ? `ابحث في ${storeName}...` : `Search ${storeName}...`;
+  }, [activeTheme?.industry, storeProfile.nameAr, storeProfile.nameEn, isAr]);
+
   const isMerchantStore =
     typeof window !== 'undefined' &&
     Boolean(
@@ -180,11 +236,7 @@ export function StoreHeader() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              isAr
-                ? 'ابحث عن منتج (مثال: قميص، القطن، أبيض، سماعة)...'
-                : 'Search products (e.g. shirt, cotton, earbuds)...'
-            }
+            placeholder={searchPlaceholder}
             className={`w-full min-h-[48px] ps-4 pe-12 bg-slate-100 focus:bg-white border border-slate-200 focus:border-slate-400 text-sm text-slate-900 ${buttonRadiusClass} transition`}
           />
           <button
@@ -309,11 +361,7 @@ export function StoreHeader() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              isAr
-                ? 'ابحث (قميص، القطن، أبيض، قهوة)...'
-                : 'Search (shirt, cotton, earbuds)...'
-            }
+            placeholder={mobileSearchPlaceholder}
             className={`w-full min-h-[48px] ps-4 pe-12 bg-slate-100 border border-slate-200 text-sm text-slate-900 ${buttonRadiusClass}`}
           />
           <button

@@ -21,6 +21,24 @@ export default function StaticAndLegalPage() {
   // 1. Check Legal Policy Templates from `@matjary/themes`
   const legalTemplate = LEGAL_PAGE_TEMPLATES.find((tpl) => tpl.slug === slug);
 
+  React.useEffect(() => {
+    const businessName = isAr
+      ? (storeProfile.nameAr || storeProfile.nameEn || 'متجري')
+      : (storeProfile.nameEn || storeProfile.nameAr || 'Matjary');
+    const title = legalTemplate
+      ? (isAr ? legalTemplate.titleAr : legalTemplate.titleEn)
+      : slug === 'about'
+        ? (isAr ? 'من نحن' : 'About Us')
+        : slug === 'contact'
+          ? (isAr ? 'تواصل معنا' : 'Contact Us')
+          : slug === 'faq'
+            ? (isAr ? 'الأسئلة الشائعة' : 'FAQs')
+            : (isAr ? 'معلومات المتجر' : 'Store Information');
+    if (typeof document !== 'undefined') {
+      document.title = `${title} | ${businessName}`;
+    }
+  }, [legalTemplate, slug, isAr, storeProfile.nameAr, storeProfile.nameEn]);
+
   if (legalTemplate) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 text-start">

@@ -3,13 +3,13 @@ import './globals.css';
 import { StorefrontShell } from '@/components/StorefrontShell';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_STOREFRONT_URL || 'http://localhost:3000'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_STOREFRONT_URL || 'https://matjarystorefront-production.up.railway.app'),
   title: {
-    default: 'متجر الأناقة المصرية | Anaka Store — Powered by Matjary',
-    template: '%s | متجر الأناقة المصرية — Matjary',
+    default: 'متجري | Matjary — منصة التجارة الإلكترونية المصرية',
+    template: '%s | متجري — Matjary',
   },
   description:
-    'تسوق أحدث تشكيلات القطن المصري والمشغولات اليدوية والإلكترونيات ومنتجات العناية مع التوصيل لجميع محافظات مصر الـ 27 والدفع عند الاستلام أو عبر Paymob وإنستاباي.',
+    'تسوق أفضل المنتجات مع التوصيل لجميع محافظات مصر الـ 27 والدفع عند الاستلام أو عبر البطاقات البنكية وإنستاباي والمحافظ الإلكترونية.',
   alternates: {
     canonical: '/',
     languages: {
@@ -21,14 +21,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'ar_EG',
     alternateLocale: ['en_US'],
-    siteName: 'متجر الأناقة المصرية — Matjary Storefront',
-    title: 'متجر الأناقة المصرية | تسوق أونلاين مع التوصيل لجميع محافظات مصر',
+    siteName: 'منصة متجري — Matjary Storefront',
+    title: 'متجري | منصة التجارة والتسوق الإلكتروني في مصر',
     description:
       'معاينة ودفع عند الاستلام (COD)، بطاقات Paymob وميزة، فودافون كاش وإنستاباي مع سياسة استبدال واسترجاع 14 يوماً.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'متجر الأناقة المصرية | Anaka Store',
+    title: 'متجري | Matjary Store',
     description: 'تسوق أونلاين بسهولة وأمان في مصر — مشغل بواسطة منصة متجري (Matjary).',
   },
 };

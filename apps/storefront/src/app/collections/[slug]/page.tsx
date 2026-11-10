@@ -9,11 +9,25 @@ import { useStore } from '@/lib/store-context';
 export default function CollectionOrCategoryPage() {
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === 'string' ? params.slug : '';
-  const { locale, collections, categories } = useStore();
+  const { locale, collections, categories, storeProfile } = useStore();
   const isAr = locale === 'ar';
 
   const matchedCollection = collections.find((c) => c.slug === slug);
   const matchedCategory = categories.find((c) => c.slug === slug || c.id === slug);
+
+  React.useEffect(() => {
+    const businessName = isAr
+      ? (storeProfile.nameAr || storeProfile.nameEn || 'متجري')
+      : (storeProfile.nameEn || storeProfile.nameAr || 'Matjary');
+    const catName = matchedCollection
+      ? (isAr ? matchedCollection.titleAr : (matchedCollection.titleEn || matchedCollection.titleAr))
+      : matchedCategory
+        ? (isAr ? matchedCategory.nameAr : (matchedCategory.nameEn || matchedCategory.nameAr))
+        : '';
+    if (catName && typeof document !== 'undefined') {
+      document.title = `${catName} | ${businessName}`;
+    }
+  }, [matchedCollection, matchedCategory, isAr, storeProfile.nameAr, storeProfile.nameEn]);
 
   if (!matchedCollection && !matchedCategory) {
     return (

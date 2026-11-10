@@ -55,6 +55,17 @@ export default function ProductDetailPage() {
 
   // Fire ViewContent pixel event (strictly gated by PDPL consent inside trackPixelEvent)
   useEffect(() => {
+    if (!product) return;
+    const businessName = isAr
+      ? (storeProfile.nameAr || storeProfile.nameEn || 'متجري')
+      : (storeProfile.nameEn || storeProfile.nameAr || 'Matjary');
+    const pTitle = isAr ? product.titleAr : (product.titleEn || product.titleAr);
+    if (typeof document !== 'undefined') {
+      document.title = `${pTitle} | ${businessName}`;
+    }
+  }, [product, isAr, storeProfile.nameAr, storeProfile.nameEn]);
+
+  useEffect(() => {
     if (!product || !activeVariant) return;
     trackPixelEvent('ViewContent', {
       content_ids: [activeVariant.sku],
